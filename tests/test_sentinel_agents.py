@@ -81,7 +81,7 @@ class SentinelAgentUnitTests(unittest.TestCase):
         self.assertEqual(result["confidence"], 0)
 
     def test_worker_health_is_available(self):
-        orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(lambda: {})
+        orchestrator = __import__("core.sentinel_agents", fromlist=["SentinelAgentOrchestrator"]).SentinelAgentOrchestrator(lambda: {})
         try:
             health = orchestrator.health()
             self.assertIn("running", health)
@@ -91,7 +91,7 @@ class SentinelAgentUnitTests(unittest.TestCase):
             orchestrator.stop()
 
     def test_model_health_starts_unknown_and_tracks_success(self):
-        orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(lambda: {})
+        orchestrator = __import__("core.sentinel_agents", fromlist=["SentinelAgentOrchestrator"]).SentinelAgentOrchestrator(lambda: {})
         try:
             self.assertEqual(orchestrator.health()["model_status"], "unknown")
             orchestrator._set_model_state("available")
@@ -107,7 +107,7 @@ class SentinelAgentUnitTests(unittest.TestCase):
 
     def test_progress_callback_receives_safe_event(self):
         events = []
-        orchestrator = __import__("sentinel_agents").SentinelAgentOrchestrator(
+        orchestrator = __import__("core.sentinel_agents", fromlist=["SentinelAgentOrchestrator"]).SentinelAgentOrchestrator(
             lambda: {}, progress_callback=events.append
         )
         try:

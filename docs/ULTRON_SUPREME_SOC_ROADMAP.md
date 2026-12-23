@@ -1,67 +1,221 @@
-# ULTRON Supreme SOC Intelligence — Implementation Plan
+# ULTRON Backend Development Roadmap
 
-This roadmap tracks the 26 requested capabilities without duplicating existing
-AI-IPDS/ULTRON functionality. It is backend-only. Existing dashboard and
-PyQt/WebEngine files are out of scope.
+## Purpose and delivery strategy
 
-## Existing foundations retained
+Build ULTRON in dependency order: **intelligence foundation → investigation → detection → detection validation → controlled response → production hardening**.
 
-- AI task routing with NVIDIA NIM / local Ollama fallback.
-- Existing SOC triage, threat intelligence, forensic evidence manifests and
-  timelines, incident correlation, endpoint process history, socket metadata,
-  and opt-in file integrity monitoring.
-- Existing approval queue, policy checks, protected-network exclusions and
-  reversible-action allowlists.
+Shared intelligence and safety primitives must be implemented once and reused by specialist capabilities. Do not create a separate evidence model, AI orchestration path, policy engine, or audit mechanism for every feature.
 
-## Delivery status
+This roadmap covers the 26 requested capabilities. It is backend-only; dashboard, HTML, CSS, JavaScript UI, and PyQt presentation changes are out of scope.
 
-| # | Capability | Implementation direction | Status |
-|---:|---|---|---|
-| 1 | Multi-agent AI orchestration | Extend specialist roles and evidence contracts; deterministic tools remain separate from LLM reasoning. | Existing foundation; expand |
-| 2 | Persistent SOC case memory | Store only explicit analyst-reviewed outcomes, bounded metadata, provenance references and retention. | Foundation added in this branch |
-| 3 | Autonomous investigation engine | Bounded plan/collect/cross-check/report workflow; no autonomous system changes. | Planned |
-| 4 | Self-critiquing intelligence | Independent contradiction and evidence-gap pass with calibrated uncertainty. | Planned |
-| 5 | Adaptive learning | Learn only from reviewed analyst outcomes; versioned rules and rollback. | Planned |
-| 6 | SOC knowledge graph | Bounded relationships between cases, assets, identities, indicators and evidence references. | Planned |
-| 7 | Zero-day behavioral detection | Baseline-based anomaly signals with explainable thresholds and false-positive controls. | Planned |
-| 8 | Ransomware early warning | Metadata-only burst, rename, entropy and write-pattern signals; no file-content collection by default. | Planned |
-| 9 | Identity threat detection | Authentication and privilege-event integrations with explicit source configuration. | Planned |
-| 10 | Insider threat intelligence | Least-privilege, privacy-reviewed access and data-movement anomaly signals. | Planned |
-| 11 | Lateral movement detection | Correlate remote logons, service creation and network relationships across endpoints. | Planned |
-| 12 | Data exfiltration intelligence | Egress volume, destination novelty and protocol anomaly analysis. | Planned |
-| 13 | Cloud security intelligence | Optional provider audit-log integrations with read-only scopes. | Planned |
-| 14 | Malware analysis sandbox | Isolated, disposable analysis environment; never execute samples on the host. | Planned |
-| 15 | AI threat hunting | Hypothesis-driven queries over configured, authorized telemetry sources. | Planned |
-| 16 | Attack chain reconstruction | Evidence-linked event graph with explicit gaps and confidence. | Planned |
-| 17 | AI root-cause analysis | Rank candidate initial-access and propagation causes from verified evidence. | Planned |
-| 18 | Detection engineering AI | Generate candidate Sigma/YARA/Suricata rules, then lint and test in isolation. | Planned |
-| 19 | Automated incident response | Deterministic adapters, explicit policy evaluation, human approval and verification. | Existing approval foundation; expand |
-| 20 | Automated recovery intelligence | Recovery plans and backup verification; restoration remains operator-approved. | Planned |
-| 21 | Cross-platform EDR intelligence | Windows/Linux event providers with bounded, privacy-minimized collection. | Planned |
-| 22 | Vulnerability prioritization | Combine asset criticality, exposure and validated exploit intelligence. | Planned |
-| 23 | Continuous security validation | Safe lab-only simulations and measurable detection coverage. | Planned |
-| 24 | Security posture prediction | Trend-based risk forecasts with explainable inputs and uncertainty. | Planned |
-| 25 | Advanced SOC reporting | Evidence-cited case, executive, technical and audit reports. | Planned |
-| 26 | Zero-trust security intelligence | Continuous identity/device/access context with policy-owned enforcement. | Planned |
+## Existing foundations to preserve
 
-## Safety and engineering gates
+- AI task routing with NVIDIA NIM and local Ollama fallback.
+- SOC triage, threat intelligence, forensic evidence manifests and timelines, and incident correlation.
+- Endpoint process history, socket metadata, and opt-in file integrity monitoring.
+- Persistent analyst-reviewed case memory.
+- Approval queue, policy checks, protected-network exclusions, and reversible-action allowlists.
 
-- ULTRON remains disabled by default and assisted mode remains the default.
-- Protected networks and invalid address inputs remain fail-closed.
-- Model output is advisory. Models cannot approve actions or change policy.
-- No arbitrary shell, code execution, unrestricted scanning or host modification.
-- New telemetry integrations are opt-in, bounded, documented and privacy-minimized.
-- Adaptive learning consumes only explicit analyst-reviewed labels; no silent
-  model self-training or automatic rule deployment.
-- Malware analysis and attack simulation require isolated, authorized labs.
-- Every phase must include unit tests, regression tests, documentation and CI.
-- No frontend/dashboard changes in this workstream.
-- Each delivery remains on a reviewable feature branch and is not merged without
-  explicit operator approval.
+A module's existence is not proof that its capability is complete or production-ready. Phase 0 must verify implementation, integration, limitations, and tests before a capability is marked complete.
 
-## Current branch scope
+## Phase map
 
-This branch establishes the persistent analyst-reviewed case-memory store and
-connects it to the ULTRON brain and task router. It does not claim that all 26
-capabilities are complete. Subsequent phases will build on this foundation and
-will be tracked independently in code and tests.
+| Phase | Objective | Exit condition |
+|---|---|---|
+| 0 | Audit and stabilize existing backend contracts | Current foundations, trust boundaries, interfaces, and safety defaults are verified by tests and documented. |
+| 1 | Build the shared intelligence foundation | Specialist work can consume common evidence, provenance, case context, orchestration, and analyst feedback contracts. |
+| 2 | Build investigation intelligence | An investigation can plan, collect, correlate, challenge, and report using traceable evidence without taking system actions. |
+| 3 | Connect telemetry and detection capabilities | Detection features emit normalized, explainable findings that can be independently tested and correlated. |
+| 4 | Add detection engineering and validation | Candidate detections and safe simulations can be tested in isolation before promotion. |
+| 5 | Connect controlled response and recovery | Only deterministic policy-approved actions can reach adapters; sensitive actions require explicit human approval and verification. |
+| 6 | Integrate and harden the complete backend | Cross-feature, security, privacy, performance, failure, and platform gates pass. |
+
+## Phase 0 — Existing backend audit and safety contracts
+
+**Goal:** establish what is already implemented, avoid duplication, and lock down interfaces every later phase must respect.
+
+Work:
+- Inventory current modules, public APIs, data stores, event sources, and tests for all 26 capabilities.
+- Record each capability as existing, partial, planned, or blocked; require code and test evidence for existing.
+- Define shared contracts for normalized events, findings, incidents, assets, identities, evidence references, provenance, confidence, and timestamps.
+- Verify schema versioning, migrations, retention, bounded storage, redaction, and database access controls.
+- Verify policy evaluation, approval queue, protected-asset/network exclusions, audit events, idempotency, and reversible-action rules.
+- Document trust boundaries between model-generated text, deterministic tools, telemetry collectors, and response adapters.
+
+Exit tests:
+- Existing regression suite passes.
+- Invalid configuration and policy errors fail closed.
+- Protected assets cannot be automatically acted on.
+- AI-generated content cannot approve actions, alter policy, or directly invoke privileged operations.
+- Data contracts and compatibility rules are documented.
+
+## Phase 1 — Shared intelligence foundation
+
+**Goal:** create reusable intelligence services before adding more detectors.
+
+Capabilities:
+1. **Multi-agent AI orchestration** — bounded specialist roles, explicit input/output schemas, deterministic routing, timeouts, and per-tool permissions.
+2. **Persistent SOC case memory** — build on the existing analyst-reviewed store; add controlled retrieval, provenance, retention, and feedback quality checks.
+3. **Self-critiquing intelligence** — independent evidence-gap, contradiction, and uncertainty checks; critique cannot promote its own output to fact.
+4. **SOC knowledge graph** — bounded relationships among incidents, assets, identities, indicators, techniques, and evidence references.
+5. **Adaptive learning** — consume only explicit analyst-reviewed outcomes; version proposed changes, evaluate offline, support rollback, and never silently train or deploy.
+6. **Shared evidence and confidence services** — consistent source references, collection time, integrity metadata, confidence rationale, and uncertainty across all agents.
+
+Exit tests:
+- Every agent has a strict schema and bounded tool allowlist.
+- Prompt injection in telemetry, logs, documents, and indicators is treated as untrusted data.
+- Memory and graph results retain source references and cannot independently establish guilt or maliciousness.
+- Learning changes are reproducible, reviewable, versioned, and reversible.
+- Provider timeout, malformed output, and unavailable-model paths degrade safely.
+
+## Phase 2 — Investigation intelligence
+
+**Goal:** use the shared foundation to investigate incidents without autonomous host changes.
+
+Capabilities:
+- **Autonomous investigation engine:** bounded plan → collect → correlate → cross-check → report workflow.
+- **AI threat hunting:** hypothesis-driven, read-only queries against explicitly configured and authorized sources.
+- **Attack chain reconstruction:** evidence-linked sequence and relationship graph with missing-data markers.
+- **AI root-cause analysis:** ranked candidate causes tied to supporting and contradicting evidence.
+- **Advanced SOC reporting:** technical, case, executive, and audit reports with evidence references and uncertainty.
+
+Exit tests:
+- Every material conclusion links to evidence or is clearly marked as an inference.
+- Investigation budgets cap time, event count, query count, and output size.
+- Missing telemetry is reported as a gap, never interpreted as proof of absence.
+- Repeat runs over the same fixture data are deterministic where expected.
+- Investigation tools remain read-only and cannot call response adapters.
+
+## Phase 3 — Telemetry and detection intelligence
+
+**Goal:** connect detectors to the common event, asset, identity, evidence, and correlation contracts.
+
+Capabilities:
+- **Zero-day behavioral detection:** explainable baselines, anomaly thresholds, drift controls, and false-positive measurement.
+- **Ransomware early warning:** bounded metadata signals such as unusual write/rename bursts; no file-content collection by default.
+- **Identity threat detection:** configured authentication, privilege, and account lifecycle events.
+- **Insider threat intelligence:** privacy-reviewed access and data-movement signals with strict role-based access to sensitive data.
+- **Lateral movement detection:** correlate remote logons, service creation, endpoint relationships, and network activity.
+- **Data exfiltration intelligence:** egress volume, destination novelty, protocol anomalies, and data-source limitations.
+- **Cloud security intelligence:** opt-in, read-only provider audit-log ingestion with least-privilege scopes.
+- **Cross-platform EDR intelligence:** bounded Windows/Linux telemetry adapters and normalized endpoint events.
+- **Vulnerability prioritization:** combine validated vulnerability data with asset criticality, exposure, and trustworthy exploit intelligence.
+- **Security posture prediction:** trend-based risk indicators with explainable features and uncertainty; forecasts are not facts.
+
+Exit tests:
+- Each detector has isolated fixtures, unit tests, integration tests, negative cases, and measured false-positive/false-negative behavior.
+- Collectors are opt-in, least-privilege, rate-limited, bounded, and privacy-minimized.
+- Event source, timestamp, host identity, and parsing quality are preserved.
+- Missing or stale telemetry is surfaced explicitly.
+- Detection findings are advisory and do not execute response actions.
+
+## Phase 4 — Detection engineering and continuous validation
+
+**Goal:** safely test detection quality before detections are trusted operationally.
+
+Capabilities:
+- **Detection engineering AI:** generate candidate Sigma, YARA, or Suricata rules; validate syntax, lint, test against fixtures, and require review before deployment.
+- **Malware analysis sandbox:** disposable isolated environment with no host execution, strict resource limits, controlled networking, and artifact provenance.
+- **Continuous security validation:** authorized lab-only simulations, detection coverage metrics, and regression datasets.
+
+Exit tests:
+- AI-generated rules are never deployed directly.
+- Rule changes are versioned, reviewed, testable, and reversible.
+- Malware samples never execute on the production host.
+- Simulations require explicit scope and isolated lab targets.
+- Validation cannot perform unrestricted scanning or destructive activity.
+
+## Phase 5 — Controlled response, recovery, and zero trust
+
+**Goal:** connect reliable findings to the existing deterministic policy and approval system.
+
+Capabilities:
+- **Automated incident response:** policy-evaluated adapters, approval queue, action allowlists, idempotency, audit records, and post-action verification.
+- **Automated recovery intelligence:** recovery recommendations, backup integrity checks, recovery-point evidence, and operator-approved restoration.
+- **Zero-trust security intelligence:** identity, device, session, and access context; policy-owned enforcement remains separate from model reasoning.
+
+Safety requirements:
+- Keep ULTRON disabled by default and assisted mode as the default.
+- Model output is advisory and never grants authorization.
+- Human approval is mandatory for disruptive, privileged, destructive, or difficult-to-reverse actions.
+- Protected networks and protected assets remain excluded from automatic blocking or isolation.
+- No arbitrary shell execution, unrestricted scanning, credential harvesting, or unbounded host modification.
+- Every action has a policy decision, actor, reason, target, timestamp, audit record, and verification result.
+- Recovery and rollback paths are documented and tested before an action is enabled.
+
+Exit tests:
+- Policy denial, approval denial, timeout, duplicate request, partial failure, and rollback paths are tested.
+- No action can bypass approval and protected-asset checks through an alternate API.
+- Response adapters are independently testable with mocks and safe lab fixtures.
+- No AI agent can call privileged adapters directly.
+
+## Phase 6 — Integration and production hardening
+
+Work:
+- Full regression and cross-module integration tests.
+- Security review of authorization boundaries, prompt injection, secrets handling, input parsing, and dependency risks.
+- Privacy review of telemetry, redaction, retention, and access control.
+- Performance and resource limits for event ingestion, correlation, graph traversal, investigations, and model calls.
+- Database migration, backup, restore, and corruption-recovery tests.
+- Provider outage, network outage, malformed telemetry, clock skew, and partial-data tests.
+- Kali/Linux and Windows runtime validation where the relevant platform is available.
+- Operational runbooks, feature flags, configuration reference, limitations, and incident troubleshooting documentation.
+
+Exit tests:
+- CI passes on supported Python versions and platforms.
+- No known critical/high security regression remains unresolved.
+- Resource and retention bounds are demonstrated under load tests.
+- Install, upgrade, rollback, backup, and recovery procedures are documented.
+- Each feature has an explicit maturity status and known-limitations section.
+
+## Standard delivery checklist for every feature
+
+A feature is not complete until all applicable items are satisfied:
+
+1. Scope, threat model, data sources, permissions, and non-goals documented.
+2. Reuse shared contracts; no duplicate storage or parallel policy path without justification.
+3. Unit tests for normal, boundary, malformed, unauthorized, and failure cases.
+4. Integration and regression tests for affected modules.
+5. Bounded resource use, timeouts, retention, and safe degradation.
+6. Auditability and evidence provenance for security-relevant outputs.
+7. Privacy and secret-redaction review.
+8. Documentation of configuration, limitations, and rollback.
+9. CI green and reviewable feature branch / pull request.
+10. Explicit human approval before merging; no direct-to-main changes.
+
+## Capability-to-phase index
+
+| # | Capability | Primary phase |
+|---:|---|---|
+| 1 | Multi-agent AI orchestration | 1 |
+| 2 | Persistent SOC case memory | 1 |
+| 3 | Autonomous investigation engine | 2 |
+| 4 | Self-critiquing intelligence | 1 |
+| 5 | Adaptive learning engine | 1 |
+| 6 | SOC knowledge graph | 1 |
+| 7 | Zero-day behavioral detection | 3 |
+| 8 | Ransomware early warning | 3 |
+| 9 | Identity threat detection | 3 |
+| 10 | Insider threat intelligence | 3 |
+| 11 | Advanced lateral movement detection | 3 |
+| 12 | Data exfiltration intelligence | 3 |
+| 13 | Cloud security intelligence | 3 |
+| 14 | Malware analysis sandbox | 4 |
+| 15 | AI threat hunting | 2 |
+| 16 | Attack chain reconstruction | 2 |
+| 17 | AI root-cause analysis | 2 |
+| 18 | Detection engineering AI | 4 |
+| 19 | Automated incident response | 5 |
+| 20 | Automated recovery intelligence | 5 |
+| 21 | Cross-platform EDR intelligence | 3 |
+| 22 | Vulnerability prioritization | 3 |
+| 23 | Continuous security validation | 4 |
+| 24 | Security posture prediction | 3 |
+| 25 | Advanced SOC reporting | 2 |
+| 26 | Zero-trust security intelligence | 5 |
+
+## Current implementation status and next step
+
+Persistent analyst-reviewed case memory and its integration are already present on main. Existing orchestration, correlation, forensics, threat-intelligence, endpoint, and approval components are foundations to audit and extend—not claims that the corresponding roadmap capabilities are complete.
+
+The next engineering task should be **Phase 0: backend audit and shared-contract verification**, followed by Phase 1. Do not start by adding more detection modules before the shared intelligence and evidence contracts are stable.

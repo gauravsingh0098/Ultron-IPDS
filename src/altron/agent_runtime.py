@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from sentinel_agents import OllamaClient
+from core.sentinel_agents import OllamaClient
 from .llm import NvidiaNimClient, _redact_sensitive_context
 
 

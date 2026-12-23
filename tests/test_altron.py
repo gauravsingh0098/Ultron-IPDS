@@ -9,7 +9,7 @@ from altron.threat_intel import ThreatIntelStore
 from altron.protection import ProtectionPlanner
 from altron.assistant import AltronTaskAssistant
 from altron.llm import NvidiaNimClient, _redact_sensitive_context
-from sentinel_settings import SentinelSettings
+from core.sentinel_settings import SentinelSettings
 
 class AltronTests(unittest.TestCase):
     def test_policy_allowlist(self):

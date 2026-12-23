@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sentinel_agents import OllamaClient, _json_object, _normalise_agent_result, _redact_sensitive, _safe_text
-from sentinel_settings import SentinelSettings
+from core.sentinel_agents import OllamaClient, _json_object, _normalise_agent_result, _redact_sensitive, _safe_text
+from core.sentinel_settings import SentinelSettings
 
 
 class SentinelAgentUnitTests(unittest.TestCase):

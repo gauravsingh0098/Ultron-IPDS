@@ -274,7 +274,7 @@ AI-IPDS/
     └── GeoLite2-ASN.mmdb
 ```
 
-> **Note**: If files are placed elsewhere, update the paths passed to `GeoEngine()` in `geo_intelligence.py`.
+ > **Note**: GeoIP implementation is in `src/network/geo_intelligence.py`. If databases are placed elsewhere, update the paths passed to `GeoEngine()`.
 
 ### Step 5 — Verify Setup
 
@@ -508,25 +508,24 @@ The EVE JSONL format is directly ingestible by:
 ## 📁 File Structure
 
 ```
-AI-IPDS/
+Ultron-IPDS/
 │
-├── app.py                     ← PyQt6 application, capture, detection and response
-├── dashboard.html             ← Embedded SOC dashboard (GeoIP is inside Overview)
-├── signatures_improved.py     ← Signature engine and per-IP threat scoring
-├── geo_intelligence.py        ← GeoIP lookup, tracking and persistence
-├── sentinel_agents.py         ← Local Ollama investigation pipeline
-├── sentinel_settings.py       ← Validated local Sentinel policy settings
-├── sentinel_controls.js       ← Sentinel settings UI
-├── sentinel_soc.js            ← Existing SOC command-center integration
-├── altron_dashboard.js        ← ALTRON dashboard integration script
-├── ultron_frontend.*          ← Retained frontend support assets
-├── ultron_soc_command_center.*← Retained SOC command-center assets
-├── requirements.txt           ← Python runtime dependencies
-├── config/                    ← Tracked safe examples; local policy/settings stay untracked
-├── altron/                    ← ALTRON intelligence, triage, policy and response modules
-├── docs/                      ← Architecture, operations and implementation notes
+├── .github/                   ← GitHub Actions workflows
+├── src/
+│   ├── altron/                ← ALTRON brain, triage, forensics and response
+│   ├── core/                  ← Sentinel settings and agent orchestration
+│   ├── detection/             ← Detection signatures and threat scoring
+│   ├── network/               ← GeoIP intelligence and attribution
+│   └── frontend/              ← Existing dashboard, JavaScript and CSS assets
 ├── tests/                     ← Unit and safety regression tests
-├── .github/workflows/         ← Automated validation workflows
+├── docs/                      ← Architecture, operations and implementation notes
+├── config/                    ← Tracked safe examples; local settings stay untracked
+│
+├── app.py                     ← PyQt6 application entry point
+├── requirements.txt           ← Python runtime dependencies
+├── README.md
+├── LICENSE
+├── .gitignore
 │
 ├── geoip/                     ← Local MaxMind .mmdb files (ignored by Git)
 └── logs/                      ← Local runtime logs and SQLite databases (ignored by Git)
@@ -613,7 +612,7 @@ Re-download from MaxMind with a fresh license key. Free accounts require re-down
 
 **Fix**:
 1. Ensure `PyQt6-WebEngine` is installed: `pip install PyQt6-WebEngine`
-2. Check that `dashboard.html` is in the same directory as `app.py`
+2. Check that `src/frontend/dashboard.html` exists; the application loads it from that location
 3. Run from the `AI-IPDS/` directory, not a subdirectory
 
 ---

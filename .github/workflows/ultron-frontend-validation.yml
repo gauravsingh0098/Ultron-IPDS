@@ -14,8 +14,8 @@ jobs:
           node-version: 24
       - name: Validate dashboard JavaScript
         run: |
-          node --check altron_dashboard.js
-          node --check ultron_frontend.js
-          node --check sentinel_controls.js
-          node --check sentinel_soc.js
-          node --check ultron_soc_command_center.js
+          node --check src/frontend/altron_dashboard.js
+          node --check src/frontend/ultron_frontend.js
+          node --check src/frontend/sentinel_controls.js
+          node --check src/frontend/sentinel_soc.js
+          node --check src/frontend/ultron_soc_command_center.js

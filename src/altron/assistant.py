@@ -6,7 +6,7 @@ No shell, arbitrary code, unrestricted network or self-modifying tools exist.
 """
 from __future__ import annotations
 import json, re
-from sentinel_agents import OllamaClient
+from core.sentinel_agents import OllamaClient
 from .llm import NvidiaNimClient
 from .redteam import PassiveWebAssessment
 from .threat_intel import normalize_indicator

@@ -15,12 +15,12 @@ jobs:
       - name: Install backend analysis dependencies
         run: python -m pip install --disable-pip-version-check scapy psutil
       - name: Compile Python modules
-        run: python -m compileall -q app.py altron tests
+        run: python -m compileall -q app.py src tests
       - name: Check dashboard JavaScript syntax
         run: |
-          for file in altron_dashboard.js ultron_frontend.js sentinel_controls.js sentinel_soc.js; do
+          for file in src/frontend/altron_dashboard.js src/frontend/ultron_frontend.js src/frontend/sentinel_controls.js src/frontend/sentinel_soc.js src/frontend/ultron_soc_command_center.js; do
             echo "Checking $file"
             node --check "$file"
           done
       - name: Run unit tests
-        run: python -m unittest discover -s tests -v
+        run: PYTHONPATH=src python -m unittest discover -s tests -v

@@ -49,8 +49,10 @@ from logging.handlers import RotatingFileHandler
 from threading import Event, Lock, Timer, Thread
 from typing import Optional
 
-from sentinel_settings import SentinelSettings
-from sentinel_agents import SentinelAgentOrchestrator
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+
+from core.sentinel_settings import SentinelSettings
+from core.sentinel_agents import SentinelAgentOrchestrator
 from altron import AltronBrain, AltronPolicy, HoneyPortManager, EvidenceVault
 from altron.protection import ProtectionPlanner
 from altron.redteam import RedTeamScope, PassiveWebAssessment
@@ -432,14 +434,14 @@ eve_log = EveLogger()
 # ══════════════════════════════════════════════════════════════════════════════
 # ── Geo Intelligence module (drop-in, same folder as app.py) ──────────────────
 try:
-    from geo_intelligence import build_geo_intel
+    from network.geo_intelligence import build_geo_intel
     GEO_OK = True
 except ImportError as _geo_import_exc:
     GEO_OK = False
     log.warning("Geo Intelligence import failed — Geo Intel disabled: %s",
                 _geo_import_exc)
 
-from signatures_improved import (
+from detection.signatures_improved import (
     SCORE_ALERT, SCORE_TEMP_BLOCK, SCORE_PERM_BLOCK,
     TEMP_BLOCK_SECS, DECAY_INTERVAL, DECAY_RATE,
     SCORE_WEIGHTS, CORRELATION_RULES,
@@ -1459,7 +1461,7 @@ class IPDSWindow(QMainWindow):
         log.info("[WebTiming] Settings complete")
 
         html_path = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "dashboard.html"))
+            os.path.join(os.path.dirname(__file__), "src", "frontend", "dashboard.html"))
         if os.path.exists(html_path):
             log.info("[WebTiming] Before dashboard load")
             self.web.load(QUrl.fromLocalFile(html_path))

@@ -1,0 +1,21 @@
+name: ULTRON frontend validation
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [frontend/ultron-soc-command-center]
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Validate dashboard JavaScript
+        run: |
+          node --check altron_dashboard.js
+          node --check ultron_frontend.js
+          node --check sentinel_controls.js
+          node --check sentinel_soc.js
+          node --check ultron_soc_command_center.js

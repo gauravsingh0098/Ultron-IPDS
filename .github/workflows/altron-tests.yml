@@ -1,0 +1,26 @@
+name: ULTRON and core tests
+on:
+  push:
+    branches: [main, feature/altron-brain-dashboard, feature/ultron-nvidia-integration]
+  pull_request:
+    branches: [main, backend/phase-3-4-intelligence-forensics]
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install backend analysis dependencies
+        run: python -m pip install --disable-pip-version-check scapy psutil
+      - name: Compile Python modules
+        run: python -m compileall -q app.py altron tests
+      - name: Check dashboard JavaScript syntax
+        run: |
+          for file in altron_dashboard.js ultron_frontend.js sentinel_controls.js sentinel_soc.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v

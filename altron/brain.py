@@ -1,0 +1,264 @@
+"""ULTRON defensive reasoning, response governance and audit."""
+from __future__ import annotations
+import ipaddress, json, math, os, uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import RLock
+
+from .incident_store import IncidentStore
+from .network_policy import is_protected_address
+from .correlation import CorrelationEngine
+from .correlation_store import CorrelationStore
+from .case_memory import CaseMemoryStore
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+class AltronPolicy:
+    DEFAULT_PROTECTED = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10"]
+    REVERSIBLE = {"MONITOR", "RATE_LIMIT", "TEMP_BLOCK", "PARTIAL_ISOLATION"}
+    APPROVAL_REQUIRED = {"FULL_ISOLATION", "EMERGENCY_LOCKDOWN", "PROCESS_TERMINATION", "CREDENTIAL_ROTATION", "DATABASE_READ_ONLY", "BACKUP_RESTORE"}
+
+    def __init__(self, path="config/altron_policy.json"):
+        self.path = Path(path)
+        self._lock = RLock()
+        self._data = {"enabled": False, "automation_level": "assisted",
+            "auto_actions": ["MONITOR", "RATE_LIMIT", "TEMP_BLOCK"],
+            "protected_ips": list(self.DEFAULT_PROTECTED), "redteam_scope": [],
+            "honeypot_enabled": False, "honeypot_bind": "127.0.0.1",
+            "honeypot_ports": [2222, 8081]}
+        try:
+            saved = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(saved, dict): self.update(saved, persist=False)
+        except (OSError, ValueError, TypeError):
+            self.save()
+
+    def get(self):
+        with self._lock: return json.loads(json.dumps(self._data))
+
+    def update(self, incoming, persist=True):
+        if not isinstance(incoming, dict): raise ValueError("Policy update must be an object.")
+        with self._lock:
+            if isinstance(incoming.get("enabled"), bool): self._data["enabled"] = incoming["enabled"]
+            if incoming.get("automation_level") in ("manual", "assisted", "autonomous"):
+                self._data["automation_level"] = incoming["automation_level"]
+            if isinstance(incoming.get("auto_actions"), list):
+                self._data["auto_actions"] = sorted({str(x).upper() for x in incoming["auto_actions"] if str(x).upper() in self.REVERSIBLE})
+            if isinstance(incoming.get("protected_ips"), list):
+                clean = list(self.DEFAULT_PROTECTED)
+                for item in incoming["protected_ips"][:100]:
+                    try:
+                        network = str(ipaddress.ip_network(str(item), strict=False))
+                        if network not in clean: clean.append(network)
+                    except ValueError: pass
+                self._data["protected_ips"] = clean
+            if isinstance(incoming.get("redteam_scope"), list):
+                self._data["redteam_scope"] = [str(x).strip()[:128] for x in incoming["redteam_scope"][:50] if str(x).strip()]
+            if isinstance(incoming.get("honeypot_enabled"), bool): self._data["honeypot_enabled"] = incoming["honeypot_enabled"]
+            self._data["honeypot_bind"] = "127.0.0.1"
+            if isinstance(incoming.get("honeypot_ports"), list):
+                self._data["honeypot_ports"] = sorted({p for p in incoming["honeypot_ports"] if isinstance(p, int) and not isinstance(p, bool) and 1024 <= p <= 65535})[:8]
+            if persist: self.save()
+            return self.get()
+
+    def is_protected_ip(self, value):
+        """Return True for protected or invalid addresses (fail closed)."""
+        return is_protected_address(value, self.get().get("protected_ips", []))
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        tmp.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
+        os.replace(tmp, self.path)
+
+class AltronBrain:
+    def __init__(self, policy=None, audit_path="logs/altron_audit.jsonl",
+                 incident_db_path="logs/ultron_incidents.sqlite3", incident_store=None,
+                 correlation_engine=None, correlation_store=None,
+                 correlation_store_path=None, case_memory_store=None,
+                 case_memory_path=None):
+        self.policy = policy or AltronPolicy()
+        self.audit_path = Path(audit_path)
+        self.store = incident_store or IncidentStore(incident_db_path)
+        if correlation_engine is not None:
+            self.correlator = correlation_engine
+        else:
+            if correlation_store is None:
+                store_path = correlation_store_path
+                if store_path is None and str(incident_db_path) != ":memory:":
+                    store_path = str(Path(incident_db_path).expanduser().with_name(
+                        "ultron_correlation.sqlite3"
+                    ))
+                if store_path is not None:
+                    correlation_store = CorrelationStore(store_path)
+            self.correlator = CorrelationEngine(store=correlation_store)
+        if case_memory_store is not None:
+            self.case_memory = case_memory_store
+        else:
+            if case_memory_path is None:
+                case_memory_path = (
+                    ":memory:" if str(incident_db_path) == ":memory:" else
+                    str(Path(incident_db_path).expanduser().with_name("ultron_case_memory.sqlite3"))
+                )
+            self.case_memory = CaseMemoryStore(case_memory_path)
+        self._lock = RLock()
+
+    def _audit(self, event):
+        self.audit_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock, self.audit_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"timestamp": utc(), **event}, ensure_ascii=True) + "\n")
+
+    def ingest_incident(self, telemetry):
+        if not isinstance(telemetry, dict): raise ValueError("Telemetry must be an object.")
+        source = str(telemetry.get("source_ip") or telemetry.get("src") or "unknown")[:64]
+        try: ipaddress.ip_address(source)
+        except ValueError: source = "unknown"
+        severity = str(telemetry.get("severity", "INFO")).upper()
+        if severity not in {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}: severity = "INFO"
+        try:
+            score = float(telemetry.get("threat_score", 0))
+            if not math.isfinite(score):
+                score = 0.0
+            score = max(0.0, min(100.0, score))
+        except (TypeError, ValueError, OverflowError):
+            score = 0.0
+        iid = str(telemetry.get("id") or uuid.uuid4())[:80]
+        if self.store.get_incident(iid) is not None:
+            iid = str(uuid.uuid4())
+        category = str(telemetry.get("category", ""))[:80]
+        signature = str(telemetry.get("signature") or telemetry.get("msg") or "")[:300]
+        correlation = self.correlator.correlate({
+            "id": iid, "source_ip": source, "severity": severity,
+            "category": category, "signature": signature, "threat_score": score,
+        })
+        if correlation:
+            score = min(100.0, score + correlation["score_bonus"])
+            if score >= 85:
+                severity = "CRITICAL"
+            elif score >= 65 and severity in {"INFO", "LOW", "MEDIUM"}:
+                severity = "HIGH"
+        item = {"id": iid, "timestamp": utc(), "source_ip": source, "severity": severity,
+            "category": category, "signature": signature,
+            "threat_score": score, "status": "open", "decision": None}
+        if correlation:
+            item["correlation"] = correlation
+        item = self.store.create_incident(item)
+        self._audit({"event": "incident_ingested", "incident_id": iid, "source_ip": source,
+                     "severity": severity, "threat_score": score,
+                     "correlation_id": correlation["correlation_id"] if correlation else None})
+        return dict(item)
+
+    def get_incident(self, incident_id):
+        """Retrieve one persisted incident by its stable identifier."""
+        return self.store.get_incident(incident_id)
+
+    def list_incidents(self, limit=100, offset=0, status=None):
+        """Return a bounded, newest-first incident page."""
+        return self.store.list_incidents(limit=limit, offset=offset, status=status)
+
+    def plan_response(self, incident):
+        score, severity = float(incident.get("threat_score", 0)), incident.get("severity", "INFO")
+        action = "TEMP_BLOCK" if severity in ("HIGH", "CRITICAL") or score >= 80 else ("RATE_LIMIT" if score >= 50 else "MONITOR")
+        policy = self.policy.get()
+        protected = self.policy.is_protected_ip(incident.get("source_ip", ""))
+        if protected: action = "HUMAN_REVIEW"
+        # A correlation is useful context, but never grants execution authority.
+        auto = (policy["enabled"] and policy["automation_level"] == "autonomous"
+                and action in policy["auto_actions"] and action in AltronPolicy.REVERSIBLE
+                and not protected and not incident.get("correlation"))
+        reason = ("Correlated evidence requires analyst validation before response."
+                  if incident.get("correlation") else
+                  "Proportionate action selected from severity and score; protected assets are excluded.")
+        return {"action": action, "execution": "eligible_for_reviewed_adapter" if auto else "recommendation_only",
+            "requires_approval": not auto, "reason": reason,
+            "rollback": action in {"TEMP_BLOCK", "RATE_LIMIT"}}
+
+    def investigate(self, incident_id, telemetry=None):
+        item = self.store.get_incident(incident_id)
+        if item is None:
+            raise KeyError("Unknown ULTRON incident.")
+        facts = [f"Source IP: {item['source_ip']}", f"Severity: {item['severity']}",
+                 f"Detection: {item['signature'] or 'No signature supplied'}", f"Threat score: {item['threat_score']:.1f}/100"]
+        if isinstance(telemetry, dict) and telemetry.get("protocol"): facts.append("Protocol: " + str(telemetry["protocol"])[:16])
+        correlation = item.get("correlation")
+        if correlation:
+            facts.append("Correlation: " + correlation["rule"] + " (" +
+                         ", ".join(correlation["categories"]) + ")")
+        gaps = ["No provider-backed reputation result was attached to this incident.",
+                "No packet capture or host forensic artifact attached."]
+        plan = self.plan_response(item)
+        confidence = int(correlation.get("confidence", 35)) if correlation else 35
+        result = {"incident_id": incident_id, "timestamp": utc(), "observed_facts": facts,
+            "correlation": correlation,
+            "hypotheses": ["Multiple alert classes indicate a possible multi-stage sequence; validate supporting evidence."]
+                if correlation else (["Suspicious activity requires corroboration."]
+                                      if item["severity"] in ("HIGH", "CRITICAL") else []),
+            "evidence_gaps": gaps, "response_plan": plan, "confidence": confidence,
+            "reasoning": "Deterministic evidence-led triage; optional local LLM findings remain advisory.",
+            "limitations": ["Alert metadata only unless additional evidence is attached.", "No external lookup was performed."]}
+        self.store.add_investigation(incident_id, result)
+        self._audit({"event": "investigation_completed", "incident_id": incident_id, "action": plan["action"]})
+        return result
+
+    def record_action(self, incident_id, action, status, actor="operator", details=None):
+        action = str(action).upper()
+        if action in AltronPolicy.APPROVAL_REQUIRED and status != "approved": status = "approval_required"
+        if action not in AltronPolicy.REVERSIBLE | AltronPolicy.APPROVAL_REQUIRED | {"HUMAN_REVIEW", "NO_ACTION"}:
+            raise ValueError("Action is not allowlisted.")
+        event = {"event": "response_action", "incident_id": str(incident_id)[:80], "action": action,
+                 "status": str(status)[:32], "actor": str(actor)[:80], "details": details if isinstance(details, dict) else {}}
+        self.store.add_action(
+            event["incident_id"], event["action"], event["status"],
+            event["actor"], event["details"],
+        )
+        self._audit(event)
+        return {"recorded": True, **event}
+
+    def record_model_assessment(self, assessment):
+        """Record bounded LLM analysis as advisory evidence, never as authority."""
+        if not isinstance(assessment, dict):
+            raise ValueError("Model assessment must be an object.")
+        safe = {
+            "source_ip": str(assessment.get("source_ip", ""))[:64],
+            "status": str(assessment.get("status", "unknown"))[:24],
+            "model": str(assessment.get("model", ""))[:128],
+            "confidence": max(0, min(100, int(assessment.get("confidence", 0) or 0))),
+            "summary": str(assessment.get("summary") or assessment.get("error") or "")[:500],
+            "response_action": str((assessment.get("response") or {}).get("action", "HUMAN_REVIEW"))[:32],
+        }
+        safe["authority"] = "advisory_only"
+        self._audit({"event": "model_assessment_recorded", "assessment": safe})
+        return safe
+
+    def record_case_outcome(self, incident_id, verdict, analyst, summary, tags=None, evidence_refs=None):
+        """Persist an explicitly analyst-reviewed outcome; it grants no response authority."""
+        if self.store.get_incident(incident_id) is None:
+            raise KeyError("Unknown ULTRON incident.")
+        record = self.case_memory.record_reviewed_outcome(
+            incident_id, verdict, analyst, summary, tags=tags, evidence_refs=evidence_refs
+        )
+        self._audit({"event": "case_outcome_reviewed", "incident_id": str(incident_id)[:80],
+                     "memory_record_id": record["id"], "verdict": record["verdict"],
+                     "analyst": record["analyst"], "authority": "context_only"})
+        return record
+
+    def search_case_memory(self, query="", verdict=None, limit=20):
+        return self.case_memory.search(query=query, verdict=verdict, limit=limit)
+
+    def status(self):
+        p = self.policy.get()
+        counts = self.store.counts()
+        return {"enabled": p["enabled"], "automation_level": p["automation_level"], "brain": "ready",
+            "open_incidents": counts["open"], "active_incidents": counts["active"],
+            "incidents_seen": counts["total"],
+            "correlation": self.correlator.status(),
+            "case_memory": self.case_memory.status(),
+            "capabilities": ["incident triage and evidence-gap analysis",
+                "bounded cross-alert correlation across source activity",
+                "policy-gated five-minute temporary blocking through the existing IPDS response engine",
+                "SHA-256 evidence manifests and JSONL event timelines",
+                "offline typed IOC lookup and feed import", "loopback honeypot listeners",
+                "authorized-scope red-team planning", "SOC workflows and recovery guidance"],
+            "limitations": ["No unrestricted shell or remote command execution.", "No autonomous destructive actions.",
+                "No external reputation claims without a provider.", "Firewall rule state is not independently verified by the current adapter.", "Forensic conclusions require analyst validation.",
+                "Red-team tasks require explicit authorized scope."]}

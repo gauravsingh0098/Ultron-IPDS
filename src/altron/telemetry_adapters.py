@@ -6,6 +6,7 @@ ingestion or response actions are performed. Collection is operator-triggered.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import os
 import platform
 import re

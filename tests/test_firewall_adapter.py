@@ -79,6 +79,25 @@ class FirewallAdapterTests(unittest.TestCase):
             self.assertTrue(IPBlocker.rollback_block("203.0.113.25"))
         run.assert_not_called()
 
+    def test_linux_rules_use_an_explicit_ownership_marker(self):
+        rules = IPBlocker._linux_rules("203.0.113.27")
+        for check_cmd, add_cmd, delete_cmd in rules:
+            for command in (check_cmd, add_cmd, delete_cmd):
+                self.assertIn("--comment", command)
+                self.assertIn("AI-IPDS-ULTRON", command)
+
+    def test_linux_unblock_does_not_remove_unowned_legacy_rules(self):
+        results = [
+            subprocess.CompletedProcess([], 1),
+            subprocess.CompletedProcess([], 1),
+        ]
+        with patch.object(IPBlocker, "OS", "Linux"), patch(
+            "altron.firewall.subprocess.run", side_effect=results
+        ) as run:
+            self.assertTrue(IPBlocker.unblock("203.0.113.28"))
+        self.assertEqual(run.call_count, 2)
+        self.assertTrue(all(call.args[0][1] == "-C" for call in run.call_args_list))
+
     def test_linux_unblock_accepts_absent_rules(self):
         results = [
             subprocess.CompletedProcess([], 1),

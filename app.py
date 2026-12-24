@@ -2559,6 +2559,11 @@ class IPDSWindow(QMainWindow):
                         command.get("rule_id"), command.get("reviewer", "operator"))
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "deploy_detection_candidate":
+                result = self.altron_rule_deployment.deploy_candidate(
+                    command.get("rule_id"), command.get("actor", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
             elif action == "rollback_detection_deployment":
                 result = self.altron_rule_deployment.rollback_latest(
                     command.get("rule_id"), command.get("actor", "operator"))

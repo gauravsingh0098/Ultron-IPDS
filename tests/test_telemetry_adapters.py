@@ -189,10 +189,9 @@ class EndpointTelemetryWorkerTests(unittest.TestCase):
         worker = EndpointTelemetryWorker(FailingAdapter(), interval_seconds=5)
         worker.start()
         self.assertTrue(called.wait(2))
-        status = worker.status()
+        status = worker.stop(timeout_seconds=2)
         self.assertEqual(status["failures"], 1)
         self.assertNotIn("private telemetry detail", str(status))
-        worker.stop(timeout_seconds=2)
 
     def test_worker_rejects_unsafe_poll_intervals(self):
         for value in (True, 4, 301, "30"):

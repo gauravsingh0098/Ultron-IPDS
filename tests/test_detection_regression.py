@@ -22,8 +22,8 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
             negatives = [
                 scenario for scenario in scenarios
                 if rule_id not in scenario["expected_rules"]
-                and scenario["name"].replace("_negative", "_positive")
-                in names
+                and scenario["name"].endswith("_negative")
+                and scenario["name"].replace("_negative", "_positive") in names
             ]
             self.assertEqual(len(positives), 1, rule_id)
             self.assertEqual(len(negatives), 1, rule_id)

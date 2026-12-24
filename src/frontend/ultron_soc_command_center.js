@@ -209,7 +209,7 @@
       '        </section>',
       '      </div>',
       '      <pre id="soc-engineering-result" aria-live="polite">Candidate rules, validation reports, review records and fixture metrics appear here.</pre>',
-      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not deploy rules, inspect live traffic or execute samples. It is disabled unless ULTRON_NATIVE_VALIDATION_DISPOSABLE=1 is set inside a disposable worker. A timeout is not an OS sandbox. Do not enable this gate on a normal desktop host. Malware sandbox execution remains unavailable. Phase 4 remains in progress.</p>',
+      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not deploy rules, inspect live traffic or execute samples. It is disabled unless ULTRON_NATIVE_VALIDATION_DISPOSABLE=1 is set inside a disposable worker. The malware-analysis runner is a separate rootless-Podman service and remains disabled by default; it requires a digest-pinned reviewed image, rootless preflight, explicit operator approval and ULTRON_SANDBOX_DISPOSABLE=1 on a dedicated disposable host. It has no network, no host filesystem mounts, a read-only sample mount and bounded resources. Container flags alone do not prove isolation; do not enable sample execution on a normal desktop. Phase 4 remains in progress.</p>',
       '    </div>',
       '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',

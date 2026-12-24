@@ -7,3 +7,4 @@ PyQt6-WebEngine-Qt6==6.140.1
 PyQt6-sip==13.13.2
 psutil==7.2.2
 scapy==2.8.0
+PyYAML==6.0.5

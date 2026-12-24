@@ -673,7 +673,7 @@
       } else if (requestBlock && requestBlock.dataset.socRequestBlock) {
         window.altronSendCommand({action:"request_temp_block",incident_id:requestBlock.dataset.socRequestBlock,actor:"operator",duration_seconds:300});
         const output = byId("cmdReply");
-        if (output) output.textContent = "Approval request submitted; no firewall action occurs until an operator approves.";
+        if (output) output.textContent = "Submitting approval request to the backend; no firewall action occurs unless an operator approves.";
       }
     });
     bindCopilotActions(root);

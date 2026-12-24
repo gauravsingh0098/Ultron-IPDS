@@ -35,3 +35,8 @@ def payload_storage_marker(value: Any) -> str:
         f"[payload omitted; bytes={metadata['payload_bytes']}; "
         f"sha256={metadata['payload_sha256']}]"
     )
+
+
+def safe_http_path(value: Any) -> str:
+    """Keep only the path component; never persist query or fragment values."""
+    return str(value or "").split("?", 1)[0].split("#", 1)[0][:2048]

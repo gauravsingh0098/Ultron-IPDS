@@ -68,6 +68,27 @@ class GeoEngineTests(unittest.TestCase):
         self.assertFalse(record.lookup_ok)
         self.assertEqual(record.country, "")
 
+    def test_cache_hit_updates_lru_recency(self):
+        engine = geo.GeoEngine(cache_size=2)
+        self.addCleanup(engine.close)
+        with patch.object(engine.tor, "is_tor", return_value=False):
+            engine.lookup("8.8.8.8")
+            engine.lookup("1.1.1.1")
+            engine.lookup("8.8.8.8")
+            engine.lookup("9.9.9.9")
+        self.assertIn("8.8.8.8", engine._cache)
+        self.assertNotIn("1.1.1.1", engine._cache)
+
+    def test_invalid_cache_capacity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            geo.GeoEngine(cache_size=0)
+
+    def test_non_string_and_oversized_inputs_are_handled(self):
+        engine = geo.GeoEngine()
+        self.addCleanup(engine.close)
+        self.assertFalse(engine.lookup(None).lookup_ok)
+        self.assertLessEqual(len(engine.lookup("x" * 100).ip), 45)
+
 
 class TorDetectorTests(unittest.TestCase):
     def test_unavailable_requests_dependency_does_not_fetch(self):
@@ -118,6 +139,7 @@ class TorDetectorTests(unittest.TestCase):
             detector._refresh()
         self.assertEqual(requests.get.call_count, 1)
         self.assertEqual(detector._exit_nodes, set())
+        self.assertFalse(detector.is_tor(None))
 
 
 class GeoDatabaseTests(unittest.TestCase):

@@ -227,7 +227,7 @@ class TorDetector:
         self._refresh()
         try:
             normalized_ip = str(ipaddress.ip_address(ip))
-        except ValueError:
+        except (ValueError, TypeError):
             return False
         with self._lock:
             return normalized_ip in self._exit_nodes
@@ -263,6 +263,13 @@ class GeoEngine:
         asn_db_path:  Optional[str] = None,
         cache_size:   int = 4096,
     ) -> None:
+        try:
+            cache_size = int(cache_size)
+        except (TypeError, ValueError):
+            raise ValueError("GeoIP cache_size must be an integer.") from None
+        if not 1 <= cache_size <= 100_000:
+            raise ValueError("GeoIP cache_size must be between 1 and 100000.")
+
         self._city_reader: Optional["geoip2.database.Reader"] = None
         self._asn_reader:  Optional["geoip2.database.Reader"] = None
         self._cache: dict[str, GeoRecord] = {}
@@ -313,15 +320,24 @@ class GeoEngine:
     # ── public API ─────────────────────────────────────────────────────────────
 
     def lookup(self, ip: str) -> GeoRecord:
-        """Return a GeoRecord for *ip*.  Result is cached — O(1) after first call."""
+        """Return a GeoRecord for *ip*. Result is cached with bounded LRU eviction."""
+        ip = str(ip).strip()
+        if not ip or len(ip) > 45:
+            return GeoRecord(
+                ip=ip[:45], is_private=False, is_loopback=False,
+                is_multicast=False,
+            )
+
         with self._lock:
             if ip in self._cache:
-                return self._cache[ip]
+                # Move hits to the newest position; insertion order is the LRU.
+                record = self._cache.pop(ip)
+                self._cache[ip] = record
+                return record
 
         record = self._lookup_uncached(ip)
 
         with self._lock:
-            # Simple LRU eviction: drop oldest if over limit
             if len(self._cache) >= self._cache_size:
                 oldest = next(iter(self._cache))
                 del self._cache[oldest]
@@ -345,8 +361,8 @@ class GeoEngine:
         """Perform the actual GeoIP lookup (no caching layer)."""
         try:
             addr = ipaddress.ip_address(ip)
-        except ValueError:
-            # Unparseable string — return minimal record
+        except (ValueError, TypeError):
+            # Unparseable input — return minimal record
             return GeoRecord(ip=ip, is_private=False, is_loopback=False,
                              is_multicast=False)
 

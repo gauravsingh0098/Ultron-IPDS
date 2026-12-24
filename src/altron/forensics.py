@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from itertools import islice
 import os
 import re
 from datetime import datetime, timezone
@@ -63,7 +64,7 @@ class EvidenceVault:
             raise ValueError("Evidence paths must be a list.")
         entries = []
         total_hashed_bytes = 0
-        for raw in list(paths)[:100]:
+        for raw in islice(paths, 100):
             try:
                 resolved, relative = self._resolve_file(raw)
                 before = resolved.stat()
@@ -154,7 +155,7 @@ class EvidenceVault:
         max_file_bytes = max(1024, min(50_000_000, int(max_file_bytes)))
         events, rejected = [], []
         lines_seen = 0
-        for raw in list(paths)[:50]:
+        for raw in islice(paths, 50):
             try:
                 resolved, relative = self._resolve_file(raw)
                 if resolved.stat().st_size > max_file_bytes:

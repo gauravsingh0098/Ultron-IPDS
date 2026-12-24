@@ -184,9 +184,15 @@
       '  </section>',
       '  <section id="soc-engineering" class="soc-engineering-panel" aria-label="Detection engineering and validation">',
       '    <div class="soc-panel soc-engineering-workflow">',
-      '      <div class="soc-panel-head"><h2>DETECTION ENGINEERING WORKBENCH</h2><small>VERSIONED · REVIEW-ONLY · NO DEPLOYMENT</small></div>',
-      '      <p>Prepare Sigma, YARA or Suricata candidate text, run structural lint and native parser/compiler checks, then review immutable versions. Native checks require the local engine; Suricata also requires a trusted configuration path. Approval remains export-only.</p>',
+      '      <div class="soc-panel-head"><h2>DETECTION ENGINEERING WORKBENCH</h2><small>AI-ASSISTED · VERSIONED · GUARDED DEPLOYMENT</small></div>',
+      '      <p>Draft Sigma, YARA or Suricata candidates with the configured AI provider, validate with native engines, then explicitly approve deployment. AI output is untrusted and never deploys without native validation and reviewer approval.</p>',
       '      <div class="soc-engineering-grid">',
+      '        <section><h3>AI RULE DRAFTING</h3>',
+      '          <label>Detection goal<textarea id="soc-rule-request" rows="3" maxlength="1000" placeholder="Describe the behavior to detect; avoid secrets and raw production data."></textarea></label>',
+      '          <label>Sanitized evidence context (optional)<textarea id="soc-rule-context" rows="3" maxlength="3000" placeholder="Use minimal sanitized telemetry context."></textarea></label>',
+      '          <button type="button" id="soc-rule-draft">Generate AI candidate</button>',
+      '          <p>AI drafting requires AI to be enabled in Sentinel settings. The model has no system-action tools; output is a candidate only.</p>',
+      '        </section>',
       '        <section><h3>CANDIDATE RULE</h3>',
       '          <label>Rule name<input id="soc-rule-name" maxlength="120" placeholder="Descriptive rule name"></label>',
       '          <label>Format<select id="soc-rule-format"><option value="sigma">Sigma</option><option value="yara">YARA</option><option value="suricata">Suricata</option></select></label>',
@@ -196,9 +202,19 @@
       '          <label>Trusted Suricata config path (Suricata only)<input id="soc-suricata-config" maxlength="512" placeholder="/etc/suricata/suricata.yaml"></label>\n          <div class="soc-engineering-actions"><button type="button" id="soc-rule-revise">Save as next version</button><button type="button" id="soc-rule-validate">Structural lint</button><button type="button" id="soc-rule-native-validate">Native validate / compile</button><button type="button" id="soc-rule-list">List candidates</button></div>',
       '          <label>Reviewer<input id="soc-rule-reviewer" maxlength="80" value="operator"></label>',
       '          <label>Review / rollback rationale<input id="soc-rule-rationale" maxlength="500" placeholder="Required review reason"></label>',
-      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-approve">Approve for export only</button><button type="button" id="soc-rule-reject">Reject</button></div>',
+      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-approve">Approve for export only</button><button type="button" id="soc-rule-approve-deploy">Approve &amp; deploy</button><button type="button" id="soc-rule-reject">Reject</button></div>',
+      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-deployment-rollback">Rollback latest deployment</button></div>',
       '          <label>Earlier version to restore<input id="soc-rule-version" type="number" min="1" max="1000" value="1"></label>',
       '          <button type="button" id="soc-rule-rollback">Create rollback version</button>',
+      '        </section>',
+      '        <section><h3>DEPLOYMENT POLICY</h3>',
+      '          <label><input id="soc-rule-deployment-enabled" type="checkbox"> Enable managed rule deployment</label>',
+      '          <label>Dedicated managed rule directory<input id="soc-rule-deployment-root" maxlength="512" placeholder="/var/lib/ultron/managed-rules"></label>',
+      '          <label><input id="soc-rule-suricata-reload" type="checkbox"> Reload Suricata after publishing Suricata rules</label>',
+      '          <label>Suricata control socket<input id="soc-rule-suricata-socket" maxlength="512" placeholder="/run/suricata/suricata-command.socket"></label>',
+      '          <label>suricatasc binary<input id="soc-rule-suricatasc" maxlength="512" value="/usr/bin/suricatasc"></label>',
+      '          <button type="button" id="soc-rule-deployment-save">Save deployment policy</button>',
+      '          <p>Deployment is off by default. Sigma/YARA rules are published to the managed directory; Suricata reload is optional and uses a fixed local control command. Review approval and native validation are always required.</p>',
       '        </section>',
       '        <section><h3>OFFLINE REGRESSION FIXTURES</h3>',
       '          <label>Dataset label<input id="soc-validation-label" maxlength="120" value="operator-fixture-set"></label>',
@@ -209,7 +225,7 @@
       '        </section>',
       '      </div>',
       '      <pre id="soc-engineering-result" aria-live="polite">Candidate rules, validation reports, review records and fixture metrics appear here.</pre>',
-      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not deploy rules, inspect live traffic or execute samples. It is disabled unless ULTRON_NATIVE_VALIDATION_DISPOSABLE=1 is set inside a disposable worker. The malware-analysis runner is a separate rootless-Podman service and remains disabled by default; it requires a digest-pinned reviewed image, rootless preflight, explicit operator approval and ULTRON_SANDBOX_DISPOSABLE=1 on a dedicated disposable host. It has no network, no host filesystem mounts, a read-only sample mount and bounded resources. Container flags alone do not prove isolation; do not enable sample execution on a normal desktop. Phase 4 remains in progress.</p>',
+      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not inspect live traffic or execute samples. The malware-analysis runner remains disabled by default and requires a dedicated disposable host. Deployment writes only into the configured managed directory; optional Suricata reload is bounded and local. Review every candidate and keep a known-good rollback path.</p>',
       '    </div>',
       '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
@@ -241,7 +257,10 @@
     });
     const engineeringStatus = byId("soc-engineering-status");
     if (engineeringStatus && status.detection_engineering) {
-      engineeringStatus.textContent = JSON.stringify(status.detection_engineering, null, 2);
+      engineeringStatus.textContent = JSON.stringify({
+        detection_engineering: status.detection_engineering,
+        rule_deployment: status.rule_deployment || {deployment_enabled:false}
+      }, null, 2);
     }
     const detectionStatus = byId("soc-detection-status");
     if (detectionStatus && status.detection_intelligence) {
@@ -412,6 +431,37 @@
       if (typeof window.altronSendCommand === "function") window.altronSendCommand(command);
       else if (output) output.textContent = "ULTRON command bridge is not ready.";
     };
+    byId("soc-rule-draft")?.addEventListener("click", () => {
+      if (!value("soc-rule-request")) {
+        if (output) output.textContent = "Describe the detection goal before requesting an AI draft.";
+        return;
+      }
+      send({action:"draft_detection_candidate",request:value("soc-rule-request"),
+        format:value("soc-rule-format"),evidence_context:value("soc-rule-context"),actor:"operator"});
+    });
+    byId("soc-rule-deployment-save")?.addEventListener("click", () => {
+      send({action:"update_rule_deployment_settings",
+        enabled:!!byId("soc-rule-deployment-enabled")?.checked,
+        root:value("soc-rule-deployment-root"),
+        suricata_reload_enabled:!!byId("soc-rule-suricata-reload")?.checked,
+        suricata_socket:value("soc-rule-suricata-socket"),
+        suricatasc_path:value("soc-rule-suricatasc") || "/usr/bin/suricatasc"});
+    });
+    byId("soc-rule-approve-deploy")?.addEventListener("click", () => {
+      if (!value("soc-rule-id") || !value("soc-rule-rationale")) {
+        if (output) output.textContent = "Candidate ID and reviewer rationale are required.";
+        return;
+      }
+      if (!window.confirm("Deploy this exact natively validated rule version to the configured managed directory?")) return;
+      send({action:"review_detection_candidate",rule_id:value("soc-rule-id"),decision:"approve_deploy",
+        reviewer:value("soc-rule-reviewer") || "operator",rationale:value("soc-rule-rationale")});
+    });
+    byId("soc-rule-deployment-rollback")?.addEventListener("click", () => {
+      if (!value("soc-rule-id")) { if (output) output.textContent = "Enter the candidate ID to roll back."; return; }
+      if (!window.confirm("Roll back the latest ULTRON-managed deployment for this candidate?")) return;
+      send({action:"rollback_detection_deployment",rule_id:value("soc-rule-id"),
+        actor:value("soc-rule-reviewer") || "operator"});
+    });
     byId("soc-rule-create")?.addEventListener("click", () => {
       if (!value("soc-rule-name") || !value("soc-rule-content")) {
         if (output) output.textContent = "Provide a rule name and candidate rule text.";

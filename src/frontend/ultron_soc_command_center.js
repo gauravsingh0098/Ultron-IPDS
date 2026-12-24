@@ -436,13 +436,7 @@
       if (!value("soc-rule-id")) { if (output) output.textContent = "Enter a candidate ID."; return; }
       const payload = {action:"validate_detection_candidate_native",rule_id:value("soc-rule-id"),
         actor:value("soc-rule-reviewer") || "operator"};
-      if (value("soc-rule-format") === "suricata") {
-        if (!value("soc-suricata-config")) {
-          if (output) output.textContent = "Provide the trusted Suricata configuration path.";
-          return;
-        }
-        payload.suricata_config = value("soc-suricata-config");
-      }
+      if (value("soc-suricata-config")) payload.suricata_config = value("soc-suricata-config");
       send(payload);
     });
     byId("soc-rule-list")?.addEventListener("click", () => send({action:"list_detection_candidates",limit:50}));

@@ -180,8 +180,8 @@ A feature is not complete until all applicable items are satisfied:
 6. Auditability and evidence provenance for security-relevant outputs.
 7. Privacy and secret-redaction review.
 8. Documentation of configuration, limitations, and rollback.
-9. CI green and reviewable feature branch / pull request.
-10. Explicit human approval before merging; no direct-to-main changes.
+9. CI green and a reviewable, traceable change on the repository's selected workflow.
+10. Follow the owner's explicit delivery instruction. For this repository, the owner may require direct work on `main` with no feature branch; never create a branch against that instruction.
 
 ## Capability-to-phase index
 

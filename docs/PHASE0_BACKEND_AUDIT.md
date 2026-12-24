@@ -95,7 +95,7 @@ Raw payloads remain available in memory to the detection pipeline; they are not 
 - Maximum 100 MB per file.
 - Maximum 500 MB total hashing work per manifest.
 - Verification uses the same per-file bound.
-- Manifest and timeline iterators consume only their bounded 100-path and 50-path prefixes; they do not materialize unbounded generators.
+- Manifest and timeline processing now uses bounded `islice` iteration for the first 100 and 50 paths respectively, avoiding an additional full-list copy.
 - Added tests for per-file and total-byte limits.
 
 ### 5. Local file permissions

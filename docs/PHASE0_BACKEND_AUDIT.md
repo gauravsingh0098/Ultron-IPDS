@@ -15,7 +15,7 @@ This audit does **not** certify production readiness. GitHub CI validates compil
 
 At the audit snapshot:
 
-- 68 tracked files at the initial inventory; Phase 0 has since added two telemetry-sanitization files, this audit report and a detection regression test module (72 tracked files now).
+- 68 tracked files at the initial inventory; Phase 0 has since added two telemetry-sanitization files, this audit report, a detection regression test module and a network-policy test module (73 tracked files now).
 - 14 Python test modules.
 - 121 individual `unittest` test methods.
 - The repository's domain-based source layout is under `src/`.

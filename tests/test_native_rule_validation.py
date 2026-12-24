@@ -29,6 +29,20 @@ SURICATA = 'alert tcp any any -> any 443 (msg:"ULTRON native fixture"; flow:to_s
 class NativeRuleValidationUnitTests(unittest.TestCase):
     def setUp(self):
         self.validator = NativeRuleValidator(timeout_seconds=3)
+        self._worker_gate = patch.dict(os.environ, {"ULTRON_NATIVE_VALIDATION_DISPOSABLE": "1"})
+        self._worker_gate.start()
+
+    def tearDown(self):
+        self._worker_gate.stop()
+
+    def test_native_validation_is_blocked_outside_disposable_worker(self):
+        with patch.dict(os.environ, {"ULTRON_NATIVE_VALIDATION_DISPOSABLE": "0"}), patch(
+            "altron.native_rule_validation.shutil.which", return_value="/usr/bin/sigma"
+        ), patch("altron.native_rule_validation.subprocess.run") as run:
+            report = self.validator.validate("sigma", SIGMA)
+        self.assertFalse(report["available"])
+        self.assertIn("disposable worker", report["error"])
+        run.assert_not_called()
 
     def test_rejects_unsupported_format_and_unbounded_input(self):
         with self.assertRaises(NativeRuleValidationError):
@@ -119,6 +133,8 @@ class NativeRuleValidationUnitTests(unittest.TestCase):
 class NativeEngineSmokeTests(unittest.TestCase):
     """Real parser/compiler smoke tests; skipped locally when an engine is absent."""
     def test_sigma_native_check_when_installed(self):
+        if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+            self.skipTest("not running in an explicitly disposable worker")
         if not (shutil.which("sigma") or shutil.which("sigma-cli")):
             self.skipTest("sigma-cli is not installed")
         report = NativeRuleValidator().validate("sigma", SIGMA)
@@ -126,6 +142,8 @@ class NativeEngineSmokeTests(unittest.TestCase):
         self.assertTrue(report["valid"], report)
 
     def test_yara_native_compile_when_installed(self):
+        if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+            self.skipTest("not running in an explicitly disposable worker")
         if not shutil.which("yarac"):
             self.skipTest("YARA compiler is not installed")
         report = NativeRuleValidator().validate("yara", YARA)
@@ -133,6 +151,8 @@ class NativeEngineSmokeTests(unittest.TestCase):
         self.assertTrue(report["valid"], report)
 
     def test_suricata_native_test_when_installed(self):
+        if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+            self.skipTest("not running in an explicitly disposable worker")
         binary = shutil.which("suricata")
         config = os.environ.get("SURICATA_CONFIG", "/etc/suricata/suricata.yaml")
         if not binary or not Path(config).is_file():

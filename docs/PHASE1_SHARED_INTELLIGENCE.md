@@ -1,6 +1,6 @@
 # Phase 1 — Shared Intelligence Foundation
 
-<badge>Implementation complete — awaiting final CI verification</badge>
+<badge>Complete — code-level exit gate passed</badge>
 
 ## Scope delivered
 
@@ -77,7 +77,7 @@ The Qt bridge validates and dispatches these commands to the backend services. T
 
 ## Validation
 
-The final committed CI run is the source of truth. It must pass:
+The final committed CI run passed:
 
 ```bash
 python -m compileall -q app.py src tests
@@ -86,8 +86,10 @@ node --check src/frontend/altron_dashboard.js
 node --check src/frontend/ultron_soc_command_center.js
 ```
 
-Tests cover specialist routing and isolated tool catalogs, invalid specialist permissions, graph relationships for assets/identities/techniques, pseudonymous graph labels, evidence attachment and deduplication, evidence coverage in investigation, learning proposal versioning and lifecycle transitions, invalid metrics, plus the existing regression suite.
+Tests cover specialist routing and isolated tool catalogs, invalid specialist permissions, strict model output and argument schemas, graph relationships for assets/identities/techniques, pseudonymous graph labels, evidence attachment and deduplication, evidence coverage in investigation, learning proposal versioning and lifecycle transitions, invalid metrics, plus the existing regression suite. GitHub Actions run [51578352430](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51578352430) passed **184 tests in 2.178 seconds**; Python compilation and both dashboard JavaScript syntax checks also passed.
 
 ## Phase 1 exit assessment
 
-Phase 1 is complete when the final CI run for the coordinated application change is green. This is a code-level exit gate, not a production certification. Live operator deployment, provider account configuration, and real platform-specific evidence-source validation remain environment-dependent.
+<badge>Complete — code-level exit gate passed</badge>
+
+Phase 1's coordinated backend, ULTRON orchestration, frontend workflow, tests and documentation are complete on main. The successful CI run is a code-level exit gate, not production certification. Live operator deployment, provider account configuration, and real platform-specific evidence-source validation remain environment-dependent.

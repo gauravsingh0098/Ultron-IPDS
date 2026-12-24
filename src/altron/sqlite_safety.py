@@ -47,6 +47,8 @@ def backup_sqlite_database(
 ) -> Path:
     """Create an atomic, integrity-checked backup using SQLite's online backup API."""
     target = Path(destination).expanduser()
+    if target.is_symlink():
+        raise ValueError("Backup destination cannot be a symbolic link.")
     target.parent.mkdir(parents=True, exist_ok=True)
     target = target.resolve()
     source_rows = source.execute("PRAGMA database_list").fetchall()

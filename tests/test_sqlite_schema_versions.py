@@ -78,6 +78,28 @@ class SQLiteSchemaVersionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ThreatIntelStore(":memory:")
 
+    def test_incident_and_geo_stores_reject_newer_schemas_without_leaking_connections(self):
+        with tempfile.TemporaryDirectory() as directory:
+            incident_path = Path(directory) / "future-incident.sqlite3"
+            geo_path = Path(directory) / "future-geo.sqlite3"
+            for path in (incident_path, geo_path):
+                connection = sqlite3.connect(path)
+                connection.execute("PRAGMA user_version=99")
+                connection.commit()
+                connection.close()
+            with self.assertRaises(RuntimeError):
+                IncidentStore(str(incident_path))
+            with self.assertRaises(RuntimeError):
+                GeoDatabase(str(geo_path))
+            for path in (incident_path, geo_path):
+                connection = sqlite3.connect(path)
+                try:
+                    self.assertEqual(
+                        connection.execute("PRAGMA user_version").fetchone()[0], 99
+                    )
+                finally:
+                    connection.close()
+
 
 class SQLiteBackupRestoreTests(unittest.TestCase):
     def test_online_backup_and_restore_preserve_committed_data(self):
@@ -113,6 +135,22 @@ class SQLiteBackupRestoreTests(unittest.TestCase):
                 connection.commit()
                 with self.assertRaises(ValueError):
                     backup_sqlite_database(connection, path)
+            finally:
+                connection.close()
+
+    def test_backup_rejects_symbolic_link_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "source.sqlite3"
+            real_path = Path(directory) / "real.sqlite3"
+            link_path = Path(directory) / "link.sqlite3"
+            connection = sqlite3.connect(source_path)
+            try:
+                connection.execute("CREATE TABLE sample (value TEXT)")
+                connection.commit()
+                sqlite3.connect(real_path).close()
+                link_path.symlink_to(real_path)
+                with self.assertRaises(ValueError):
+                    backup_sqlite_database(connection, link_path)
             finally:
                 connection.close()
 

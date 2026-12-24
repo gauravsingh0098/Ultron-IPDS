@@ -45,11 +45,15 @@ class IncidentStore:
                 # still be reviewed if the filesystem rejects chmod.
                 pass
         self._conn.row_factory = sqlite3.Row
-        with self._lock:
-            self._conn.execute("PRAGMA foreign_keys = ON")
-            self._conn.execute("PRAGMA busy_timeout = 10000")
-            self._conn.execute("PRAGMA journal_mode = WAL")
-            self._initialize()
+        try:
+            with self._lock:
+                self._conn.execute("PRAGMA foreign_keys = ON")
+                self._conn.execute("PRAGMA busy_timeout = 10000")
+                self._conn.execute("PRAGMA journal_mode = WAL")
+                self._initialize()
+        except Exception:
+            self._conn.close()
+            raise
 
     def _initialize(self) -> None:
         check_schema_version(self._conn, self.SCHEMA_VERSION, "incident store")

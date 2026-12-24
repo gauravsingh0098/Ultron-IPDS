@@ -553,11 +553,15 @@ class GeoDatabase:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
-        with self._lock:
-            check_schema_version(self._conn, self.SCHEMA_VERSION, "GeoIP store")
-            self._conn.executescript(_SCHEMA_SQL)
-            set_schema_version(self._conn, self.SCHEMA_VERSION)
-            self._conn.commit()
+        try:
+            with self._lock:
+                check_schema_version(self._conn, self.SCHEMA_VERSION, "GeoIP store")
+                self._conn.executescript(_SCHEMA_SQL)
+                set_schema_version(self._conn, self.SCHEMA_VERSION)
+                self._conn.commit()
+        except Exception:
+            self._conn.close()
+            raise
         if os.name == "posix":
             try:
                 os.chmod(db_path, 0o600)

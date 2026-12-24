@@ -118,11 +118,18 @@ class RuleDeploymentTests(unittest.TestCase):
             service.deploy_candidate(approved["rule_id"], "deployer")
         self.assertEqual(target.read_text(encoding="utf-8"), "previous rule\n")
 
+    def test_rollback_remains_available_after_new_deployments_are_disabled(self):
+        approved = self._approved_candidate()
+        self.service.deploy_candidate(approved["rule_id"], "deployer")
+        self.settings["rule_deployment_enabled"] = False
+        result = self.service.rollback_latest(approved["rule_id"], "operator")
+        self.assertEqual(result["status"], "rolled_back")
+
     def test_status_reports_approval_and_validation_gates(self):
         status = self.service.status()
         self.assertTrue(status["approval_required"])
         self.assertTrue(status["native_validation_required"])
-        self.assertFalse(status["deployment_enabled"] is False)
+        self.assertTrue(status["deployment_enabled"])
 
 
 if __name__ == "__main__":

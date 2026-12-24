@@ -1,0 +1,53 @@
+name: ULTRON native rule validators
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/altron/native_rule_validation.py"
+      - "src/altron/detection_engineering.py"
+      - "tests/test_native_rule_validation.py"
+      - "tests/test_detection_engineering.py"
+      - ".github/workflows/native-rule-validation.yml"
+  pull_request:
+    paths:
+      - "src/altron/native_rule_validation.py"
+      - "src/altron/detection_engineering.py"
+      - "tests/test_native_rule_validation.py"
+      - "tests/test_detection_engineering.py"
+      - ".github/workflows/native-rule-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-rule-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install native validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes yara suricata
+          python -m pip install --upgrade pip
+          python -m pip install sigma-cli
+      - name: Verify validator availability
+        run: |
+          command -v sigma || command -v sigma-cli
+          command -v yarac
+          command -v suricata
+          test -f /etc/suricata/suricata.yaml
+      - name: Run native validator unit and engine smoke tests
+        env:
+          PYTHONPATH: src
+          SURICATA_CONFIG: /etc/suricata/suricata.yaml
+        run: |
+          python -m unittest discover -s tests -p 'test_native_rule_validation.py' -v
+          python -m unittest discover -s tests -p 'test_detection_engineering.py' -v

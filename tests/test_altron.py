@@ -184,6 +184,8 @@ class AltronTests(unittest.TestCase):
             for address in (
                 "127.0.0.1", "10.1.2.3", "172.31.9.4", "192.168.1.20",
                 "::1", "fd00::10", "fe80::1", "::ffff:192.168.1.10",
+                "100.64.0.1", "192.0.2.1", "198.18.0.1",
+                "224.0.0.1", "255.255.255.255", "2001:db8::1",
             ):
                 self.assertTrue(policy.is_protected_ip(address), address)
             self.assertFalse(policy.is_protected_ip("8.8.8.8"))

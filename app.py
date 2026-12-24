@@ -71,6 +71,7 @@ from altron.detection_engineering import DetectionEngineeringRegistry
 from altron.rule_drafting import DetectionRuleDrafter
 from altron.rule_deployment import RuleDeploymentService
 from altron.telemetry_sanitization import payload_metadata, payload_storage_marker, safe_http_path
+from altron.operational_status import build_operational_readiness
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -2325,17 +2326,43 @@ class IPDSWindow(QMainWindow):
         try:
             status = self.altron_brain.status()
             honey = self.altron_honeypot.status()
-            status.update({"honeypot_active": honey["active"], "honeypot_ports": honey["ports"],
-                           "evidence_root": str(self.altron_evidence.root),
-                           "redteam_scope_count": len(self.altron_redteam_scope.targets),
-                           "threat_intel": "local IOC store",
-                           "pending_approvals": len(self.altron_approvals.list_pending()),
-                           "agent_mode": "bounded specialist multi-agent reasoning",
-                           "agent_orchestration": self.altron_agent.status(),
-                           "endpoint_telemetry": self.altron_endpoint_adapter.status(),
-                           "endpoint_monitoring": self.altron_endpoint_worker.status(),
-                           "detection_engineering": self.altron_detection_engineering.status(),
-                           "rule_deployment": self.altron_rule_deployment.status()})
+            policy = self.altron_policy.get()
+            endpoint_status = self.altron_endpoint_adapter.status()
+            endpoint_monitoring = self.altron_endpoint_worker.status()
+            detection_engineering = self.altron_detection_engineering.status()
+            rule_deployment = self.altron_rule_deployment.status()
+            pending_approvals = len(self.altron_approvals.list_pending())
+            evidence_root = self.altron_evidence.root
+            status.update({
+                "honeypot_active": honey["active"], "honeypot_ports": honey["ports"],
+                "evidence_root": str(evidence_root),
+                "redteam_scope_count": len(policy.get("redteam_scope", [])),
+                "threat_intel": "local IOC store",
+                "pending_approvals": pending_approvals,
+                "agent_mode": "bounded specialist multi-agent reasoning",
+                "agent_orchestration": self.altron_agent.status(),
+                "endpoint_telemetry": endpoint_status,
+                "endpoint_monitoring": endpoint_monitoring,
+                "detection_engineering": detection_engineering,
+                "rule_deployment": rule_deployment,
+            })
+            status["operational_readiness"] = build_operational_readiness(
+                ultron_enabled=policy.get("enabled") is True,
+                automation_level=policy.get("automation_level", "assisted"),
+                capture_running=bool(self.worker and self.worker.isRunning()),
+                geoip_city_available=bool(getattr(self.geo_engine, "_city_reader", None)),
+                geoip_asn_available=bool(getattr(self.geo_engine, "_asn_reader", None)),
+                endpoint_adapter=endpoint_status,
+                endpoint_monitoring=endpoint_monitoring,
+                incident_store_available=getattr(self.altron_brain, "store", None) is not None,
+                evidence_vault_available=(
+                    evidence_root.is_dir() and os.access(str(evidence_root), os.R_OK)
+                ),
+                detection_engineering_available=self.altron_detection_engineering is not None,
+                rule_deployment_available=self.altron_rule_deployment is not None,
+                rule_deployment=rule_deployment,
+                pending_approvals=pending_approvals,
+            )
             payload = json.dumps(status, ensure_ascii=True)
             self._js("if(window.ingestAltronStatus)window.ingestAltronStatus(" + payload + ");")
         except Exception as exc:

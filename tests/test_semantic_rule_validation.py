@@ -96,7 +96,29 @@ class NativeSemanticTests(unittest.TestCase):
         self.assertFalse(report["valid"])
         self.assertFalse(report["available"])
 
-    def test_suricata_refuses_outside_disposable_worker(self):
+
+    def test_suricata_positive_and_negative_offline_pcap_when_available(self):
+        if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+            self.skipTest("not running in an explicitly disposable worker")
+        if not shutil.which("suricata") or not Path(os.environ.get("SURICATA_CONFIG", "/etc/suricata/suricata.yaml")).is_file():
+            self.skipTest("Suricata binary/config is not installed")
+        if wrpcap is None:
+            self.skipTest("Scapy is not installed")
+        rule = 'alert tcp any any -> any 443 (msg:"ULTRON synthetic fixture"; flow:to_server; content:"ULTRON_FIXTURE"; sid:900123; rev:1;)'
+        with tempfile.TemporaryDirectory() as temp:
+            positive_path = Path(temp) / "positive.pcap"
+            negative_path = Path(temp) / "negative.pcap"
+            positive = Ether()/IP(src="192.0.2.10", dst="198.51.100.20")/TCP(sport=40000, dport=443)/Raw(load=b"ULTRON_FIXTURE")
+            negative = Ether()/IP(src="192.0.2.11", dst="198.51.100.20")/TCP(sport=40001, dport=443)/Raw(load=b"ordinary benign bytes")
+            wrpcap(str(positive_path), [positive])
+            wrpcap(str(negative_path), [negative])
+            report = validate_suricata_semantics(rule, positive_path.read_bytes(), negative_path.read_bytes())
+        self.assertTrue(report["valid"], report)
+        self.assertTrue(report["positive_hit"])
+        self.assertFalse(report["negative_hit"])
+        self.assertTrue(report["offline_pcap_replay_only"])
+        self.assertFalse(report["live_interface_used"])
+\n    def test_suricata_refuses_outside_disposable_worker(self):
         with patch.dict(os.environ, {"ULTRON_NATIVE_VALIDATION_DISPOSABLE": "0"}):
             report = validate_suricata_semantics(
                 'alert tcp any any -> any 443 (msg:"fixture"; content:"SAFE"; sid:900123; rev:1;)',

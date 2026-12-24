@@ -2398,15 +2398,15 @@ class IPDSWindow(QMainWindow):
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
             elif action == "start_endpoint_monitoring":
-                result = self.altron_endpoint_worker.start()
+                result = {"status": "monitoring_started", **self.altron_endpoint_worker.start()}
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
             elif action == "stop_endpoint_monitoring":
-                result = self.altron_endpoint_worker.stop()
+                result = {"status": "monitoring_stopped", **self.altron_endpoint_worker.stop()}
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
             elif action == "endpoint_monitoring_status":
-                result = self.altron_endpoint_worker.status()
+                result = {"status": "monitoring_status", **self.altron_endpoint_worker.status()}
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
             elif action == "scan_endpoint_integrity":

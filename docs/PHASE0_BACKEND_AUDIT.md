@@ -15,9 +15,9 @@ This audit does **not** certify production readiness. GitHub CI validates compil
 
 At the audit snapshot:
 
-- 70 tracked files before adding this audit report (71 including the report itself).
-- 12 Python test modules.
-- 114 individual `unittest` test methods.
+- 68 tracked files at the initial inventory; Phase 0 has since added two telemetry-sanitization files, this audit report and a detection regression test module (72 tracked files now).
+- 13 Python test modules.
+- 118 individual `unittest` test methods.
 - The repository's domain-based source layout is under `src/`.
 - The application entry point remains `app.py`.
 - The existing `refactor/domain-based-structure` branch is retained from the already merged structure PR; Phase 0 created no branch.
@@ -122,7 +122,7 @@ No module was confirmed as safe to delete during this pass.
 These items should be completed before treating the existing foundation as fully audited:
 
 1. **Application integration tests:** `app.py` is still a large mixed PyQt/backend module. CI compiles it but does not import or start the desktop application. Add safe smoke tests with Qt and OS integrations mocked.
-2. **Detection regression suite:** `src/detection/signatures_improved.py` needs dedicated positive, negative, malformed-input, threshold and false-positive fixtures. The current 114 tests do not provide a comprehensive signature-engine regression suite.
+2. **Detection regression suite:** Added initial positive/negative SQLi and XSS, port-context and deduplication tests in `tests/test_detection_engine.py`. `src/detection/signatures_improved.py` still needs broader positive, negative, malformed-input, threshold and false-positive fixtures; the current 118 tests are not comprehensive.
 3. **GeoIP validation:** `src/network/geo_intelligence.py` has no dedicated test module. Add fixtures for missing/corrupt GeoLite databases, IPv4/IPv6, cache behaviour, TOR-list failure and database persistence.
 4. **PCAP stream integration:** decide whether to connect `TcpStreamInspector` to the bounded PCAP analysis workflow or explicitly document it as a standalone utility. Current tests validate it independently, not end-to-end.
 5. **Real platform validation:** run firewall and packet-capture tests in disposable Linux and Windows environments. Current firewall tests mock subprocesses; they do not execute iptables, ip6tables or netsh.

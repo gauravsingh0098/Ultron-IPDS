@@ -58,4 +58,4 @@ The rootless-Podman runner is opt-in only, requires a digest-pinned local image,
 
 ## Verification
 
-The previous full local suite passed 246 tests with 3 intentionally skipped native-engine smoke tests; that run predates AI drafting. GitHub Actions run [51598318072](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51598318072) passed 221 tests for an earlier increment and does not verify this change.
+GitHub Actions run [51608815163](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51608815163) passed Python compilation, dashboard JavaScript syntax checks and all 265 unit tests (3 intentionally skipped native-engine smoke tests). This verifies unit-level deployment guards and UI syntax; it does not prove a live Suricata/Sigma/YARA installation has loaded a deployed rule or certify malware sandbox isolation.

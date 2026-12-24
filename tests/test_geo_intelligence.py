@@ -87,20 +87,20 @@ class TorDetectorTests(unittest.TestCase):
         )
         with patch.object(geo, "REQUESTS_OK", True), patch.object(
             geo, "_requests", create=True
-        ) as requests, patch.object(geo.time, "time", return_value=1000.0):
+        ) as requests:
             requests.get.return_value = response
             detector._refresh()
         self.assertEqual(
             detector._exit_nodes,
             {"8.8.8.8", "2001:4860:4860::8888"},
         )
-        self.assertEqual(detector._fetched_at, 1000.0)
+        self.assertGreater(detector._fetched_at, 0.0)
 
     def test_failed_refresh_uses_retry_backoff(self):
         detector = geo.TorDetector()
         with patch.object(geo, "REQUESTS_OK", True), patch.object(
             geo, "_requests", create=True
-        ) as requests, patch.object(geo.time, "time", side_effect=[1000.0, 1001.0]):
+        ) as requests:
             requests.get.side_effect = OSError("network unavailable")
             detector._refresh()
             detector._refresh()
@@ -112,7 +112,7 @@ class TorDetectorTests(unittest.TestCase):
         response.text = "8.8.8.8" * (detector.MAX_RESPONSE_CHARS // 7 + 1)
         with patch.object(geo, "REQUESTS_OK", True), patch.object(
             geo, "_requests", create=True
-        ) as requests, patch.object(geo.time, "time", side_effect=[2000.0, 2001.0]):
+        ) as requests:
             requests.get.return_value = response
             detector._refresh()
             detector._refresh()

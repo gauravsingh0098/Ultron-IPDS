@@ -5,9 +5,11 @@ on:
     branches: [main]
     paths:
       - "src/altron/native_rule_validation.py"
+      - "src/altron/semantic_rule_validation.py"
       - "src/altron/detection_engineering.py"
       - "src/altron/rule_drafting.py"
-      - "src/altron/semantic_rule_validation.py"\n      - "tests/test_semantic_rule_validation.py"\n      - "tests/test_native_rule_validation.py"
+      - "tests/test_semantic_rule_validation.py"
+      - "tests/test_native_rule_validation.py"
       - "tests/test_detection_engineering.py"
       - "tests/test_rule_drafting.py"
       - "scripts/validate_rule_candidate.py"
@@ -18,8 +20,10 @@ on:
   pull_request:
     paths:
       - "src/altron/native_rule_validation.py"
+      - "src/altron/semantic_rule_validation.py"
       - "src/altron/detection_engineering.py"
       - "src/altron/rule_drafting.py"
+      - "tests/test_semantic_rule_validation.py"
       - "tests/test_native_rule_validation.py"
       - "tests/test_detection_engineering.py"
       - "tests/test_rule_drafting.py"
@@ -53,6 +57,7 @@ jobs:
       - name: Verify validator availability
         run: |
           command -v sigma || command -v sigma-cli
+          command -v yara
           command -v yarac
           command -v suricata
           test -f /etc/suricata/suricata.yaml
@@ -62,7 +67,8 @@ jobs:
           SURICATA_CONFIG: /etc/suricata/suricata.yaml
           ULTRON_NATIVE_VALIDATION_DISPOSABLE: "1"
         run: |
-          python -m unittest discover -s tests -p 'test_semantic_rule_validation.py' -v\n          python -m unittest discover -s tests -p 'test_native_rule_validation.py' -v
+          python -m unittest discover -s tests -p 'test_semantic_rule_validation.py' -v
+          python -m unittest discover -s tests -p 'test_native_rule_validation.py' -v
           python -m unittest discover -s tests -p 'test_detection_engineering.py' -v
           python -m unittest discover -s tests -p 'test_rule_drafting.py' -v
           python -m unittest discover -s tests -p 'test_candidate_validation_cli.py' -v

@@ -165,35 +165,72 @@ class IPStats:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TorDetector:
-    """Maintains a daily-refreshed set of TOR exit-node IPs."""
+    """Maintains a daily-refreshed set of TOR exit-node IPs.
+
+    Failed downloads are throttled so a network outage cannot turn every
+    first-seen external IP lookup into a synchronous HTTP timeout.
+    """
+
+    RETRY_INTERVAL = 300.0
+    MAX_RESPONSE_CHARS = 5_000_000
 
     def __init__(self) -> None:
         self._exit_nodes: set[str] = set()
-        self._fetched_at: float    = 0.0
-        self._lock                 = threading.Lock()
+        self._fetched_at: float = 0.0
+        self._last_attempt_at: float = 0.0
+        self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
 
     def _refresh(self) -> None:
         if not REQUESTS_OK:
             return
-        now = time.time()
-        if now - self._fetched_at < TOR_CACHE_TTL:
-            return
-        try:
-            r = _requests.get(TOR_EXIT_LIST_URL, timeout=10)
-            r.raise_for_status()
-            nodes = {line.strip() for line in r.text.splitlines()
-                     if line.strip() and not line.startswith("#")}
+
+        # Serialize refreshes and re-check timestamps after acquiring the lock.
+        with self._refresh_lock:
+            now = time.time()
             with self._lock:
-                self._exit_nodes = nodes
-                self._fetched_at = now
-            log.info(f"[TorDetector] Loaded {len(nodes)} TOR exit nodes")
-        except Exception as exc:
-            log.warning(f"[TorDetector] Failed to fetch TOR list: {exc}")
+                if self._fetched_at and now - self._fetched_at < TOR_CACHE_TTL:
+                    return
+                if (self._last_attempt_at
+                        and now - self._last_attempt_at < self.RETRY_INTERVAL):
+                    return
+                self._last_attempt_at = now
+
+            try:
+                response = _requests.get(TOR_EXIT_LIST_URL, timeout=10)
+                response.raise_for_status()
+                body = response.text
+                if len(body) > self.MAX_RESPONSE_CHARS:
+                    raise ValueError("TOR exit-node response exceeds size limit")
+
+                nodes: set[str] = set()
+                for line in body.splitlines():
+                    candidate = line.strip()
+                    if not candidate or candidate.startswith("#"):
+                        continue
+                    try:
+                        address = ipaddress.ip_address(candidate)
+                    except ValueError:
+                        continue
+                    if address.is_global:
+                        nodes.add(str(address))
+
+                with self._lock:
+                    self._exit_nodes = nodes
+                    self._fetched_at = now
+                log.info("[TorDetector] Loaded %d TOR exit nodes", len(nodes))
+            except Exception as exc:
+                # Keep any previously loaded list, but retry only after backoff.
+                log.warning("[TorDetector] Failed to fetch TOR list: %s", exc)
 
     def is_tor(self, ip: str) -> bool:
         self._refresh()
+        try:
+            normalized_ip = str(ipaddress.ip_address(ip))
+        except ValueError:
+            return False
         with self._lock:
-            return ip in self._exit_nodes
+            return normalized_ip in self._exit_nodes
 
     def preload(self) -> None:
         """Call once at startup in a background thread."""
@@ -562,10 +599,21 @@ class GeoDatabase:
             "threat_score DESC", "packet_count DESC", "attack_count DESC",
             "last_seen DESC", "first_seen ASC", "country ASC",
         } else "threat_score DESC"
+        safe_where = where if where in {
+            "1=1",
+            "attack_count > 0",
+            "is_private=0 AND is_loopback=0",
+            "is_tor=1",
+            "is_blocked=1",
+        } else "1=1"
+        try:
+            safe_limit = max(1, min(int(limit), 5000))
+        except (TypeError, ValueError):
+            safe_limit = 500
         with self._lock:
             rows = self._conn.execute(
-                f"SELECT * FROM geo_ip_stats WHERE {where} "
-                f"ORDER BY {safe_order} LIMIT ?", (limit,)).fetchall()
+                f"SELECT * FROM geo_ip_stats WHERE {safe_where} "
+                f"ORDER BY {safe_order} LIMIT ?", (safe_limit,)).fetchall()
         return [dict(r) for r in rows]
 
     def get_country_summary(self) -> list[dict]:

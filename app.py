@@ -528,9 +528,28 @@ class HTTPParser:
 #  DATABASE  — thread-safe SQLite
 # ══════════════════════════════════════════════════════════════════════════════
 class Database:
-    def __init__(self):
+    SCHEMA_VERSION = 1
+
+    def __init__(self, db_path: str = "logs/ipds.db"):
         self._lock = Lock()
-        self.conn  = sqlite3.connect("logs/ipds.db", check_same_thread=False)
+        self.db_path = os.fspath(db_path)
+        os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
+        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self.conn.execute("PRAGMA busy_timeout=5000")
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
+        current_version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        if current_version > self.SCHEMA_VERSION:
+            self.conn.close()
+            raise RuntimeError(
+                f"Database schema version {current_version} is newer than "
+                f"this application supports ({self.SCHEMA_VERSION})."
+            )
+        if os.name == "posix":
+            try:
+                os.chmod(self.db_path, 0o600)
+            except OSError:
+                pass
         with self._lock:
             self.conn.executescript("""
                 CREATE TABLE IF NOT EXISTS alerts(
@@ -562,7 +581,16 @@ class Database:
                 if col not in existing_cols:
                     self.conn.execute(
                         f"ALTER TABLE alerts ADD COLUMN {col} {defn}")
+            self.conn.execute(f"PRAGMA user_version={self.SCHEMA_VERSION}")
             self.conn.commit()
+
+    def close(self):
+        """Commit pending writes and close the SQLite connection."""
+        with self._lock:
+            if self.conn is not None:
+                self.conn.commit()
+                self.conn.close()
+                self.conn = None
 
     def save_packet(self, p: dict):
         """Persist packet metadata and a payload fingerprint, never raw content.
@@ -2720,6 +2748,12 @@ class IPDSWindow(QMainWindow):
             self.geo_engine.close()
         if self.geo_db:
             self.geo_db.close()
+        if getattr(self, "db", None):
+            try:
+                self.db.close()
+            except Exception as exc:
+                log.error("[Shutdown] Main database close failed: %s", exc,
+                          exc_info=True)
         event.accept()
 
 

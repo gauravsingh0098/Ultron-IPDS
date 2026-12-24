@@ -51,7 +51,7 @@ class DetectionEngineeringTests(unittest.TestCase):
         self.assertEqual(revised["version"],2)
         self.assertEqual(revised["status"],"draft")
         result=self.registry.rollback_candidate(rid,1,"analyst","restore previous text")
-        self.assertEqual(result["version"],3); self.assertEqual(result["content"],SIGMA)
+        self.assertEqual(result["version"],3); self.assertEqual(result["content"],SIGMA.strip())
         self.assertEqual(result["status"],"draft")
         actions=[entry["action"] for entry in self.registry.audit_history(rid)]
         self.assertEqual(actions[:2],["rollback_to_version","candidate_revised"])

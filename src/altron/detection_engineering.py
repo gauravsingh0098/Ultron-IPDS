@@ -191,11 +191,13 @@ class DetectionEngineeringRegistry:
                 or item["validation"].get("validation_level") != "native"
                 or not item["validation"].get("native_engine_executed")):
             raise ValueError("Native engine validation must pass before a candidate can be reviewed.")
-        status = ("approved_for_export_only" if decision == "approve_export" else\n                  "approved_for_deployment" if decision == "approve_deploy" else "rejected")
+        status = ("approved_for_export_only" if decision == "approve_export" else
+                  "approved_for_deployment" if decision == "approve_deploy" else "rejected")
         with self._lock, self._connect() as db:
             db.execute("UPDATE detection_candidates SET status=?,updated_at=?,reviewed_by=?,review_rationale=? WHERE rule_id=?",
                        (status,_utc(),reviewer,rationale,rule_id))
-            self._audit(db,rule_id,decision,item["version"],reviewer,{"rationale":rationale,"deployment_performed":False,\n                        "deployment_authorized": decision == "approve_deploy"})
+            self._audit(db,rule_id,decision,item["version"],reviewer,{"rationale":rationale,"deployment_performed":False,
+                        "deployment_authorized": decision == "approve_deploy"})
         return self.get_candidate(rule_id)
     def rollback_candidate(self, rule_id, target_version, reviewer, rationale):
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)

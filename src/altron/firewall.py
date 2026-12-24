@@ -15,6 +15,9 @@ from threading import RLock
 log = logging.getLogger("IPDS.Firewall")
 
 
+COMMAND_TIMEOUT_SECONDS = 5
+
+
 class IPBlocker:
     """Small platform adapter used by the existing IPDS ResponseEngine."""
 
@@ -30,6 +33,12 @@ class IPBlocker:
         except ValueError:
             log.error("Invalid IP rejected by firewall adapter: %r", ip)
             return False
+
+    @classmethod
+    def _run(cls, command, **kwargs):
+        """Run one firewall command with a strict upper time bound."""
+        kwargs.setdefault("timeout", COMMAND_TIMEOUT_SECONDS)
+        return subprocess.run(command, **kwargs)
 
     @classmethod
     def _linux_rules(cls, ip: str):
@@ -55,7 +64,7 @@ class IPBlocker:
         if cls.OS == "Windows":
             name = f"IPDS_BLOCK_{ip}"
             try:
-                current = subprocess.run(
+                current = cls._run(
                     ["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
                     capture_output=True, creationflags=0x08000000,
                 )
@@ -63,7 +72,7 @@ class IPBlocker:
                     return True
                 if current.returncode != 1:
                     return False
-                subprocess.run(
+                cls._run(
                     [
                         "netsh", "advfirewall", "firewall", "add", "rule",
                         f"name={name}", "dir=in", "action=block",
@@ -87,14 +96,14 @@ class IPBlocker:
         inserted = []
         try:
             for check_cmd, add_cmd, delete_cmd in cls._linux_rules(ip):
-                checked = subprocess.run(check_cmd, capture_output=True)
+                checked = cls._run(check_cmd, capture_output=True)
                 if checked.returncode == 0:
                     continue
                 if checked.returncode != 1:
                     raise RuntimeError(
                         "iptables could not verify whether a rule already exists"
                     )
-                subprocess.run(add_cmd, check=True, capture_output=True)
+                cls._run(add_cmd, check=True, capture_output=True)
                 inserted.append(delete_cmd)
             if inserted:
                 with cls._lock:
@@ -104,7 +113,7 @@ class IPBlocker:
         except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
             for delete_cmd in reversed(inserted):
                 try:
-                    subprocess.run(delete_cmd, capture_output=True)
+                    cls._run(delete_cmd, capture_output=True)
                 except OSError:
                     pass
             log.error("Linux firewall block failed for %s: %s", ip, exc)
@@ -121,7 +130,7 @@ class IPBlocker:
                 kwargs = {"check": True, "capture_output": True}
                 if cls.OS == "Windows":
                     kwargs["creationflags"] = 0x08000000
-                subprocess.run(command, **kwargs)
+                cls._run(command, **kwargs)
             except (OSError, subprocess.SubprocessError, ValueError):
                 success = False
                 log.critical("Could not roll back a firewall rule created for %s", ip)
@@ -134,7 +143,7 @@ class IPBlocker:
         if cls.OS == "Windows":
             name = f"IPDS_BLOCK_{ip}"
             try:
-                current = subprocess.run(
+                current = cls._run(
                     ["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
                     capture_output=True, creationflags=0x08000000,
                 )
@@ -144,7 +153,7 @@ class IPBlocker:
                     return True
                 if current.returncode != 0:
                     return False
-                subprocess.run(
+                cls._run(
                     ["netsh", "advfirewall", "firewall", "delete", "rule", f"name={name}"],
                     check=True, capture_output=True, creationflags=0x08000000,
                 )
@@ -161,14 +170,14 @@ class IPBlocker:
         removed_add_commands = []
         try:
             for check_cmd, add_cmd, delete_cmd in cls._linux_rules(ip):
-                checked = subprocess.run(check_cmd, capture_output=True)
+                checked = cls._run(check_cmd, capture_output=True)
                 if checked.returncode == 1:
                     continue
                 if checked.returncode != 0:
                     raise RuntimeError(
                         "iptables could not verify whether a rule exists"
                     )
-                subprocess.run(delete_cmd, check=True, capture_output=True)
+                cls._run(delete_cmd, check=True, capture_output=True)
                 removed_add_commands.append(add_cmd)
             with cls._lock:
                 cls._owned_rules.pop(ip, None)
@@ -178,7 +187,7 @@ class IPBlocker:
             # not silently weaken the previous protection state.
             for add_cmd in reversed(removed_add_commands):
                 try:
-                    subprocess.run(add_cmd, check=True, capture_output=True)
+                    cls._run(add_cmd, check=True, capture_output=True)
                 except (OSError, subprocess.SubprocessError):
                     log.critical("Could not restore a partially removed firewall rule for %s", ip)
             log.error("Linux firewall unblock failed for %s: %s", ip, exc)

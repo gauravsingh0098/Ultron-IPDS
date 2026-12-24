@@ -29,6 +29,7 @@
       '    <button type="button" data-target="soc-playbook">Playbook Command</button>',
       '    <button type="button" data-target="soc-telemetry">Intelligence Feed</button>',
       '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
+      '    <button type="button" data-target="soc-investigations">Investigations</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
@@ -137,6 +138,25 @@
       '      <p class="soc-intelligence-note">Evidence is never uploaded or copied into this form. Learning approvals are review records only; rollback changes proposal status and does not revert live detection logic because no live changes are applied.</p>',
       '    </div>',
       '  </section>',
+      '  <section id="soc-investigations" class="soc-investigation-panel" aria-label="Investigation intelligence">',
+      '    <div class="soc-panel soc-investigation-workflow">',
+      '      <div class="soc-panel-head"><h2>INVESTIGATION INTELLIGENCE</h2><small>READ-ONLY · EVIDENCE-LINKED</small></div>',
+      '      <div class="soc-investigation-grid">',
+      '        <section><h3>CASE INVESTIGATION</h3>',
+      '          <label>Incident ID<input id="soc-investigation-id" maxlength="80" autocomplete="off" placeholder="Paste persisted incident ID"></label>',
+      '          <button type="button" id="soc-investigation-run">Run investigation</button>',
+      '          <label>Report format<select id="soc-investigation-report-type"><option value="technical">Technical</option><option value="executive">Executive</option><option value="audit">Audit</option></select></label>',
+      '          <button type="button" id="soc-investigation-report">Generate report</button>',
+      '        </section>',
+      '        <section><h3>BOUNDED THREAT HUNT</h3>',
+      '          <label>Search persisted incident metadata<input id="soc-threat-hunt-query" maxlength="160" autocomplete="off" placeholder="e.g. SQL injection or 203.0.113.10"></label>',
+      '          <button type="button" id="soc-threat-hunt-run">Search incidents</button>',
+      '          <p>Search is limited to the newest 250 normalized incident records. No arbitrary SQL, shell, external search or live host query is performed.</p>',
+      '        </section>',
+      '      </div>',
+      '      <pre id="soc-investigation-result" aria-live="polite">Investigation output will show observed facts, timeline, hypotheses, root-cause candidates, evidence gaps and limitations. Missing telemetry is never treated as proof of absence.</pre>',
+      '    </div>',
+      '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
       '</main>'
     ].join("");
@@ -243,6 +263,38 @@
       summary:value("soc-learning-summary")}));
   }
 
+  function bindInvestigationWorkspace() {
+    const value = id => byId(id)?.value?.trim() || "";
+    const send = command => {
+      const output = byId("soc-investigation-result");
+      if (output) output.textContent = "Request submitted to ULTRON…";
+      if (typeof window.altronSendCommand === "function") window.altronSendCommand(command);
+      else if (output) output.textContent = "ULTRON command bridge is not ready.";
+    };
+    byId("soc-investigation-run")?.addEventListener("click", () => {
+      if (!value("soc-investigation-id")) {
+        byId("soc-investigation-result").textContent = "Enter an incident ID first.";
+        return;
+      }
+      send({action:"run_investigation",incident_id:value("soc-investigation-id")});
+    });
+    byId("soc-investigation-report")?.addEventListener("click", () => {
+      if (!value("soc-investigation-id")) {
+        byId("soc-investigation-result").textContent = "Enter an incident ID first.";
+        return;
+      }
+      send({action:"investigation_report",incident_id:value("soc-investigation-id"),
+        report_type:value("soc-investigation-report-type") || "technical"});
+    });
+    byId("soc-threat-hunt-run")?.addEventListener("click", () => {
+      if (!value("soc-threat-hunt-query")) {
+        byId("soc-investigation-result").textContent = "Enter a threat-hunting query first.";
+        return;
+      }
+      send({action:"threat_hunt",query:value("soc-threat-hunt-query"),limit:50});
+    });
+  }
+
   function bindCopilotActions(root) {
     root.querySelectorAll("[data-prompt]").forEach(button => {
       button.addEventListener("click", () => {
@@ -319,6 +371,7 @@
     bindIncidentFilters(root);
     bindCopilotActions(root);
     bindIntelligenceWorkflow();
+    bindInvestigationWorkspace();
     updateStatusReadouts();
 
     const observer = new MutationObserver(updateStatusReadouts);
@@ -358,4 +411,9 @@ window.ingestUltronLearningProposalResult = result => {
     const field = document.getElementById("soc-learning-id");
     if (field) field.value = result.id;
   }
+};
+
+window.ingestUltronInvestigationWorkspace = result => {
+  const host = document.getElementById("soc-investigation-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
 };

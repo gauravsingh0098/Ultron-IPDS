@@ -2347,6 +2347,19 @@ class IPDSWindow(QMainWindow):
                 result = self.altron_brain.investigate(self._altron_latest_incident)
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestAltronInvestigation)window.ingestAltronInvestigation(" + payload + ");")
+            elif action == "run_investigation":
+                result = self.altron_brain.investigate(command.get("incident_id"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronInvestigationWorkspace)window.ingestUltronInvestigationWorkspace(" + payload + ");")
+            elif action == "threat_hunt":
+                result = self.altron_brain.threat_hunt(command.get("query", ""), command.get("limit", 50))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronInvestigationWorkspace)window.ingestUltronInvestigationWorkspace(" + payload + ");")
+            elif action == "investigation_report":
+                result = self.altron_brain.investigation_report(
+                    command.get("incident_id"), command.get("report_type", "technical"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronInvestigationWorkspace)window.ingestUltronInvestigationWorkspace(" + payload + ");")
             elif action == "task":
                 if not self.altron_policy.get()["enabled"]:
                     raise ValueError("Enable ULTRON before submitting brain tasks.")

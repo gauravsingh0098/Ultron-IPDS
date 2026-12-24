@@ -9,6 +9,7 @@ from .incident_store import IncidentStore
 from .network_policy import is_protected_address, is_public_unicast_address
 from .correlation import CorrelationEngine
 from .correlation_store import CorrelationStore
+from .investigation_engine import InvestigationEngine
 from .case_memory import CaseMemoryStore
 from .intelligence_foundation import (
     EvidenceReferenceStore, KnowledgeGraphStore, LearningProposalStore,
@@ -28,6 +29,9 @@ class AltronPolicy:
     def __init__(self, path="config/altron_policy.json"):
         self.path = Path(path)
         self._lock = RLock()
+        self.investigation_engine = InvestigationEngine(
+            self.store, self.evidence_references, self.correlator, self.case_memory
+        )
         self._data = {"enabled": False, "automation_level": "assisted",
             "auto_actions": ["MONITOR", "RATE_LIMIT", "TEMP_BLOCK"],
             "protected_ips": list(self.DEFAULT_PROTECTED), "redteam_scope": [],
@@ -234,51 +238,47 @@ class AltronBrain:
             "rollback": action in {"TEMP_BLOCK", "RATE_LIMIT"}}
 
     def investigate(self, incident_id, telemetry=None):
-        item = self.store.get_incident(incident_id)
-        if item is None:
-            raise KeyError("Unknown ULTRON incident.")
-        facts = [f"Source IP: {item['source_ip']}", f"Severity: {item['severity']}",
-                 f"Detection: {item['signature'] or 'No signature supplied'}", f"Threat score: {item['threat_score']:.1f}/100"]
-        if isinstance(telemetry, dict) and telemetry.get("protocol"): facts.append("Protocol: " + str(telemetry["protocol"])[:16])
-        correlation = item.get("correlation")
-        if correlation:
-            facts.append("Correlation: " + correlation["rule"] + " (" +
-                         ", ".join(correlation["categories"]) + ")")
-        gaps = ["No provider-backed reputation result was attached to this incident.",
-                "No packet capture or host forensic artifact attached."]
-        evidence_refs = []
-        raw_incident_refs = item.get("evidence_refs", [])
-        if isinstance(raw_incident_refs, list):
-            for raw_ref in raw_incident_refs[:20]:
-                try:
-                    evidence_refs.append(normalize_evidence_reference(raw_ref))
-                except ValueError:
-                    continue
-        for attached in self.evidence_references.get_for_incident(incident_id, limit=30):
-            reference = attached.get("reference")
-            if isinstance(reference, dict) and reference.get("id") not in {
-                item.get("id") for item in evidence_refs
-            }:
-                evidence_refs.append(reference)
-        evidence_refs = evidence_refs[:50]
-        evidence_assessment = assess_evidence_confidence(evidence_refs)
-        plan = self.plan_response(item)
-        confidence = int(correlation.get("confidence", 35)) if correlation else 35
-        result = {"incident_id": incident_id, "timestamp": utc(), "observed_facts": facts,
-            "correlation": correlation,
-            "hypotheses": ["Multiple alert classes indicate a possible multi-stage sequence; validate supporting evidence."]
-                if correlation else (["Suspicious activity requires corroboration."]
-                                      if item["severity"] in ("HIGH", "CRITICAL") else []),
-            "evidence_gaps": gaps, "evidence_refs": evidence_refs,
-            "evidence_assessment": evidence_assessment,
-            "response_plan": plan, "confidence": confidence,
-            "reasoning": "Deterministic evidence-led triage; optional local LLM findings remain advisory.",
-            "limitations": ["Alert metadata only unless additional evidence is attached.", "No external lookup was performed."]}
+        """Run a bounded read-only investigation over persisted normalized context."""
+        result = self.investigation_engine.run(incident_id)
+        if isinstance(telemetry, dict) and telemetry.get("protocol"):
+            result["observed_facts"].append(
+                "Protocol metadata supplied by caller: " + str(telemetry["protocol"])[:16] + "."
+            )
+        # Preserve the established evidence-confidence contract for existing consumers.
+        result["evidence_assessment"] = assess_evidence_confidence(result["evidence_refs"])
         result["self_critique"] = critique_investigation_result(result)
+        result["response_plan"] = self.plan_response(self.store.get_incident(incident_id))
         self.store.add_investigation(incident_id, result)
-        self._audit({"event": "investigation_completed", "incident_id": incident_id, "action": plan["action"],
-                     "critique_findings": result["self_critique"]["finding_count"]})
+        self._audit({
+            "event": "investigation_completed", "incident_id": str(incident_id)[:80],
+            "related_incident_count": len(result["related_incident_ids"]),
+            "evidence_gap_count": len(result["evidence_gaps"]),
+            "authority": "read_only_advisory",
+        })
         return result
+
+    def threat_hunt(self, query, limit=50):
+        """Search a bounded page of persisted normalized incidents; no live queries."""
+        result = self.investigation_engine.threat_hunt(query, limit)
+        self._audit({
+            "event": "threat_hunt_completed", "query": str(query)[:160],
+            "match_count": result["match_count"], "authority": "read_only",
+        })
+        return result
+
+    def investigation_report(self, incident_id, report_type="technical"):
+        """Render a typed report from the latest persisted investigation."""
+        history = self.store.list_investigations(incident_id)
+        if not history:
+            latest = self.investigate(incident_id)
+        else:
+            latest = history[0]
+        report = self.investigation_engine.report(latest, report_type)
+        self._audit({
+            "event": "investigation_report_generated", "incident_id": str(incident_id)[:80],
+            "report_type": report["report_type"], "authority": "read_only_advisory",
+        })
+        return report
 
     def record_action(self, incident_id, action, status, actor="operator", details=None):
         action = str(action).upper()

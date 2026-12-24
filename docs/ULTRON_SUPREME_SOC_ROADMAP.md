@@ -98,6 +98,10 @@ Exit tests:
 - Repeat runs over the same fixture data are deterministic where expected.
 - Investigation tools remain read-only and cannot call response adapters.
 
+### Phase 2 delivery status — investigation workspace
+
+The coordinated Phase 2 slice adds a bounded investigation engine over persisted normalized incidents, chronological same-source/correlation timelines, explicit evidence gaps, unconfirmed root-cause candidates, read-only bounded threat hunting, typed technical/executive/audit reports, and an operator Investigations workspace connected through the Qt bridge. It reuses Phase 1 evidence references and existing incident/correlation stores; it does not create a parallel evidence or incident database. The implementation and limits are documented in [docs/PHASE2_INVESTIGATION_INTELLIGENCE.md](PHASE2_INVESTIGATION_INTELLIGENCE.md). The CI result determines the code-level exit gate; live source integration and desktop/platform validation remain separate.
+
 ## Phase 3 — Telemetry and detection intelligence
 
 **Goal:** connect detectors to the common event, asset, identity, evidence, and correlation contracts.

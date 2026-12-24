@@ -109,3 +109,22 @@
 #tab-altron #ultron-soc-root .soc-inline-actions{display:flex;gap:5px;flex-wrap:wrap}
 #tab-altron #ultron-soc-root .soc-inline-actions label{flex:1;min-width:75px}
 @media(max-width:760px){#tab-altron #ultron-soc-root .soc-workflow-grid{grid-template-columns:1fr}}
+
+/* Phase 2 — investigation intelligence workspace */
+.soc-investigation-panel { margin: 1.25rem 0; }
+.soc-investigation-workflow { padding: 1.25rem; }
+.soc-investigation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.soc-investigation-grid section { display: grid; align-content: start; gap: .65rem; }
+.soc-investigation-grid label { display: grid; gap: .3rem; color: var(--soc-muted, #aaa); font-size: .78rem; }
+.soc-investigation-grid input, .soc-investigation-grid select {
+  width: 100%; min-width: 0; padding: .65rem .75rem; color: inherit;
+  background: rgba(8, 8, 10, .85); border: 1px solid rgba(229, 56, 59, .35);
+  border-radius: .45rem;
+}
+.soc-investigation-grid button { justify-self: start; }
+#soc-investigation-result {
+  max-height: 34rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: 1rem; margin-top: 1rem; color: #e8e8e8; background: rgba(0,0,0,.35);
+  border: 1px solid rgba(229,56,59,.25); border-radius: .5rem;
+}
+@media (max-width: 850px) { .soc-investigation-grid { grid-template-columns: 1fr; } }

@@ -1,0 +1,78 @@
+name: ULTRON offline detection regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/altron/detection_intelligence.py"
+      - "src/altron/detection_regression.py"
+      - "scripts/run_detection_regression.py"
+      - "tests/test_detection_regression.py"
+      - ".github/workflows/detection-regression.yml"
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultron-offline-detection-regression
+  cancel-in-progress: false
+
+jobs:
+  offline-regression:
+    name: Synthetic behavioural detection regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted regression code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run offline regression gate
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/run_detection_regression.py --output detection-regression-report.json
+
+      - name: Publish regression summary
+        if: always()
+        run: |
+          if test -f detection-regression-report.json; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("detection-regression-report.json").read_text(encoding="utf-8"))
+          gate = report.get("regression_gate", {})
+          lines = [
+              "## ULTRON offline detection regression",
+              "",
+              f"- Suite: `{report.get('suite_id', 'unknown')}`",
+              f"- Scenarios: {report.get('scenario_count', 0)}",
+              f"- Rules covered: {len(report.get('rule_metrics', {}))}",
+              f"- Gate: **{'PASS' if gate.get('passed') else 'FAIL'}**",
+              "- Scope: synthetic metadata fixtures only",
+              "- Live targets/scans/samples/response/deployment: **None**",
+              "",
+              "A passing result is not a production detection-accuracy claim.",
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\n".join(lines) + "\n")
+          PY
+          fi
+
+      - name: Upload regression report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ultron-offline-detection-regression-${{ github.run_id }}
+          path: detection-regression-report.json
+          if-no-files-found: error
+          retention-days: 14

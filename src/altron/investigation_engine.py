@@ -111,7 +111,7 @@ class InvestigationEngine:
             f"Related persisted incidents in bounded history: {len(related)}.",
         ]
         if correlation:
-            facts.append("Correlation rule observed: " + self._safe_text(correlation.get("rule"), 80) +
+            facts.append("Correlation: " + self._safe_text(correlation.get("rule"), 80) +
                          "; this is advisory context, not attribution.")
         if evidence_refs:
             facts.append(f"Attached metadata-only evidence references: {len(evidence_refs)}.")

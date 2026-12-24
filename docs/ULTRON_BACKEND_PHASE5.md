@@ -9,7 +9,7 @@ window and connects it to the existing correlation engine.
 
 ## Implementation
 
-- `altron/correlation_store.py` stores normalized event metadata in SQLite.
+- `src/altron/correlation_store.py` stores normalized event metadata in SQLite.
 - `CorrelationEngine` accepts an optional store. Existing callers and tests
   can still use process-local mode; the application brain uses persistence by
   default when its incident database is file-backed.
@@ -55,7 +55,4 @@ operations.
 
 ## Integration order
 
-This phase was developed from `backend/phase-3-4-intelligence-forensics`,
-which has now been merged into `main`. The Phase 5 PR targets `main` and is
-intentionally isolated from the frontend and from the already merged
-agent/approval implementation.
+Historical implementation note: this document records the original delivery. The current code is under `src/altron/`; current status is tracked in `ULTRON_SUPREME_SOC_ROADMAP.md` and `PHASE0_BACKEND_AUDIT.md`.

@@ -51,6 +51,10 @@ AI-generated rules are never deployed directly from model output. By default, de
 
 Phase 4 is not complete. Rule deployment is available only through the guarded paths above; live engine loading and candidate detection accuracy still need environment-specific verification. Malware sample execution remains disabled until disposable-host isolation is independently verified; do not enable it on an everyday workstation.
 
+## Offline behavioural regression and coverage suite
+
+The shared detection engine now has a deterministic regression pack in `src/altron/detection_regression.py`. It contains 20 synthetic metadata scenarios (one positive and one negative per each of ten current behavioural rule families) and reports TP/FP/FN/TN, precision, recall and false-positive rate. It also exposes ATT&CK coverage suggestions with explicit unverified/not-applicable statuses. These are authored fixtures for existing behavioural detections, not execution of Sigma/YARA/Suricata candidate rules and not a substitute for independently labelled data.
+
 ## Isolated candidate validation workflow
 
 - Run **Actions → ULTRON isolated candidate rule validation → Run workflow** on `main`, select Sigma/YARA/Suricata, and paste one candidate up to the 64 KiB UTF-8 validator limit.

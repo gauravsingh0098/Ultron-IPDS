@@ -66,7 +66,7 @@ from altron.pcap import PcapAnalyzer
 from altron.host_intel import HostTelemetryCollector
 from altron.threat_intel_providers import VirusTotalProvider
 from altron.endpoint_intel import EndpointEventStore, FileIntegrityMonitor, EndpointIntelligence
-from altron.telemetry_sanitization import payload_metadata, payload_storage_marker
+from altron.telemetry_sanitization import payload_metadata, payload_storage_marker, safe_http_path
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -227,7 +227,7 @@ def _eve_build_http(http: Optional[dict]) -> Optional[dict]:
     sec: dict = {}
     if http.get("host"):
         sec["hostname"] = str(http["host"])[:255]
-    path = str(http.get("path") or "").split("?", 1)[0].split("#", 1)[0]
+    path = safe_http_path(http.get("path"))
     if path:
         sec["url"] = path[:2048]
     if http.get("method"):
@@ -583,7 +583,7 @@ class Database:
             self.conn.commit()
 
     def save_alert(self, p: dict, a: dict):
-        http_path = str(a.get("http", {}).get("path", "") if a.get("http") else "").split("?", 1)[0].split("#", 1)[0][:2048]
+        http_path = safe_http_path(a.get("http", {}).get("path", "") if a.get("http") else "")
         threat_score = int(round(a.get("threat_score", 0)))
         correlation  = json.dumps(a.get("correlation", "")) if a.get("correlation") else ""
         log.debug("save_alert | src=%s | sid=%s | threat_score=%d | correlation=%r",

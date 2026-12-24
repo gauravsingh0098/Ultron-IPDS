@@ -1,6 +1,7 @@
 """Safe detection engineering and offline validation; no rule is deployed or executed."""
 from __future__ import annotations
 import hashlib, json, re, sqlite3, uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
@@ -76,11 +77,19 @@ class DetectionEngineeringRegistry:
               audit_id TEXT PRIMARY KEY,rule_id TEXT NOT NULL,action TEXT NOT NULL,version INTEGER NOT NULL,
               actor TEXT NOT NULL,details_json TEXT NOT NULL,created_at TEXT NOT NULL);
             """)
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database_path, timeout=5)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
     def _audit(self, db, rule_id, action, version, actor, details):
         db.execute("INSERT INTO detection_engineering_audit VALUES(?,?,?,?,?,?,?)",
                    (str(uuid.uuid4()),rule_id,action,version,actor,json.dumps(details,sort_keys=True)[:4000],_utc()))

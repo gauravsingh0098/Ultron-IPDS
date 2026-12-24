@@ -1,4 +1,4 @@
-"""Safe detection engineering and offline validation; no rule is deployed or executed."""
+"""Versioned detection engineering, validation, review and deployment authorization."""
 from __future__ import annotations
 import hashlib, json, re, sqlite3, uuid
 from contextlib import contextmanager
@@ -185,17 +185,17 @@ class DetectionEngineeringRegistry:
     def review_candidate(self, rule_id, decision, reviewer, rationale):
         decision = str(decision or "").strip().lower()
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)
-        if decision not in {"approve_export","reject"}: raise ValueError("Decision must be approve_export or reject.")
+        if decision not in {"approve_export","approve_deploy","reject"}: raise ValueError("Decision must be approve_export, approve_deploy or reject.")
         item = self.get_candidate(rule_id)
         if (item["status"] != "validated" or not item["validation"].get("valid")
                 or item["validation"].get("validation_level") != "native"
                 or not item["validation"].get("native_engine_executed")):
             raise ValueError("Native engine validation must pass before a candidate can be reviewed.")
-        status = "approved_for_export_only" if decision == "approve_export" else "rejected"
+        status = ("approved_for_export_only" if decision == "approve_export" else\n                  "approved_for_deployment" if decision == "approve_deploy" else "rejected")
         with self._lock, self._connect() as db:
             db.execute("UPDATE detection_candidates SET status=?,updated_at=?,reviewed_by=?,review_rationale=? WHERE rule_id=?",
                        (status,_utc(),reviewer,rationale,rule_id))
-            self._audit(db,rule_id,decision,item["version"],reviewer,{"rationale":rationale,"deployment_performed":False})
+            self._audit(db,rule_id,decision,item["version"],reviewer,{"rationale":rationale,"deployment_performed":False,\n                        "deployment_authorized": decision == "approve_deploy"})
         return self.get_candidate(rule_id)
     def rollback_candidate(self, rule_id, target_version, reviewer, rationale):
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)
@@ -260,7 +260,7 @@ class DetectionEngineeringRegistry:
         sandbox = MalwareSandbox.status()
         return {"candidate_count":count,"approved_for_export_only":approved,"formats":sorted(FORMATS),
                 "native_rule_engines_available":all(engines.values()),"native_engines":engines,
-                "deployment_available":False,"malware_sandbox_execution_available":False,
+                "deployment_available":True,"malware_sandbox_execution_available":False,
                 "malware_sandbox":sandbox,"validation_scope":"offline_fixtures_only"}
 
     def record_ai_draft_metadata(self, rule_id, actor, metadata):

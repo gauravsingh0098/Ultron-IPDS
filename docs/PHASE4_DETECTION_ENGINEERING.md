@@ -32,6 +32,19 @@ Phase 4 is not complete. Do not deploy candidate rules or enable malware detonat
 
 Candidate revisions are appended as new immutable versions. Rollback also appends a new version containing the selected earlier text; it never rewrites history. Review approval is cleared after every revision or rollback.
 
+## Native rule validation increment
+
+The workbench now exposes native validation for Sigma, YARA and Suricata candidates:
+
+- Sigma uses the installed Sigma CLI `check` command.
+- YARA uses `yarac` to compile the candidate to a disposable temporary output.
+- Suricata uses test mode (`-T`) with a trusted, operator-supplied configuration and the candidate as the exclusive rule file.
+- Inputs are limited to 64 KiB; subprocesses use argument arrays (no shell), a bounded timeout, a temporary working directory, a minimal environment, and capped captured output.
+- Candidate review/export approval now requires a successful native validation. Structural lint alone cannot pass the review gate.
+- Native validation does not deploy a rule, scan a target, process live traffic, or execute a malware sample. Temporary-directory cleanup is performed after each check.
+
+The subprocess wrapper is not an OS sandbox and does not itself enforce CPU/memory quotas. Run it only in a disposable CI worker or separately isolated validation host. Suricata configuration must be trusted because the native engine loads that configuration. The dedicated GitHub Actions workflow installs the three native validators and runs real parser/compiler smoke tests plus mocked safety-boundary tests. A green workflow is required before this increment is considered verified.
+
 ## Verification
 
 GitHub Actions run [51598318072](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51598318072) passed **221 tests**. Python compilation and dashboard JavaScript syntax checks also passed. This verifies the initial code increment and deterministic fixtures; it does not validate native rule engines, malware detonation isolation, lab simulation, or desktop runtime behaviour.

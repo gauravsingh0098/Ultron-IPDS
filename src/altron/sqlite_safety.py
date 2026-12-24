@@ -31,7 +31,7 @@ def verify_sqlite_database(path: str | os.PathLike[str]) -> str:
     target = Path(path).expanduser()
     if target.is_symlink() or not target.is_file():
         raise ValueError("Database verification requires an existing regular file.")
-    connection = sqlite3.connect(f"file:{target.resolve().as_posix()}?mode=ro", uri=True)
+    connection = sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         result = connection.execute("PRAGMA integrity_check").fetchone()
         status = str(result[0]) if result else "no-result"
@@ -101,7 +101,7 @@ def restore_sqlite_database(
         raise ValueError("Restore source and target database must differ.")
 
     source = sqlite3.connect(
-        f"file:{source_path.resolve().as_posix()}?mode=ro", uri=True
+        source_path.resolve().as_uri() + "?mode=ro", uri=True
     )
     try:
         integrity = source.execute("PRAGMA integrity_check").fetchone()

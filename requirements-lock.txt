@@ -1,0 +1,9 @@
+# Exact versions resolved and verified by the Phase 0 CI run (Python 3.12).
+# Refresh deliberately when changing the supported dependency set.
+PyQt6==6.12.2
+PyQt6-Qt6==6.12.1
+PyQt6-WebEngine==6.140.1
+PyQt6-WebEngine-Qt6==6.140.1
+PyQt6-sip==13.13.2
+psutil==7.2.2
+scapy==2.8.0

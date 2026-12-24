@@ -6,7 +6,7 @@ Build ULTRON in dependency order: **intelligence foundation → investigation �
 
 Shared intelligence and safety primitives must be implemented once and reused by specialist capabilities. Do not create a separate evidence model, AI orchestration path, policy engine, or audit mechanism for every feature.
 
-This roadmap covers the 26 requested capabilities. It is backend-only; dashboard, HTML, CSS, JavaScript UI, and PyQt presentation changes are out of scope.
+This roadmap covers the 26 requested capabilities. Phase 0 is a backend stabilization gate. After Phase 0, each capability must be delivered as a coordinated full-application slice: backend contracts and services, frontend presentation and controls, and ULTRON orchestration/integration. A capability is not complete while any required layer is missing or disconnected.
 
 ## Existing foundations to preserve
 
@@ -32,7 +32,11 @@ A module's existence is not proof that its capability is complete or production-
 
 ## Phase 0 — Existing backend audit and safety contracts
 
+<badge>Complete — code-level exit gate passed</badge>
+
 **Goal:** establish what is already implemented, avoid duplication, and lock down interfaces every later phase must respect.
+
+The audit report is [docs/PHASE0_BACKEND_AUDIT.md](PHASE0_BACKEND_AUDIT.md). The verified CI run passed 162 tests across 17 test modules. Privileged Linux/Windows firewall and live-capture validation remains deployment-specific and must be performed before production use.
 
 Work:
 - Inventory current modules, public APIs, data stores, event sources, and tests for all 26 capabilities.

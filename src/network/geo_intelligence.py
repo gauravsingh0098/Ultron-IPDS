@@ -538,13 +538,13 @@ ON CONFLICT(ip) DO UPDATE SET
 
 
 class GeoDatabase:
-    SCHEMA_VERSION = 1
+    """Thread-safe SQLite persistence layer for geo_ip_stats.
 
+    Uses the same DB file as the main IPDS database (logs/ipds.db) so
+    everything stays in one place.
     """
-    Thread-safe SQLite persistence layer for geo_ip_stats.
-    Uses the same DB file as the main IPDS database (logs/ipds.db)
-    so everything stays in one place.
-    """
+
+    SCHEMA_VERSION = 1
 
     def __init__(self, db_path: str = "logs/ipds.db") -> None:
         os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)

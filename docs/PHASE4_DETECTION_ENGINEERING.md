@@ -7,7 +7,7 @@
 - Bounded SQLite candidate registry for Sigma, YARA and Suricata.
 - Immutable versions and audit history for creation, validation, review and rollback.
 - Structural lint and native validation; export approval requires successful native validation.
-- Offline labelled-fixture evaluation for existing behavioural detections. It does not execute candidate rules.
+- Offline labelled-fixture evaluation for existing behavioural detections.\n- Candidate semantic regression harness for a deliberately restricted Sigma subset, native YARA scans against harmless byte fixtures, and Suricata replay of synthetic offline PCAPs on an explicitly disposable worker. Positive and negative fixtures are both required; unsupported Sigma conditions are rejected. This does not deploy rules or contact live targets.
 - Manually triggered GitHub Actions candidate validation for one Sigma, YARA or Suricata rule, using ephemeral GitHub-hosted runners and returning a SHA-256-bound JSON artifact without storing candidate text in that artifact.
 - Static artifact metadata inspection only; no extraction, execution or transmission.
 - AI-assisted candidate drafting through configured local Ollama or NVIDIA NIM. Generated text is untrusted, structurally linted, versioned and audited.
@@ -30,7 +30,7 @@
 
 ## Safety and limitations
 
-AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after native validation. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Existing fixture evaluation does not execute candidate rule semantics.
+AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after native validation. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Semantic fixture checks cover only the explicitly supported Sigma subset and the YARA/Suricata native engines available on the disposable CI worker; they do not establish broad real-world detection efficacy.
 
 ## Deployment controls
 
@@ -44,7 +44,7 @@ AI-generated rules are never deployed directly from model output. By default, de
 ## Remaining Phase 4 gates
 
 1. The manual candidate workflow is implemented but its owner-requested end-to-end submission was deferred; verify representative Sigma, YARA and Suricata submissions and downloadable reports before relying on it operationally.
-2. Implement candidate semantic regression testing against positive and negative fixtures for each supported rule format; the existing behavioural evaluator does not execute candidate rules.
+2. Expand the current candidate semantic regression harness beyond its supported Sigma subset, validate representative rules and edge cases, and independently verify Suricata EVE alert collection across supported engine configurations.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
 5. Validate on supported Kali/Linux and Windows environments.

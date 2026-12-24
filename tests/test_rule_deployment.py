@@ -130,11 +130,32 @@ class RuleDeploymentTests(unittest.TestCase):
         result = self.service.rollback_latest(approved["rule_id"], "operator")
         self.assertEqual(result["status"], "rolled_back")
 
+    def test_refuses_rollback_when_target_was_changed_outside_ultron(self):
+        approved = self._approved_candidate()
+        self.service.deploy_candidate(approved["rule_id"], "deployer")
+        target = (Path(self.settings["rule_deployment_root"]) / "sigma"
+                  / (approved["rule_id"] + ".yml"))
+        target.write_text("external administrator change\\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "changed outside ULTRON"):
+            self.service.rollback_latest(approved["rule_id"], "operator")
+        self.assertEqual(target.read_text(encoding="utf-8"), "external administrator change\\n")
+
+    def test_refuses_symbolic_link_as_deployment_root(self):
+        approved = self._approved_candidate()
+        real_root = self.base / "real-managed-rules"
+        real_root.mkdir()
+        link_root = self.base / "linked-managed-rules"
+        link_root.symlink_to(real_root, target_is_directory=True)
+        self.settings["rule_deployment_root"] = str(link_root)
+        with self.assertRaisesRegex(ValueError, "symbolic link"):
+            self.service.deploy_candidate(approved["rule_id"], "deployer")
+
     def test_status_reports_approval_and_validation_gates(self):
         status = self.service.status()
         self.assertTrue(status["approval_required"])
         self.assertTrue(status["native_validation_required"])
         self.assertTrue(status["deployment_enabled"])
+        self.assertFalse(status["suricata_runtime_reload_enabled"])
 
 
 if __name__ == "__main__":

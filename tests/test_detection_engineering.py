@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from altron.detection_engineering import DetectionEngineeringRegistry
 
@@ -55,6 +56,30 @@ class DetectionEngineeringTests(unittest.TestCase):
         self.assertEqual(result["status"],"draft")
         actions=[entry["action"] for entry in self.registry.audit_history(rid)]
         self.assertEqual(actions[:2],["rollback_to_version","candidate_revised"])
+    def test_native_validation_is_connected_to_candidate_review_gate(self):
+        item=self.registry.create_candidate("Native Sigma","sigma",SIGMA)
+        native_report={"valid":True,"available":True,"engine":"sigma","validator":"native",
+                       "native_engine_executed":True,"deployment_performed":False,
+                       "target_scanned":False}
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native_report):
+            checked=self.registry.validate_candidate_native(item["rule_id"],"analyst")
+        self.assertEqual(checked["status"],"validated")
+        self.assertEqual(checked["validation"]["validation_level"],"native")
+        self.assertTrue(checked["validation"]["native_engine_executed"])
+        approved=self.registry.review_candidate(item["rule_id"],"approve_export","reviewer","export only")
+        self.assertEqual(approved["status"],"approved_for_export_only")
+
+    def test_missing_native_validator_keeps_candidate_in_draft(self):
+        item=self.registry.create_candidate("Unavailable Sigma","sigma",SIGMA)
+        unavailable={"valid":False,"available":False,"engine":"sigma","validator":"native",
+                     "native_engine_executed":False,"deployment_performed":False,
+                     "target_scanned":False,"error":"not installed"}
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=unavailable):
+            checked=self.registry.validate_candidate_native(item["rule_id"],"analyst")
+        self.assertEqual(checked["status"],"draft")
+        with self.assertRaises(ValueError):
+            self.registry.review_candidate(item["rule_id"],"approve_export","reviewer","not valid")
+
     def test_fixture_validation_is_offline_and_scope_is_enforced(self):
         report=self.registry.run_fixture_validation([{"events":[],"expected_rules":[]}],"offline-unit")
         self.assertEqual(report["lab_scope"],"offline_fixture")

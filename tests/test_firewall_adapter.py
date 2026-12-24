@@ -140,6 +140,19 @@ class FirewallAdapterTests(unittest.TestCase):
         self.assertTrue(all(call.kwargs["timeout"] == 5 for call in run.call_args_list))
         self.assertEqual(run.call_args_list[-1].args[0][1], "-D")
 
+    def test_windows_unblock_rechecks_state_after_timeout(self):
+        results = [
+            subprocess.CompletedProcess([], 0),
+            subprocess.TimeoutExpired(["netsh", "advfirewall"], 5),
+            subprocess.CompletedProcess([], 1),
+        ]
+        with patch.object(IPBlocker, "OS", "Windows"), patch(
+            "altron.firewall.subprocess.run", side_effect=results
+        ) as run:
+            self.assertTrue(IPBlocker.unblock("203.0.113.29"))
+        self.assertEqual(run.call_count, 3)
+        self.assertTrue(all(call.kwargs["timeout"] == 5 for call in run.call_args_list))
+
     def test_invalid_address_never_runs_firewall_command(self):
         with patch.object(IPBlocker, "OS", "Linux"), patch(
             "altron.firewall.subprocess.run"

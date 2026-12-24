@@ -222,7 +222,9 @@ class RuleDeploymentService:
         actor = str(actor or "").strip()
         if not actor or len(actor) > 80:
             raise ValueError("actor is invalid.")
-        settings, _ = self._settings()
+        settings = self.settings_getter()
+        if not isinstance(settings, dict):
+            raise ValueError("Rule deployment settings are unavailable.")
         with self._connect() as db:
             row = db.execute(
                 """SELECT * FROM detection_deployments
@@ -248,9 +250,10 @@ class RuleDeploymentService:
         if row["format"] == "suricata":
             try:
                 reload_result = self._suricata_reload(settings)
-            except Exception:
-                # Fail closed: report the reload failure; the file rollback remains on disk.
-                raise RuntimeError("Rule file was rolled back, but Suricata reload failed.")
+            except Exception as exc:
+                reload_result = {"attempted": True, "reloaded": False,
+                                  "error": str(exc)[:300],
+                                  "note": "Rule file rollback completed; engine reload needs operator attention."}
         with self._connect() as db:
             db.execute(
                 "UPDATE detection_deployments SET status='rolled_back',actor=?,updated_at=? WHERE deployment_id=?",

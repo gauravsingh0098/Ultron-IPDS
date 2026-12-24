@@ -29,9 +29,13 @@ restore require administrator approval.
 
 ## Forensics
 EvidenceVault hashes files placed inside the evidence workspace and creates
-SHA-256 manifests. Preserve originals, timestamps, collection context and
-chain-of-custody notes. A hash supports integrity checking; it does not prove
-authenticity or establish that an attack occurred.
+SHA-256 manifests. Each manifest is limited to 100 files, 100 MB per file and
+500 MB total hashing work. The evidence workspace is owner-only on POSIX where
+permissions can be changed. Preserve originals, timestamps, collection context
+and chain-of-custody notes. A hash supports integrity checking; it does not prove
+authenticity or establish that an attack occurred. Packet and alert persistence
+stores payload length and SHA-256 metadata, not raw packet contents or HTTP
+request bodies; HTTP query and fragment values are excluded from stored paths.
 
 ## Honeypots
 The initial honey-port manager binds only to loopback and uses explicitly

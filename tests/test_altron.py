@@ -38,6 +38,25 @@ class AltronTests(unittest.TestCase):
             self.assertEqual(item["status"], "hashed")
             self.assertEqual(len(item["sha256"]), 64)
 
+    def test_evidence_manifest_enforces_file_and_total_byte_limits(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "evidence"
+            root.mkdir()
+            (root / "first.txt").write_bytes(b"1234")
+            (root / "second.txt").write_bytes(b"5678")
+            (root / "large.txt").write_bytes(b"123456")
+            vault = EvidenceVault(str(root))
+            with patch("altron.forensics.MAX_MANIFEST_FILE_BYTES", 5), patch(
+                "altron.forensics.MAX_MANIFEST_TOTAL_BYTES", 6
+            ):
+                result = vault.manifest(["first.txt", "second.txt", "large.txt"])
+        self.assertEqual(result["entries"][0]["status"], "hashed")
+        self.assertEqual(result["entries"][1]["status"], "rejected")
+        self.assertIn("total hashing budget", result["entries"][1]["reason"])
+        self.assertEqual(result["entries"][2]["status"], "rejected")
+        self.assertIn("size limit", result["entries"][2]["reason"])
+        self.assertEqual(result["limits"]["max_files"], 100)
+
     def test_honeypot_loopback_only(self):
         with self.assertRaises(ValueError): HoneyPortManager("0.0.0.0")
 

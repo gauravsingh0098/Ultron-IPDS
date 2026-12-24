@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import RLock
 from typing import Callable
+from .network_policy import is_public_unicast_address
 
 
 class ActionApprovalService:
@@ -123,7 +124,7 @@ class ActionApprovalService:
             target_ip = str(parsed_ip)
         except ValueError:
             raise PermissionError("The incident has no valid source IP to contain.") from None
-        if not parsed_ip.is_global:
+        if not is_public_unicast_address(target_ip):
             raise PermissionError("Only globally routable unicast addresses can be blocked.")
         if self.policy.is_protected_ip(target_ip):
             raise PermissionError("Protected or local network addresses cannot be blocked.")
@@ -226,7 +227,7 @@ class ActionApprovalService:
                 raise PermissionError("Incident source is no longer a valid IP address.") from None
             if current_ip != row["target_ip"]:
                 raise PermissionError("Incident source changed or is no longer available.")
-            if not parsed_current_ip.is_global:
+            if not is_public_unicast_address(current_ip):
                 raise PermissionError("Only globally routable unicast addresses can be blocked.")
             if self.policy.is_protected_ip(row["target_ip"]):
                 raise PermissionError("Target is protected; execution was refused.")

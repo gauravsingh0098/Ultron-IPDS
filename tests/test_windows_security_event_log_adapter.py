@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from altron.telemetry_adapters import WindowsSecurityEventLogAdapter
+from altron.detection_intelligence import DetectionIntelligence
 
 
 def event_record(event_id, inserts, record_number=1, observed_at=None):
@@ -86,6 +87,25 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
         self.assertFalse(unavailable["available"])
         self.assertEqual(unavailable["events"], [])
         self.assertNotIn("private details", str(unavailable))
+
+    def test_normalized_detector_preserves_windows_source_provenance(self):
+        event = {
+            "event_id": "winevent-provenance",
+            "event_type": "authentication",
+            "observed_at": self.now.isoformat(),
+            "host_id": "host-pseudonym",
+            "source": "windows_security_log",
+            "source_type": "identity",
+            "parse_quality": 90,
+            "identity_ref": "identity-pseudonym",
+            "source_ip": "203.0.113.20",
+            "outcome": "failure",
+            "remote": True,
+            "action": "login",
+        }
+        normalized = DetectionIntelligence.normalize_event(event)
+        self.assertEqual(normalized["source"], "windows_security_log")
+        self.assertEqual(normalized["source_type"], "identity")
 
     def test_non_windows_platform_reports_source_unavailable(self):
         adapter = WindowsSecurityEventLogAdapter(event_reader=lambda: [])

@@ -17,7 +17,7 @@ At the audit snapshot:
 
 - 68 tracked files at the initial inventory; Phase 0 has since added two telemetry-sanitization files, this audit report, a detection regression test module and a network-policy test module (73 tracked files now).
 - 14 Python test modules.
-- 121 individual `unittest` test methods.
+- 122 individual `unittest` test methods.
 - The repository's domain-based source layout is under `src/`.
 - The application entry point remains `app.py`.
 - The existing `refactor/domain-based-structure` branch is retained from the already merged structure PR; Phase 0 created no branch.
@@ -95,6 +95,7 @@ Raw payloads remain available in memory to the detection pipeline; they are not 
 - Maximum 100 MB per file.
 - Maximum 500 MB total hashing work per manifest.
 - Verification uses the same per-file bound.
+- Manifest and timeline iterators consume only their bounded 100-path and 50-path prefixes; they do not materialize unbounded generators.
 - Added tests for per-file and total-byte limits.
 
 ### 5. Local file permissions

@@ -16,8 +16,8 @@ This audit does **not** certify production readiness. GitHub CI validates compil
 At the audit snapshot:
 
 - 68 tracked files at the initial inventory; Phase 0 has since added two telemetry-sanitization files, this audit report and a detection regression test module (72 tracked files now).
-- 13 Python test modules.
-- 118 individual `unittest` test methods.
+- 14 Python test modules.
+- 121 individual `unittest` test methods.
 - The repository's domain-based source layout is under `src/`.
 - The application entry point remains `app.py`.
 - The existing `refactor/domain-based-structure` branch is retained from the already merged structure PR; Phase 0 created no branch.
@@ -62,6 +62,11 @@ Raw payloads remain available in memory to the detection pipeline; they are not 
 
 ### 2. Firewall command safety
 
+**Additional finding:** the legacy response path could attempt to block non-global reserved or multicast addresses that were not explicitly in the configured protected ranges.
+
+**Fix:** added a shared public-unicast validator. ULTRON planning, approval checks and the legacy response adapter now treat every non-global, reserved, multicast, unspecified, loopback or link-local address as protected. Regression tests cover IPv4, IPv6, documentation ranges, CGNAT and multicast.
+
+
 **Finding:** Firewall subprocess calls had no timeout. Linux rule matching did not distinguish ULTRON-owned rules from generic administrator-created DROP rules.
 
 **Fix:**
@@ -69,6 +74,7 @@ Raw payloads remain available in memory to the detection pipeline; they are not 
 - Linux rules carry the `AI-IPDS-ULTRON` iptables comment marker.
 - Linux unblocking and rollback operate on marked rules, leaving unmarked administrator rules untouched.
 - Linux timeout paths re-check rule state and restore only missing rules after partial unblocking.
+- The legacy response path and approval service now reject non-global and non-unicast targets, not only explicitly configured private networks.
 - Windows timed-out adds attempt cleanup; timed-out deletes are followed by a state re-check.
 - Added tests for ownership markers, unowned legacy rules, timeout handling and rollback.
 

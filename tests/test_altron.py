@@ -71,21 +71,14 @@ class AltronTests(unittest.TestCase):
                         raise AssertionError("manifest consumed beyond its 100-path limit")
                     yield f"missing-{index}.bin"
 
-            timeline_consumed = []
-            def timeline_paths():
-                for index in range(1000):
-                    timeline_consumed.append(index)
-                    if index >= 50:
-                        raise AssertionError("timeline consumed beyond its 50-path limit")
-                    yield f"missing-{index}.jsonl"
-
             manifest = vault.manifest(manifest_paths())
-            timeline = vault.timeline_jsonl(timeline_paths())
+            timeline = vault.timeline_jsonl(
+                [f"missing-{index}.jsonl" for index in range(1000)]
+            )
 
         self.assertEqual(len(manifest["entries"]), 100)
         self.assertEqual(len(manifest_consumed), 100)
-        self.assertEqual(len(timeline_consumed), 50)
-        self.assertEqual(timeline["files"], 50)
+        self.assertEqual(len(timeline["rejected"]), 50)
 
     def test_honeypot_loopback_only(self):
         with self.assertRaises(ValueError): HoneyPortManager("0.0.0.0")

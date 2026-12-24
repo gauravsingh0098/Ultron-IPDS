@@ -1,0 +1,120 @@
+name: ULTRON isolated candidate rule validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      rule_format:
+        description: "Candidate rule format"
+        required: true
+        type: choice
+        options:
+          - sigma
+          - yara
+          - suricata
+      rule_content:
+        description: "Paste one rule candidate (maximum 64 KiB UTF-8; do not include secrets)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultron-candidate-validation-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  validate-candidate:
+    name: Validate one candidate in an ephemeral runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted validator code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install native validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes yara suricata
+          python -m pip install --disable-pip-version-check sigma-cli
+
+      - name: Verify native validator availability
+        run: |
+          command -v sigma || command -v sigma-cli
+          command -v yarac
+          command -v suricata
+          test -f /etc/suricata/suricata.yaml
+
+      - name: Validate submitted candidate
+        id: validate
+        continue-on-error: true
+        env:
+          PYTHONPATH: src
+          ULTRON_NATIVE_VALIDATION_DISPOSABLE: "1"
+          ULTRON_RULE_FORMAT: ${{ inputs.rule_format }}
+          ULTRON_RULE_CONTENT: ${{ inputs.rule_content }}
+          SURICATA_CONFIG: /etc/suricata/suricata.yaml
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python scripts/validate_rule_candidate.py --output validation-report.json
+
+      - name: Publish concise validation summary
+        if: always()
+        run: |
+          if test -f validation-report.json; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("validation-report.json").read_text(encoding="utf-8"))
+          result = report.get("validation", {})
+          lines = [
+              "## ULTRON native candidate validation",
+              "",
+              f"- Format: `{report.get('rule_format', 'unknown')}`",
+              f"- Candidate SHA-256: `{report.get('candidate_sha256', 'unavailable')}`",
+              f"- Candidate bytes: {report.get('candidate_bytes', 0)}",
+              f"- Result: **{'PASS' if report.get('valid') else 'FAIL'}**",
+              "- Deployment performed: **No**",
+              "- Target scanned: **No**",
+              "- Malware executed: **No**",
+              "",
+              "Native syntax/configuration validation is not a detection-accuracy test.",
+              "",
+              "Validator output:",
+              "```text",
+              str(result.get("output") or result.get("error") or "No additional output")[:4000],
+              "```",
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\n".join(lines) + "\n")
+          PY
+          else
+            echo "Candidate validation did not produce a report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ultron-candidate-validation-${{ github.run_id }}
+          path: validation-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Enforce validation result
+        if: always()
+        env:
+          VALIDATION_OUTCOME: ${{ steps.validate.outcome }}
+        run: |
+          if [ "$VALIDATION_OUTCOME" != "success" ]; then
+            echo "Candidate did not pass native validation."
+            exit 1
+          fi

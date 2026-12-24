@@ -20,7 +20,8 @@ class FakeModel:
 class AgentRuntimeTests(unittest.TestCase):
     def test_agent_runs_only_registered_tools_then_synthesizes_answer(self):
         model = FakeModel([
-            {"final": False, "tool": "recent_incidents", "arguments": {"limit": 5}},
+            {"final": False, "tool": "recent_incidents", "arguments": {"limit": 5},
+             "answer": "", "confidence": 0},
             {"final": True, "tool": "", "arguments": {},
              "answer": "One high severity incident was found. Evidence: recent_incidents.",
              "confidence": 88},
@@ -52,6 +53,28 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime._invoke("status", {"command": "id"}).get("ok"))
         self.assertEqual(called, [])
 
+    def test_tool_argument_types_are_enforced_before_handler_execution(self):
+        called = []
+        runtime = UltronAgentRuntime(
+            lambda: {"ai_provider": "ollama"},
+            [AgentTool("list_items", "List items", lambda args: called.append(args) or {},
+                       required=("limit",))],
+        )
+        self.assertFalse(runtime._invoke("list_items", {"limit": "five"})["ok"])
+        self.assertFalse(runtime._invoke("list_items", {"limit": True})["ok"])
+        self.assertTrue(runtime._invoke("list_items", {"limit": 5})["ok"])
+        self.assertEqual(called, [{"limit": 5}])
+
+    def test_model_output_schema_rejects_malformed_or_extra_fields(self):
+        valid = {"final":True,"tool":"","arguments":{},"answer":"Supported answer","confidence":80}
+        self.assertEqual(UltronAgentRuntime._validate_response(valid), valid)
+        with self.assertRaises(RuntimeError):
+            UltronAgentRuntime._validate_response(dict(valid, confidence="80"))
+        with self.assertRaises(RuntimeError):
+            UltronAgentRuntime._validate_response(dict(valid, hidden_reasoning="private"))
+        with self.assertRaises(RuntimeError):
+            UltronAgentRuntime._validate_response(dict(valid, final="true"))
+
     def test_tool_output_is_bounded_without_corrupting_json(self):
         runtime = UltronAgentRuntime(
             lambda: {"ai_provider": "ollama"},
@@ -78,6 +101,61 @@ class AgentRuntimeTests(unittest.TestCase):
             result = runtime.run("Explain current ULTRON status")
         self.assertEqual(result["classifier"], "local_ollama")
         self.assertEqual(len(ollama.calls), 1)
+
+
+
+class MultiAgentOrchestratorTests(unittest.TestCase):
+    def test_routes_to_specialist_with_role_scoped_tools(self):
+        from altron.agent_runtime import UltronMultiAgentOrchestrator
+        from altron.agent_runtime import SpecialistProfile
+        tools = [
+            AgentTool("investigate_incident", "Investigate", lambda args: {}),
+            AgentTool("analyze_pcap", "PCAP", lambda args: {}),
+            AgentTool("lookup_indicator", "IOC", lambda args: {}),
+            AgentTool("propose_protection", "Plan", lambda args: {}),
+        ]
+        profiles = (
+            SpecialistProfile("forensics", "Forensics", ("pcap",), ("analyze_pcap",)),
+            SpecialistProfile("threat_intelligence", "Threat intelligence", ("ioc",), ("lookup_indicator",)),
+            SpecialistProfile("response_planning", "Response planning", ("containment",),
+                              ("propose_protection", "investigate_incident")),
+        )
+        orchestrator = UltronMultiAgentOrchestrator(lambda: {"ai_provider":"ollama"}, tools,
+                                                    profiles=profiles)
+        self.assertEqual(orchestrator.route("Analyze this PCAP evidence").name, "forensics")
+        self.assertEqual(orchestrator.route("Check IOC reputation").name, "threat_intelligence")
+        profile = orchestrator.route("Plan containment response")
+        self.assertEqual(profile.name, "response_planning")
+        self.assertIn("propose_protection", profile.allowed_tools)
+        self.assertNotIn("analyze_pcap", profile.allowed_tools)
+
+    def test_run_uses_selected_specialist_tool_catalog(self):
+        from altron.agent_runtime import SpecialistProfile, UltronMultiAgentOrchestrator
+        model = FakeModel([
+            {"final":False,"tool":"analyze_pcap","arguments":{"filename":"capture.pcap"},
+             "answer":"","confidence":0},
+            {"final":True,"tool":"","arguments":{},"answer":"PCAP metadata inspected.","confidence":70},
+        ])
+        tools = [
+            AgentTool("analyze_pcap","Inspect PCAP",lambda args: {"packets":3},required=("filename",)),
+            AgentTool("lookup_indicator","Lookup IOC",lambda args: {"known":False},required=("indicator",)),
+        ]
+        profiles = (SpecialistProfile("forensics","Forensics specialist",("pcap",),("analyze_pcap",)),)
+        orchestrator = UltronMultiAgentOrchestrator(
+            lambda:{"ai_provider":"ollama"},tools,profiles=profiles)
+        with patch("altron.agent_runtime.OllamaClient",return_value=model):
+            result = orchestrator.run("Inspect this PCAP")
+        self.assertEqual(result["specialist"],"forensics")
+        self.assertEqual(result["specialist_permissions"],["analyze_pcap"])
+        self.assertIn('"name": "analyze_pcap"',model.calls[0][0])
+        self.assertNotIn('"name": "lookup_indicator"',model.calls[0][0])
+
+    def test_rejects_profiles_that_escalate_tool_permissions(self):
+        from altron.agent_runtime import SpecialistProfile, UltronMultiAgentOrchestrator
+        tools = [AgentTool("status", "Read status", lambda args: {})]
+        profile = SpecialistProfile("bad", "bad", ("bad",), ("run_shell",))
+        with self.assertRaises(ValueError):
+            UltronMultiAgentOrchestrator(lambda: {}, tools, profiles=(profile,))
 
 
 if __name__ == "__main__":

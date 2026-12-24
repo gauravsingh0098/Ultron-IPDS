@@ -7,6 +7,7 @@
  let enabled=false, pending=false, lastSimpleTab="overview";
  const tabs=["overview","alerts","blocked","flow","threat","corr"];
  function send(command){window._altron_pending_command=JSON.stringify(command);}
+ window.altronSendCommand=send;
  function setMode(on){
   enabled=!!on;
   document.documentElement.classList.toggle("altron-active",enabled);
@@ -46,6 +47,10 @@
  window.altronHoneypot=on=>send({action:on?"honeypot_start":"honeypot_stop"});
  window.altronInvestigateLatest=()=>send({action:"investigate_latest"});
  window.ingestAltronTaskResult=result=>{const host=$("altron-task-result");if(host)host.textContent=JSON.stringify(result,null,2);};
+ window.altronAttachEvidenceReference=payload=>send({action:"attach_evidence_reference",...payload});
+ window.altronListEvidenceReferences=incidentId=>send({action:"list_evidence_references",incident_id:String(incidentId||"")});
+ window.altronRefreshLearningProposals=()=>send({action:"refresh_learning_proposals"});
+ window.altronListLearningProposals=()=>send({action:"list_learning_proposals"});
  window.altronSubmitTask=()=>{const field=$("altron-task-input");if(!field||!field.value.trim())return;const host=$("altron-task-result");if(host)host.textContent="ULTRON is processing the request using the configured AI provider and validated tools…";send({action:"task",request:field.value.trim()});};
  window.altronOpenDocs=()=>{if(!enabled)return;const docs=$("tab-docs"),altron=$("tab-altron");if(docs&&altron){altron.style.display="none";docs.style.display="block";}};
  const originalShowTab=window.showTab;

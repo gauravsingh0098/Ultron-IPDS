@@ -69,6 +69,25 @@ class KnowledgeGraphTests(unittest.TestCase):
         self.assertEqual(self.graph.status()["node_count"], 3)
         self.assertEqual(self.graph.status()["edge_count"], 2)
 
+    def test_graph_links_assets_identities_and_valid_mitre_techniques(self):
+        self.graph.ingest_incident({
+            "id": "INC-ASSET",
+            "asset": {"id": "asset:server-1", "name": "sensitive-hostname", "kind": "server", "criticality": "high"},
+            "identity": {"id": "identity:user-7", "name": "private-user-name", "kind": "user"},
+            "mitre_techniques": ["T1078", {"id": "T1021.002", "name": "Remote Services"},
+                                 "T999", "T1059.001;DROP"],
+        })
+        snapshot = self.graph.snapshot()
+        types = {node["type"] for node in snapshot["nodes"]}
+        self.assertTrue({"asset", "identity", "technique"}.issubset(types))
+        labels = " ".join(node["label"] for node in snapshot["nodes"])
+        self.assertNotIn("sensitive-hostname", labels)
+        self.assertNotIn("private-user-name", labels)
+        self.assertNotIn("Remote Services", labels)
+        techniques = [node["properties"].get("technique_id") for node in snapshot["nodes"]
+                      if node["type"] == "technique"]
+        self.assertEqual(set(techniques), {"T1078", "T1021.002"})
+
     def test_snapshot_limit_is_bounded(self):
         for index in range(10):
             self.graph.ingest_incident({"id": f"INC-{index}", "source_ip": f"203.0.113.{index+1}"})
@@ -155,8 +174,84 @@ class BrainIntegrationTests(unittest.TestCase):
             incident_node = next(node for node in graph["nodes"] if node["type"] == "incident")
             self.assertEqual(incident_node["properties"]["severity"], "HIGH")
             self.assertIn("knowledge_graph", brain.status())
-            brain.knowledge_graph.close()
-            brain.store.close()
+            attached = brain.attach_evidence_reference(
+                incident["id"], {"id":"EV-UI-1","source":"operator","sha256":"f"*64},
+                "analyst-test")
+            self.assertEqual(attached["reference"]["id"], "EV-UI-1")
+            self.assertTrue(attached["graph_linked"])
+            investigation = brain.investigate(incident["id"])
+            self.assertEqual(investigation["evidence_assessment"]["reference_count"], 2)
+            self.assertEqual(brain.list_evidence_references(incident["id"])["references"][0]["reference"]["id"],
+                             "EV-UI-1")
+            preserved = next(node for node in brain.knowledge_graph_snapshot()["nodes"]
+                             if node["type"] == "incident")
+            self.assertEqual(preserved["properties"]["severity"], "HIGH")
+            brain.close()
+
+
+
+class EvidenceAndLearningStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_evidence_references_are_metadata_only_deduplicated(self):
+        from altron.intelligence_foundation import EvidenceReferenceStore
+        store = EvidenceReferenceStore(self.root / "evidence.sqlite3", clock=lambda: 1000)
+        try:
+            first = store.attach("INC-1", {"id":"EV-1","source":"operator",
+                "sha256":"e"*64,"description":"password=hunter2"}, "analyst")
+            second = store.attach("INC-1", {"id":"EV-1","source":"operator",
+                "sha256":"e"*64}, "analyst")
+            self.assertEqual(first["reference"]["id"], "EV-1")
+            self.assertEqual(second["reference"]["id"], "EV-1")
+            self.assertNotIn("hunter2", str(store.get_for_incident("INC-1")))
+            self.assertEqual(store.status()["references"], 1)
+        finally:
+            store.close()
+
+    def test_learning_proposal_lifecycle_is_versioned_reviewed_evaluated_and_rollbackable(self):
+        from altron.intelligence_foundation import LearningProposalStore
+        store = LearningProposalStore(self.root / "proposals.sqlite3", clock=lambda: 1000)
+        try:
+            candidate = {"tag":"scanner_noise","sample_count":5,"dominant_reviewed_verdict":"benign"}
+            saved = store.save_candidates([candidate])[0]
+            same = store.save_candidates([candidate])[0]
+            self.assertEqual(saved["id"], same["id"])
+            reviewed = store.review(saved["id"], "approved", "analyst-1", "Reviewed offline candidate.")
+            self.assertEqual(reviewed["status"], "approved")
+            evaluated = store.record_evaluation(saved["id"], "fixture-v1", 50,
+                0.91, 0.88, 0.89, "analyst-1", "Offline fixture evaluation.")
+            self.assertEqual(evaluated["evaluation"]["dataset_id"], "fixture-v1")
+            rolled = store.rollback(saved["id"], "analyst-1", "Rollback requested after review.")
+            self.assertEqual(rolled["status"], "rolled_back")
+            version_two = store.save_candidates([dict(candidate, sample_count=7)])[0]
+            self.assertEqual(version_two["version"], 2)
+            self.assertEqual(version_two["status"], "proposed")
+        finally:
+            store.close()
+
+    def test_learning_review_rejects_invalid_metrics_and_illegal_transitions(self):
+        from altron.intelligence_foundation import LearningProposalStore
+        store = LearningProposalStore(self.root / "proposals-invalid.sqlite3")
+        try:
+            proposal = store.save_candidates([{"tag":"test","sample_count":5}])[0]
+            with self.assertRaises(ValueError):
+                store.record_evaluation(proposal["id"], "fixture", 5, 1.2, 0.5, 0.6,
+                                        "analyst", "invalid precision")
+            with self.assertRaises(ValueError):
+                store.record_evaluation(proposal["id"], "fixture", 5.5, 0.5, 0.5, 0.5,
+                                        "analyst", "non-integer sample count")
+            with self.assertRaises(ValueError):
+                store.record_evaluation(proposal["id"], "fixture", 5, float("nan"), 0.5, 0.5,
+                                        "analyst", "non-finite metric")
+            with self.assertRaises(ValueError):
+                store.rollback(proposal["id"], "analyst", "Cannot rollback a proposed item.")
+        finally:
+            store.close()
 
 
 if __name__ == "__main__":

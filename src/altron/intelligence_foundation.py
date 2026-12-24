@@ -7,7 +7,9 @@ they never change detection policy or train/deploy a model automatically.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
+import math
 import os
 import re
 import sqlite3
@@ -136,9 +138,11 @@ class KnowledgeGraphStore:
     SCHEMA_VERSION = 1
     MAX_NODES = 50000
     MAX_EDGES = 100000
-    NODE_TYPES = {"incident", "indicator", "category", "correlation", "evidence", "reviewed_case"}
+    NODE_TYPES = {"incident", "indicator", "category", "correlation", "evidence",
+                  "reviewed_case", "asset", "identity", "technique"}
     SAFE_PROPERTIES = {"severity", "status", "category", "kind", "source", "verdict",
-                       "sha256", "confidence_band", "first_seen", "last_seen", "tags"}
+                       "sha256", "confidence_band", "first_seen", "last_seen", "tags",
+                       "asset_kind", "identity_type", "technique_id", "criticality"}
 
     def __init__(self, path: str = "logs/ultron_knowledge_graph.sqlite3", clock=time.time):
         self.path = str(path)
@@ -206,14 +210,25 @@ class KnowledgeGraphStore:
             raise ValueError("Knowledge-graph node identity is required.")
         node_id = self._identity(node_type, key)
         now = float(self.clock())
+        safe_properties = self._properties(properties)
         with self._lock, self._conn:
+            existing = self._conn.execute(
+                "SELECT properties_json FROM graph_nodes WHERE node_id=?", (node_id,)
+            ).fetchone()
+            if existing:
+                try:
+                    merged = json.loads(existing["properties_json"])
+                except (TypeError, ValueError):
+                    merged = {}
+                merged.update(safe_properties)
+                safe_properties = merged
             self._conn.execute("""
                 INSERT INTO graph_nodes(node_id,node_type,label,properties_json,first_seen,last_seen)
                 VALUES(?,?,?,?,?,?)
                 ON CONFLICT(node_id) DO UPDATE SET
                     label=excluded.label, properties_json=excluded.properties_json,
                     last_seen=excluded.last_seen
-            """, (node_id, node_type, _clean(label, 180), json.dumps(self._properties(properties)),
+            """, (node_id, node_type, _clean(label, 180), json.dumps(safe_properties),
                   now, now))
         return node_id
 
@@ -235,17 +250,61 @@ class KnowledgeGraphStore:
         incident_id = _clean(incident.get("id"), 80).strip()
         if not incident_id:
             raise ValueError("Incident ID is required.")
-        incident_node = self._node("incident", incident_id, incident_id, {
-            "severity": incident.get("severity", "INFO"),
-            "status": incident.get("status", "open"),
-            "category": incident.get("category", ""),
-        })
+        incident_properties = {
+            key: incident[key] for key in ("severity", "status", "category")
+            if key in incident and incident[key] is not None
+        }
+        incident_node = self._node("incident", incident_id, incident_id, incident_properties)
         linked = 0
         source_ip = _clean(incident.get("source_ip"), 64).strip()
         if source_ip and source_ip != "unknown":
-            indicator = self._node("indicator", source_ip, source_ip, {"kind": "ip"})
-            self._edge(incident_node, indicator, "observed_source", "incident_metadata")
-            linked += 1
+            try:
+                source_ip = str(ipaddress.ip_address(source_ip))
+            except ValueError:
+                source_ip = ""
+            if source_ip:
+                indicator = self._node("indicator", source_ip, source_ip, {"kind": "ip"})
+                self._edge(incident_node, indicator, "observed_source", "incident_metadata")
+                linked += 1
+
+        asset = incident.get("asset")
+        if isinstance(asset, dict):
+            asset_id = _clean(asset.get("id") or asset.get("asset_id"), 120).strip()
+            if asset_id:
+                asset_node = self._node("asset", asset_id, "Asset " + hashlib.sha256(asset_id.encode()).hexdigest()[:10], {
+                    "asset_kind": asset.get("kind", "host"),
+                    "criticality": asset.get("criticality", ""),
+                })
+                self._edge(incident_node, asset_node, "affects_asset", "trusted_asset_metadata")
+                linked += 1
+
+        identity = incident.get("identity")
+        if isinstance(identity, dict):
+            identity_id = _clean(identity.get("id") or identity.get("identity_id"), 120).strip()
+            if identity_id:
+                identity_node = self._node("identity", identity_id, "Identity " + hashlib.sha256(identity_id.encode()).hexdigest()[:10], {
+                    "identity_type": identity.get("kind", "user"),
+                })
+                self._edge(incident_node, identity_node, "involves_identity", "trusted_identity_metadata")
+                linked += 1
+
+        techniques = incident.get("mitre_techniques", [])
+        if isinstance(techniques, list):
+            for raw_technique in techniques[:12]:
+                if isinstance(raw_technique, dict):
+                    technique_id = _clean(raw_technique.get("id"), 16).upper()
+                    technique_label = technique_id
+                else:
+                    technique_id = _clean(raw_technique, 16).upper()
+                    technique_label = technique_id
+                if not re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", technique_id):
+                    continue
+                technique_node = self._node("technique", technique_id, technique_label, {
+                    "technique_id": technique_id,
+                })
+                self._edge(incident_node, technique_node, "mapped_to_technique",
+                           "explicit_detection_mapping")
+                linked += 1
         category = _clean(incident.get("category"), 80).strip()
         if category:
             category_node = self._node("category", category, category, {"category": category})
@@ -377,3 +436,300 @@ def build_learning_proposals(case_memory, minimum_samples: int = 5) -> dict:
             "minimum_samples": minimum_samples, "automatic_changes": False,
             "authority": "analyst_reviewed_context_only",
             "warning": "Suggestions are offline candidates; no model training, rule update or policy change occurs."}
+
+
+class EvidenceReferenceStore:
+    """Append-only metadata pointers attached explicitly by an operator."""
+    SCHEMA_VERSION = 1
+    MAX_PER_INCIDENT = 50
+    MAX_RECORDS = 100000
+    RETENTION_SECONDS = 365 * 24 * 60 * 60
+
+    def __init__(self, path="logs/ultron_evidence_references.sqlite3", clock=time.time):
+        self.path, self.clock = str(path), clock
+        self._lock = RLock()
+        if self.path != ":memory:":
+            Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.path, timeout=5, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA busy_timeout=5000")
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            check_schema_version(self._conn, self.SCHEMA_VERSION, "evidence reference store")
+            with self._conn:
+                self._conn.execute("""
+                    CREATE TABLE IF NOT EXISTS incident_evidence_refs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        incident_id TEXT NOT NULL, reference_id TEXT NOT NULL,
+                        reference_json TEXT NOT NULL, actor TEXT NOT NULL,
+                        created_at REAL NOT NULL, UNIQUE(incident_id, reference_id)
+                    )
+                """)
+                self._conn.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_incident_evidence_time
+                    ON incident_evidence_refs(incident_id, created_at DESC)
+                """)
+                set_schema_version(self._conn, self.SCHEMA_VERSION)
+        except Exception:
+            self._conn.close()
+            raise
+        if os.name == "posix" and self.path != ":memory:":
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
+
+    def attach(self, incident_id, reference, actor):
+        incident_id, actor = _clean(incident_id, 80).strip(), _clean(actor, 80).strip()
+        normalized = normalize_evidence_reference(reference)
+        if not incident_id or not actor:
+            raise ValueError("Incident ID and operator identity are required.")
+        now = float(self.clock())
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM incident_evidence_refs WHERE created_at < ?",
+                               (now - self.RETENTION_SECONDS,))
+            exists = self._conn.execute(
+                "SELECT id FROM incident_evidence_refs WHERE incident_id=? AND reference_id=?",
+                (incident_id, normalized["id"])).fetchone()
+            if exists:
+                rows = self.get_for_incident(incident_id)
+                return next(item for item in rows if item["reference"]["id"] == normalized["id"])
+            count = self._conn.execute(
+                "SELECT COUNT(*) FROM incident_evidence_refs WHERE incident_id=?",
+                (incident_id,)).fetchone()[0]
+            if count >= self.MAX_PER_INCIDENT:
+                raise ValueError("Incident evidence-reference limit reached.")
+            total = self._conn.execute("SELECT COUNT(*) FROM incident_evidence_refs").fetchone()[0]
+            if total >= self.MAX_RECORDS:
+                self._conn.execute("""
+                    DELETE FROM incident_evidence_refs WHERE id IN (
+                        SELECT id FROM incident_evidence_refs ORDER BY created_at ASC,id ASC LIMIT ?
+                    )
+                """, (max(1, total - self.MAX_RECORDS + 1),))
+            self._conn.execute("""
+                INSERT INTO incident_evidence_refs
+                    (incident_id,reference_id,reference_json,actor,created_at)
+                VALUES (?,?,?,?,?)
+            """, (incident_id, normalized["id"], json.dumps(normalized), actor, now))
+        return {"incident_id": incident_id, "reference": normalized, "actor": actor,
+                "created_at": now, "authority": "operator_attached_metadata_only"}
+
+    def get_for_incident(self, incident_id, limit=50):
+        limit = max(1, min(self.MAX_PER_INCIDENT, int(limit)))
+        with self._lock:
+            rows = self._conn.execute("""
+                SELECT reference_json,actor,created_at FROM incident_evidence_refs
+                WHERE incident_id=? ORDER BY created_at DESC,id DESC LIMIT ?
+            """, (_clean(incident_id, 80), limit)).fetchall()
+        return [{"reference": json.loads(row["reference_json"]), "actor": row["actor"],
+                 "created_at": float(row["created_at"]),
+                 "authority": "operator_attached_metadata_only"} for row in rows]
+
+    def status(self):
+        with self._lock:
+            row = self._conn.execute("""
+                SELECT COUNT(*) AS refs,COUNT(DISTINCT incident_id) AS incidents
+                FROM incident_evidence_refs
+            """).fetchone()
+        return {"available": True, "references": int(row["refs"]),
+                "incidents_with_references": int(row["incidents"]),
+                "maximum_per_incident": self.MAX_PER_INCIDENT, "retention_days": 365}
+
+    def close(self):
+        with self._lock:
+            self._conn.close()
+
+
+class LearningProposalStore:
+    """Versioned, reviewable offline proposals; approval never deploys a change."""
+    SCHEMA_VERSION = 1
+    MAX_PROPOSALS = 2000
+
+    def __init__(self, path="logs/ultron_learning_proposals.sqlite3", clock=time.time):
+        self.path, self.clock = str(path), clock
+        self._lock = RLock()
+        if self.path != ":memory:":
+            Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.path, timeout=5, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA busy_timeout=5000")
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            check_schema_version(self._conn, self.SCHEMA_VERSION, "learning proposal store")
+            with self._conn:
+                self._conn.execute("""
+                    CREATE TABLE IF NOT EXISTS learning_proposals (
+                        id TEXT PRIMARY KEY, proposal_key TEXT NOT NULL, version INTEGER NOT NULL,
+                        payload_json TEXT NOT NULL, status TEXT NOT NULL, reviewer TEXT,
+                        rationale TEXT, evaluation_json TEXT, created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL, UNIQUE(proposal_key,version)
+                    )
+                """)
+                self._conn.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_learning_proposals_status_time
+                    ON learning_proposals(status,updated_at DESC)
+                """)
+                set_schema_version(self._conn, self.SCHEMA_VERSION)
+        except Exception:
+            self._conn.close()
+            raise
+        if os.name == "posix" and self.path != ":memory:":
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
+
+    @staticmethod
+    def _key(proposal):
+        tag = _clean(proposal.get("tag"), 40).strip().lower()
+        if not tag:
+            raise ValueError("Learning proposal tag is required.")
+        return hashlib.sha256(("review-tag:" + tag).encode()).hexdigest()
+
+    def save_candidates(self, proposals):
+        if not isinstance(proposals, list):
+            raise ValueError("Learning proposals must be a list.")
+        saved, now = [], float(self.clock())
+        with self._lock, self._conn:
+            for proposal in proposals[:20]:
+                if not isinstance(proposal, dict):
+                    continue
+                key = self._key(proposal)
+                latest = self._conn.execute(
+                    "SELECT version,payload_json FROM learning_proposals WHERE proposal_key=? "
+                    "ORDER BY version DESC LIMIT 1", (key,)).fetchone()
+                payload = json.dumps(proposal, sort_keys=True, separators=(",", ":"))
+                if latest and latest["payload_json"] == payload:
+                    row = self._conn.execute(
+                        "SELECT * FROM learning_proposals WHERE proposal_key=? AND version=?",
+                        (key, latest["version"])).fetchone()
+                    saved.append(self._decode(row))
+                    continue
+                version = int(latest["version"]) + 1 if latest else 1
+                proposal_id = hashlib.sha256(f"{key}:{version}".encode()).hexdigest()[:32]
+                self._conn.execute("""
+                    INSERT INTO learning_proposals
+                    (id,proposal_key,version,payload_json,status,reviewer,rationale,
+                     evaluation_json,created_at,updated_at)
+                    VALUES(?,?,?,?, 'proposed',NULL,NULL,NULL,?,?)
+                """, (proposal_id, key, version, payload, now, now))
+                saved.append(self._decode(self._conn.execute(
+                    "SELECT * FROM learning_proposals WHERE id=?", (proposal_id,)).fetchone()))
+            count = self._conn.execute("SELECT COUNT(*) FROM learning_proposals").fetchone()[0]
+            if count > self.MAX_PROPOSALS:
+                self._conn.execute("""
+                    DELETE FROM learning_proposals WHERE id IN (
+                        SELECT id FROM learning_proposals ORDER BY updated_at ASC LIMIT ?)
+                """, (count - self.MAX_PROPOSALS,))
+        return saved
+
+    @staticmethod
+    def _decode(row):
+        return {"id": row["id"], "version": int(row["version"]),
+                "proposal": json.loads(row["payload_json"]), "status": row["status"],
+                "reviewer": row["reviewer"], "rationale": row["rationale"],
+                "evaluation": json.loads(row["evaluation_json"]) if row["evaluation_json"] else None,
+                "created_at": float(row["created_at"]), "updated_at": float(row["updated_at"]),
+                "authority": "offline_review_only_no_policy_change"}
+
+    def list(self, limit=50, status=None):
+        limit = max(1, min(100, int(limit)))
+        if status is not None and status not in {"proposed","approved","rejected","rolled_back"}:
+            raise ValueError("Unsupported learning proposal status.")
+        with self._lock:
+            if status:
+                rows = self._conn.execute(
+                    "SELECT * FROM learning_proposals WHERE status=? ORDER BY updated_at DESC LIMIT ?",
+                    (status, limit)).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM learning_proposals ORDER BY updated_at DESC LIMIT ?",
+                    (limit,)).fetchall()
+        return {"proposals": [self._decode(row) for row in rows], "count": len(rows),
+                "automatic_changes": False, "authority": "offline_review_only_no_policy_change"}
+
+    def review(self, proposal_id, decision, reviewer, rationale):
+        decision, reviewer = str(decision or "").lower(), _clean(reviewer, 80).strip()
+        rationale = _clean(rationale, 500).strip()
+        if decision not in {"approved","rejected"} or not reviewer or not rationale:
+            raise ValueError("A valid decision, reviewer and rationale are required.")
+        with self._lock, self._conn:
+            row = self._conn.execute("SELECT status FROM learning_proposals WHERE id=?",
+                                     (_clean(proposal_id,64),)).fetchone()
+            if not row:
+                raise KeyError("Unknown learning proposal.")
+            if row["status"] != "proposed":
+                raise ValueError("Only proposed candidates can be reviewed.")
+            self._conn.execute("""
+                UPDATE learning_proposals SET status=?,reviewer=?,rationale=?,updated_at=? WHERE id=?
+            """, (decision, reviewer, rationale, float(self.clock()), _clean(proposal_id,64)))
+        return self.get(proposal_id)
+
+    def record_evaluation(self, proposal_id, dataset_id, sample_count, precision,
+                          recall, f1, evaluator, summary):
+        dataset_id, evaluator = _clean(dataset_id,120).strip(), _clean(evaluator,80).strip()
+        summary = _clean(summary,500).strip()
+        try:
+            if isinstance(sample_count, bool):
+                raise ValueError("Boolean sample count is invalid.")
+            numeric_count = float(sample_count)
+            if not math.isfinite(numeric_count) or not numeric_count.is_integer():
+                raise ValueError("Sample count must be a finite integer.")
+            sample_count = int(numeric_count)
+            metrics = {key: float(value) for key,value in
+                       {"precision":precision,"recall":recall,"f1":f1}.items()}
+        except (TypeError,ValueError,OverflowError):
+            raise ValueError("Evaluation sample count and metrics must be numeric.") from None
+        if not dataset_id or not evaluator or not summary or not 1 <= sample_count <= 1000000:
+            raise ValueError("Evaluation requires a dataset, evaluator, summary and bounded sample count.")
+        if any(not math.isfinite(value) or not (0.0 <= value <= 1.0)
+               for value in metrics.values()):
+            raise ValueError("Evaluation metrics must be finite values between 0 and 1.")
+        evaluation = {"dataset_id":dataset_id,"sample_count":sample_count,**metrics,
+                      "evaluator":evaluator,"summary":summary,"recorded_at":float(self.clock()),
+                      "authority":"operator_reported_offline_evaluation_only"}
+        with self._lock, self._conn:
+            row = self._conn.execute("SELECT status FROM learning_proposals WHERE id=?",
+                                     (_clean(proposal_id,64),)).fetchone()
+            if not row:
+                raise KeyError("Unknown learning proposal.")
+            if row["status"] not in {"proposed","approved"}:
+                raise ValueError("Evaluation is unavailable for this proposal state.")
+            self._conn.execute("UPDATE learning_proposals SET evaluation_json=?,updated_at=? WHERE id=?",
+                               (json.dumps(evaluation),float(self.clock()),_clean(proposal_id,64)))
+        return self.get(proposal_id)
+
+    def rollback(self, proposal_id, reviewer, rationale):
+        reviewer, rationale = _clean(reviewer,80).strip(), _clean(rationale,500).strip()
+        if not reviewer or not rationale:
+            raise ValueError("Rollback reviewer and rationale are required.")
+        with self._lock, self._conn:
+            row = self._conn.execute("SELECT status FROM learning_proposals WHERE id=?",
+                                     (_clean(proposal_id,64),)).fetchone()
+            if not row:
+                raise KeyError("Unknown learning proposal.")
+            if row["status"] != "approved":
+                raise ValueError("Only an approved proposal can be rolled back.")
+            self._conn.execute("""
+                UPDATE learning_proposals SET status='rolled_back',reviewer=?,rationale=?,updated_at=?
+                WHERE id=?
+            """, (reviewer,rationale,float(self.clock()),_clean(proposal_id,64)))
+        return self.get(proposal_id)
+
+    def get(self, proposal_id):
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM learning_proposals WHERE id=?",
+                                     (_clean(proposal_id,64),)).fetchone()
+        return self._decode(row) if row else None
+
+    def status(self):
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT status,COUNT(*) AS count FROM learning_proposals GROUP BY status").fetchall()
+        return {"available":True,"versions":sum(int(row["count"]) for row in rows),
+                "by_status":{row["status"]:int(row["count"]) for row in rows},
+                "automatic_changes":False}
+
+    def close(self):
+        with self._lock:
+            self._conn.close()

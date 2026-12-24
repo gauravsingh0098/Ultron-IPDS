@@ -72,11 +72,13 @@ Exit tests:
 - Learning changes are reproducible, reviewable, versioned, and reversible.
 - Provider timeout, malformed output, and unavailable-model paths degrade safely.
 
-### Phase 1 delivery status — first shared-intelligence slice
+### Phase 1 delivery status — full shared-intelligence slice
 
-The first coordinated application slice adds a metadata-only evidence-reference contract, a bounded SQLite SOC knowledge graph, evidence-coverage assessment, deterministic investigation self-critique, and analyst-reviewed offline learning proposals. Incident ingestion now links incident, source indicator, category, correlation and supplied evidence-reference nodes. ULTRON exposes graph, critique and learning-review tools; the SOC command centre reports graph and reviewed-memory counts.
+The coordinated Phase 1 implementation now includes role-scoped specialist orchestration, persistent analyst-reviewed case memory, deterministic investigation self-critique, a bounded provenance-aware graph for incidents/indicators/categories/correlations/evidence/assets/identities/validated MITRE techniques, an operator evidence-reference workflow, and versioned/reviewed/evaluated/rollbackable offline learning proposals. The SOC command centre exposes the operator workflows and specialist/graph status; ULTRON receives only specialist-specific analysis tool allowlists.
 
-This is an initial Phase 1 delivery, **not Phase 1 completion**. Multi-specialist orchestration, stronger graph entity/relationship coverage, explicit analyst evidence attachment workflows, learning-proposal review/versioning, and broader end-to-end validation remain follow-up work. Learning proposals do not train models, tune rules, or change policy automatically.
+Learning proposal approval and rollback change proposal records only. They do not train a model, tune or deploy detection rules, suppress alerts, or change policy. Evidence references remain metadata-only pointers; graph relationships are contextual, not attribution.
+
+The implementation and exit checklist are documented in [docs/PHASE1_SHARED_INTELLIGENCE.md](PHASE1_SHARED_INTELLIGENCE.md). Phase 1 is a code-level completion gate subject to the final CI result; it is not production certification.
 
 ## Phase 2 — Investigation intelligence
 

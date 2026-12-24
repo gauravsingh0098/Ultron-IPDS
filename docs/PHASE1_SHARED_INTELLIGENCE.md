@@ -1,54 +1,83 @@
 # Phase 1 — Shared Intelligence Foundation
 
-## Delivered first application slice
+<badge>Implementation complete — awaiting final CI verification</badge>
 
-This slice establishes shared, reusable intelligence primitives across the backend, ULTRON agent and SOC command centre.
+## Scope delivered
 
-### Evidence-reference contract
+Phase 1 provides reusable intelligence services across the backend, ULTRON specialist agents and the red SOC command centre. It does not enable autonomous response or self-modifying detection logic.
 
-Evidence references carry only a stable reference ID, kind, source label, collection timestamp, SHA-256 metadata and a short description. The contract explicitly excludes evidence contents. Invalid hashes and timestamps are rejected. Confidence output describes evidence coverage and integrity metadata; it is not an attack probability or proof of attribution.
+### 1. Specialist multi-agent orchestration
 
-### SOC knowledge graph
+The single general agent entry point now deterministically routes requests to role-scoped specialist runtimes:
 
-The bounded SQLite graph links:
-- incidents to source indicators;
-- incidents to detection categories;
-- incidents to deterministic correlation records;
-- incidents to metadata-only evidence references;
-- incidents to explicit analyst-reviewed case outcomes.
+- Triage — incidents, evidence-led investigation and critique.
+- Forensics — existing PCAP metadata, file-integrity and endpoint history tools.
+- Threat intelligence — local IOC context and explicitly described provider lookups.
+- Endpoint — bounded host, process and socket metadata.
+- Knowledge — graph, reviewed case memory, MITRE references and learning proposals.
+- Response planning — read-only incident context and protection proposals.
 
-Node identities are deterministic hashes. Graph node/edge counts and snapshots are bounded. Stored properties use an allowlist, and graph relationships are marked as contextual rather than attribution evidence.
+Each specialist receives only its registered tools. Tool arguments are checked against required/optional fields and declared JSON value types; model responses must match the exact final/tool/arguments/answer/confidence schema. Model steps and observations are bounded, provider timeouts/fallback remain in force, and no specialist receives shell, arbitrary network, or response-execution tools. General requests route to a restricted SOC analyst profile. Tool and telemetry observations are explicitly framed as untrusted data to resist prompt injection.
 
-### Investigation self-critique
+### 2. Persistent SOC case memory
 
-A deterministic second-pass reviewer checks for missing evidence references, hypotheses without linked evidence, missing observed facts, undeclared evidence gaps and confidence that is unsupported by evidence coverage. The critique is advisory and does not change the investigation verdict or response plan.
+The existing analyst-reviewed case-memory store remains the source of historical case context. Writes require a valid human verdict, analyst identity and review summary. Search remains bounded and results are explicitly contextual, not an automated verdict. Evidence references supplied to case memory are pointers, not artifact contents.
 
-### Analyst-reviewed learning proposals
+### 3. Self-critiquing intelligence
 
-ULTRON can aggregate repeated, explicitly reviewed case outcomes by analyst-supplied tag. A proposal requires at least five matching reviews across at least three incidents and a dominant verdict of at least 80%. Results are candidates for human review only. No automatic model training, rule tuning, suppression, policy update or deployment occurs.
+A deterministic second-pass reviewer checks missing evidence links, unsupported hypotheses, missing observed facts, undeclared evidence gaps and confidence that is not supported by evidence coverage. It is advisory and cannot rewrite the investigation verdict, response plan or policy.
 
-### ULTRON and SOC integration
+### 4. SOC knowledge graph
 
-The bounded agent registry exposes:
-- `intelligence_overview` — graph snapshot, learning proposals or foundation status;
-- `critique_investigation` — independent quality review for a persisted incident.
+The bounded SQLite graph now represents:
+- incidents, source indicators, detection categories and correlation records;
+- evidence-reference metadata;
+- explicit analyst-reviewed case outcomes;
+- assets and identities when supplied by trusted normalized metadata;
+- validated MITRE ATT&CK technique identifiers.
 
-The SOC command centre adds a Shared Intelligence section, readouts for graph nodes/relationships and reviewed cases, plus quick prompts for graph review, self-critique and learning review. Existing bridge commands and incident workflows remain compatible.
+Node identities are deterministic hashes. Node properties use an allowlist, identity/asset display labels are pseudonymized, techniques must match the ATT&CK identifier format, and graph relationships retain contextual provenance. Graph queries are bounded and do not establish attribution.
 
-## Safety and limitations
+### 5. Shared evidence-reference workflow
 
-- The graph represents observed metadata relationships; it does not identify or attribute an attacker.
-- Evidence references do not prove that the referenced artifact is authentic or complete.
-- Confidence bands are coverage indicators, not calibrated probability scores.
-- Self-critique is deterministic structural checking, not independent ground-truth validation.
-- Analyst-reviewed case memory is contextual; similar historical cases do not determine a new case's verdict.
-- Learning proposals never modify detection logic or train/deploy models.
-- No response execution capability was added.
-- The application remains disabled by default and retains assisted-mode policy defaults.
+Operators can attach a metadata-only evidence reference to a persisted incident from the SOC workspace and list attached references. The service validates stable IDs, optional SHA-256 values and ISO-8601 collection times; stores source, actor and timestamp; deduplicates references; enforces a per-incident cap and retention; and links the reference into the graph. Investigation includes attached references in its evidence-coverage assessment.
+
+The workflow never uploads, copies or asks the operator to paste packet payloads, file contents, credentials or secrets. Storage is limited to 50 references per incident, 100,000 references globally and a 365-day retention window. A recorded SHA-256 value is metadata and is not proof that the underlying artifact has been independently authenticated.
+
+### 6. Adaptive-learning proposal lifecycle
+
+Repeated analyst-reviewed outcomes can produce offline candidate proposals. Candidates are persisted with deterministic IDs and versions. Operators can:
+- approve or reject a proposal with reviewer identity and rationale;
+- record an offline evaluation dataset, sample count, precision, recall, F1 and evaluator summary;
+- roll back an approved proposal to a rolled-back review state.
+
+The lifecycle is auditable and versioned, with a 2,000-record bound. Approval is not deployment: proposals do not train a model, change a detector, suppress alerts, update policy or activate any runtime behaviour. Evaluation metrics are operator-reported records; the system does not claim to have executed an evaluation dataset.
+
+## Application integration
+
+The SOC command centre now includes a Shared Intelligence workspace with:
+- specialist-role status;
+- graph, evidence-reference and case-memory status readouts;
+- operator evidence-reference attachment and listing;
+- proposal generation, listing, approval, rejection, offline evaluation recording and rollback controls.
+
+The Qt bridge validates and dispatches these commands to the backend services. The controls are not inert mock UI. All responses are rendered as text, and the backend remains the authority for validation and state transitions.
+
+## Safety, privacy and limitations
+
+- ULTRON remains disabled by default and assisted mode remains the default.
+- Specialist tool allowlists exclude shell execution, arbitrary destinations and response adapters.
+- Model output remains advisory and cannot approve an action.
+- Evidence references are metadata pointers only; the original evidence remains in its controlled evidence store.
+- Graph links are contextual relationships, not proof of maliciousness or identity attribution.
+- MITRE mappings are accepted only when explicitly supplied as normalized metadata; no unsupported technique is inferred.
+- Learning approval and rollback affect proposal records only, not live detections or policy.
+- Provider outage or malformed model output follows existing bounded fallback/error handling.
+- Platform-specific firewall, live capture and desktop runtime checks remain Phase 0 deployment sign-off items, not claims made by this Phase 1 CI run.
 
 ## Validation
 
-Run:
+The final committed CI run is the source of truth. It must pass:
 
 ```bash
 python -m compileall -q app.py src tests
@@ -57,12 +86,8 @@ node --check src/frontend/altron_dashboard.js
 node --check src/frontend/ultron_soc_command_center.js
 ```
 
-The new tests cover evidence normalization, invalid hashes/timestamps, coverage-band semantics, graph links and deduplication, bounded snapshots, critique findings, learning thresholds, and end-to-end incident/review integration. CI remains the authoritative test result for the committed tree.
+Tests cover specialist routing and isolated tool catalogs, invalid specialist permissions, graph relationships for assets/identities/techniques, pseudonymous graph labels, evidence attachment and deduplication, evidence coverage in investigation, learning proposal versioning and lifecycle transitions, invalid metrics, plus the existing regression suite.
 
-## Remaining Phase 1 work
+## Phase 1 exit assessment
 
-1. Introduce explicit specialist-agent roles with shared strict schemas and permissions.
-2. Expand graph entities for assets, identities, techniques and indicator provenance where trusted source data exists.
-3. Add an operator workflow for attaching and reviewing evidence references.
-4. Persist learning-proposal versions, reviewer decisions, evaluation results and rollback metadata.
-5. Add prompt-injection, provider failure, concurrency and full UI-to-agent end-to-end tests.
+Phase 1 is complete when the final CI run for the coordinated application change is green. This is a code-level exit gate, not a production certification. Live operator deployment, provider account configuration, and real platform-specific evidence-source validation remain environment-dependent.

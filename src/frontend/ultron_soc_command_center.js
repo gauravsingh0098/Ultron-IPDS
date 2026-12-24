@@ -28,6 +28,7 @@
       '    <button type="button" data-target="soc-triage">Autonomous Triage</button>',
       '    <button type="button" data-target="soc-playbook">Playbook Command</button>',
       '    <button type="button" data-target="soc-telemetry">Intelligence Feed</button>',
+      '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
@@ -99,6 +100,43 @@
       '      </div>',
       '    </article>',
       '  </section>',
+      '  <section id="soc-intelligence" class="soc-intelligence-panel" aria-label="Evidence and learning review">',
+      '    <div class="soc-panel soc-intelligence-workflow">',
+      '      <div class="soc-panel-head"><h2>OPERATOR EVIDENCE &amp; LEARNING REVIEW</h2><small>HUMAN CONTROLLED</small></div>',
+      '      <div class="soc-workflow-grid">',
+      '        <section><h3>ATTACH EVIDENCE REFERENCE</h3>',
+      '          <label>Incident ID<input id="soc-evidence-incident" maxlength="80" autocomplete="off"></label>',
+      '          <label>Reference ID<input id="soc-evidence-id" maxlength="160" autocomplete="off"></label>',
+      '          <label>Evidence kind<input id="soc-evidence-kind" value="artifact" maxlength="40"></label>',
+      '          <label>Source label<input id="soc-evidence-source" value="operator_attached" maxlength="80"></label>',
+      '          <label>SHA-256 (optional)<input id="soc-evidence-sha256" maxlength="64" autocomplete="off"></label>',
+      '          <label>Description<input id="soc-evidence-description" maxlength="240"></label>',
+      '          <label>Operator<input id="soc-evidence-actor" value="operator" maxlength="80"></label>',
+      '          <button type="button" id="soc-evidence-attach">Attach metadata reference</button>',
+      '          <button type="button" id="soc-evidence-list">List incident references</button>',
+      '          <pre id="soc-evidence-result" aria-live="polite">Evidence references are metadata pointers only. Do not paste evidence contents or secrets.</pre>',
+      '        </section>',
+      '        <section><h3>LEARNING PROPOSAL REVIEW</h3>',
+      '          <button type="button" id="soc-learning-refresh">Generate / refresh candidates</button>',
+      '          <button type="button" id="soc-learning-list">Load saved proposals</button>',
+      '          <label>Proposal ID<input id="soc-learning-id" maxlength="64" autocomplete="off"></label>',
+      '          <label>Reviewer<input id="soc-learning-reviewer" value="operator" maxlength="80"></label>',
+      '          <label>Review / rollback rationale<input id="soc-learning-rationale" maxlength="500"></label>',
+      '          <div class="soc-inline-actions"><button type="button" id="soc-learning-approve">Approve proposal</button><button type="button" id="soc-learning-reject">Reject proposal</button><button type="button" id="soc-learning-rollback">Rollback approval</button></div>',
+      '          <h4>Offline evaluation record</h4>',
+      '          <label>Dataset ID<input id="soc-learning-dataset" maxlength="120"></label>',
+      '          <label>Sample count<input id="soc-learning-samples" type="number" min="1" max="1000000" value="100"></label>',
+      '          <div class="soc-inline-actions"><label>Precision<input id="soc-learning-precision" type="number" min="0" max="1" step="0.001" value="0"></label><label>Recall<input id="soc-learning-recall" type="number" min="0" max="1" step="0.001" value="0"></label><label>F1<input id="soc-learning-f1" type="number" min="0" max="1" step="0.001" value="0"></label></div>',
+      '          <label>Evaluator<input id="soc-learning-evaluator" value="operator" maxlength="80"></label>',
+      '          <label>Evaluation summary<input id="soc-learning-summary" maxlength="500"></label>',
+      '          <button type="button" id="soc-learning-evaluate">Record offline evaluation</button>',
+      '          <pre id="soc-learning-result" aria-live="polite">Approval records a proposal decision only. It never deploys or changes a detection rule.</pre>',
+      '        </section>',
+      '      </div>',
+      '      <p id="soc-specialist-roles" class="soc-intelligence-note">SPECIALISTS · WAITING FOR BACKEND</p>',
+      '      <p class="soc-intelligence-note">Evidence is never uploaded or copied into this form. Learning approvals are review records only; rollback changes proposal status and does not revert live detection logic because no live changes are applied.</p>',
+      '    </div>',
+      '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
       '</main>'
     ].join("");
@@ -126,6 +164,13 @@
       const node = byId(id);
       if (node) node.textContent = String(value);
     });
+    const specialistNode = byId("soc-specialist-roles");
+    if (specialistNode) {
+      const specialists = status.agent_orchestration?.specialists || [];
+      specialistNode.textContent = specialists.length
+        ? "SPECIALIST ROLES · " + specialists.map(item => item.name).join(" · ").toUpperCase()
+        : "SPECIALIST ROLES · WAITING FOR BACKEND";
+    }
   }
 
   function bindNavigation(root) {
@@ -164,6 +209,38 @@
         });
       });
     });
+  }
+
+  function bindIntelligenceWorkflow() {
+    const value = id => byId(id)?.value?.trim() || "";
+    const send = command => {
+      if (typeof window.altronSendCommand === "function") window.altronSendCommand(command);
+      else byId("soc-learning-result").textContent = "ULTRON command bridge is not ready.";
+    };
+    byId("soc-evidence-attach")?.addEventListener("click", () => send({
+      action:"attach_evidence_reference",incident_id:value("soc-evidence-incident"),
+      reference_id:value("soc-evidence-id"),kind:value("soc-evidence-kind"),
+      source:value("soc-evidence-source"),sha256:value("soc-evidence-sha256"),
+      description:value("soc-evidence-description"),actor:value("soc-evidence-actor")}));
+    byId("soc-evidence-list")?.addEventListener("click", () => send({
+      action:"list_evidence_references",incident_id:value("soc-evidence-incident")}));
+    byId("soc-learning-refresh")?.addEventListener("click", () => send({action:"refresh_learning_proposals"}));
+    byId("soc-learning-list")?.addEventListener("click", () => send({action:"list_learning_proposals"}));
+    byId("soc-learning-approve")?.addEventListener("click", () => send({
+      action:"review_learning_proposal",proposal_id:value("soc-learning-id"),decision:"approved",
+      reviewer:value("soc-learning-reviewer"),rationale:value("soc-learning-rationale")}));
+    byId("soc-learning-reject")?.addEventListener("click", () => send({
+      action:"review_learning_proposal",proposal_id:value("soc-learning-id"),decision:"rejected",
+      reviewer:value("soc-learning-reviewer"),rationale:value("soc-learning-rationale")}));
+    byId("soc-learning-rollback")?.addEventListener("click", () => send({
+      action:"rollback_learning_proposal",proposal_id:value("soc-learning-id"),
+      reviewer:value("soc-learning-reviewer"),rationale:value("soc-learning-rationale")}));
+    byId("soc-learning-evaluate")?.addEventListener("click", () => send({
+      action:"evaluate_learning_proposal",proposal_id:value("soc-learning-id"),
+      dataset_id:value("soc-learning-dataset"),sample_count:Number(value("soc-learning-samples")),
+      precision:Number(value("soc-learning-precision")),recall:Number(value("soc-learning-recall")),
+      f1:Number(value("soc-learning-f1")),evaluator:value("soc-learning-evaluator"),
+      summary:value("soc-learning-summary")}));
   }
 
   function bindCopilotActions(root) {
@@ -241,6 +318,7 @@
     bindNavigation(root);
     bindIncidentFilters(root);
     bindCopilotActions(root);
+    bindIntelligenceWorkflow();
     updateStatusReadouts();
 
     const observer = new MutationObserver(updateStatusReadouts);
@@ -261,3 +339,23 @@
     assembleCommandCenter();
   }
 })();
+window.ingestUltronEvidenceReference = result => {
+  const host = document.getElementById("soc-evidence-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+window.ingestUltronEvidenceReferences = result => {
+  const host = document.getElementById("soc-evidence-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+window.ingestUltronLearningProposals = result => {
+  const host = document.getElementById("soc-learning-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+window.ingestUltronLearningProposalResult = result => {
+  const host = document.getElementById("soc-learning-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+  if (result && result.id) {
+    const field = document.getElementById("soc-learning-id");
+    if (field) field.value = result.id;
+  }
+};

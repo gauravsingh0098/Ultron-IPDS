@@ -60,7 +60,7 @@ from altron.threat_intel import ThreatIntelStore
 from altron.assistant import AltronTaskAssistant
 from altron.network_policy import is_protected_address, is_public_unicast_address
 from altron.firewall import IPBlocker
-from altron.agent_runtime import AgentTool, UltronAgentRuntime
+from altron.agent_runtime import AgentTool, UltronMultiAgentOrchestrator
 from altron.action_approvals import ActionApprovalService
 from altron.pcap import PcapAnalyzer
 from altron.host_intel import HostTelemetryCollector
@@ -1276,11 +1276,18 @@ class IPDSWindow(QMainWindow):
                 return self.altron_brain.knowledge_graph_snapshot(args.get("limit", 80))
             if view == "learning_proposals":
                 return self.altron_brain.learning_proposals(args.get("minimum_samples", 5))
+            if view == "proposals":
+                return self.altron_brain.list_learning_proposals(args.get("limit", 50), args.get("status"))
+            if view == "evidence":
+                return self.altron_brain.list_evidence_references(args["incident_id"], args.get("limit", 50))
+            if view == "case_memory":
+                return self.altron_brain.search_case_memory(
+                    args.get("query", ""), args.get("verdict"), args.get("limit", 20))
             if view == "status":
                 return self.altron_brain.status().get("intelligence_foundation", {})
             raise ValueError("Choose graph, learning_proposals or status.")
 
-        self.altron_agent = UltronAgentRuntime(self.sentinel_settings.get, [
+        self.altron_agent = UltronMultiAgentOrchestrator(self.sentinel_settings.get, [
             AgentTool("get_capabilities", "Read ULTRON capabilities and current incident counters.",
                       lambda args: self.altron_brain.status()),
             AgentTool("list_recent_incidents", "List recent persisted incidents.",
@@ -1321,7 +1328,7 @@ class IPDSWindow(QMainWindow):
                       optional=("limit", "event_type")),
             AgentTool("intelligence_overview", "Read the bounded provenance-aware SOC knowledge graph or analyst-reviewed offline learning proposals.",
                       _agent_intelligence_overview,
-                      optional=("view", "limit", "minimum_samples")),
+                      optional=("view", "limit", "minimum_samples", "status", "incident_id", "query", "verdict")),
             AgentTool("critique_investigation", "Run deterministic evidence-linkage and uncertainty checks for a persisted incident investigation.",
                       lambda args: self.altron_brain.critique_investigation(args["incident_id"]),
                       required=("incident_id",)),
@@ -2302,7 +2309,8 @@ class IPDSWindow(QMainWindow):
                            "redteam_scope_count": len(self.altron_redteam_scope.targets),
                            "threat_intel": "local IOC store",
                            "pending_approvals": len(self.altron_approvals.list_pending()),
-                           "agent_mode": "bounded multi-step tool reasoning"})
+                           "agent_mode": "bounded specialist multi-agent reasoning",
+                           "agent_orchestration": self.altron_agent.status()})
             payload = json.dumps(status, ensure_ascii=True)
             self._js("if(window.ingestAltronStatus)window.ingestAltronStatus(" + payload + ");")
         except Exception as exc:
@@ -2388,10 +2396,53 @@ class IPDSWindow(QMainWindow):
             elif action == "list_approvals":
                 payload = json.dumps(self.altron_approvals.list_pending(), ensure_ascii=True)
                 self._js("if(window.ingestUltronApprovals)window.ingestUltronApprovals(" + payload + ");")
+            elif action == "attach_evidence_reference":
+                attached = self.altron_brain.attach_evidence_reference(
+                    command.get("incident_id"),
+                    {"id": command.get("reference_id"), "kind": command.get("kind", "artifact"),
+                     "source": command.get("source", "operator_attached"),
+                     "sha256": command.get("sha256", ""),
+                     "collected_at": command.get("collected_at", ""),
+                     "description": command.get("description", "")},
+                    command.get("actor", "operator"))
+                payload = json.dumps(attached, ensure_ascii=True)
+                self._js("if(window.ingestUltronEvidenceReference)window.ingestUltronEvidenceReference(" + payload + ");")
+            elif action == "list_evidence_references":
+                payload = json.dumps(self.altron_brain.list_evidence_references(
+                    command.get("incident_id"), command.get("limit", 50)), ensure_ascii=True)
+                self._js("if(window.ingestUltronEvidenceReferences)window.ingestUltronEvidenceReferences(" + payload + ");")
+            elif action == "list_learning_proposals":
+                payload = json.dumps(self.altron_brain.list_learning_proposals(
+                    command.get("limit", 50), command.get("status")), ensure_ascii=True)
+                self._js("if(window.ingestUltronLearningProposals)window.ingestUltronLearningProposals(" + payload + ");")
+            elif action == "refresh_learning_proposals":
+                payload = json.dumps(self.altron_brain.learning_proposals(
+                    command.get("minimum_samples", 5)), ensure_ascii=True)
+                self._js("if(window.ingestUltronLearningProposals)window.ingestUltronLearningProposals(" + payload + ");")
+            elif action == "review_learning_proposal":
+                result = self.altron_brain.review_learning_proposal(
+                    command.get("proposal_id"), command.get("decision"),
+                    command.get("reviewer", "operator"), command.get("rationale"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronLearningProposalResult)window.ingestUltronLearningProposalResult(" + payload + ");")
+            elif action == "evaluate_learning_proposal":
+                result = self.altron_brain.evaluate_learning_proposal(
+                    command.get("proposal_id"), command.get("dataset_id"),
+                    command.get("sample_count"), command.get("precision"),
+                    command.get("recall"), command.get("f1"),
+                    command.get("evaluator", "operator"), command.get("summary"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronLearningProposalResult)window.ingestUltronLearningProposalResult(" + payload + ");")
+            elif action == "rollback_learning_proposal":
+                result = self.altron_brain.rollback_learning_proposal(
+                    command.get("proposal_id"), command.get("reviewer", "operator"),
+                    command.get("rationale"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronLearningProposalResult)window.ingestUltronLearningProposalResult(" + payload + ");")
             else:
                 raise ValueError("Unsupported ULTRON command.")
             self._push_altron_status()
-        except (ValueError, TypeError, OSError, KeyError) as exc:
+        except (ValueError, TypeError, OSError, KeyError, sqlite3.Error) as exc:
             log.warning("[ULTRON] Command rejected: %s", exc)
             message = json.dumps(str(exc), ensure_ascii=True)
             self._js("if(window.toast)window.toast(" + message + ",'warn');")
@@ -2772,9 +2823,9 @@ class IPDSWindow(QMainWindow):
                           exc_info=True)
         if not getattr(self, "_altron_task_running", False):
             try:
-                self.altron_brain.knowledge_graph.close()
+                self.altron_brain.close()
             except Exception as exc:
-                log.error("[Shutdown] ULTRON knowledge graph close failed: %s", exc,
+                log.error("[Shutdown] ULTRON intelligence stores close failed: %s", exc,
                           exc_info=True)
         event.accept()
 

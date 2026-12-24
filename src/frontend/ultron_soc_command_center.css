@@ -95,3 +95,17 @@
 #tab-altron #ultron-soc-root .soc-intelligence-grid b{color:#ff7772;font-size:1.15rem}
 #tab-altron #ultron-soc-root .soc-intelligence-note{color:#d5b7b7;font-size:.68rem;line-height:1.5}
 @media(max-width:700px){#tab-altron #ultron-soc-root .soc-intelligence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Phase 1 operator evidence and proposal workflow */
+#tab-altron #ultron-soc-root .soc-intelligence-workflow{border:1px solid #e5383b55;border-radius:12px;background:linear-gradient(145deg,#1b0c10,#0d080a);padding:15px}
+#tab-altron #ultron-soc-root .soc-workflow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#tab-altron #ultron-soc-root .soc-workflow-grid section{min-width:0;border:1px solid #e5383b50;border-radius:9px;padding:12px;background:#190d10}
+#tab-altron #ultron-soc-root .soc-workflow-grid h3,#tab-altron #ultron-soc-root .soc-workflow-grid h4{color:#ff8984;font-size:.75rem;letter-spacing:.7px}
+#tab-altron #ultron-soc-root .soc-workflow-grid label{display:grid;gap:4px;color:#d5b7b7;font-size:.65rem;margin:8px 0}
+#tab-altron #ultron-soc-root .soc-workflow-grid input{width:100%;min-width:0;box-sizing:border-box;background:#0c0809;color:#f5dddd;border:1px solid #7c3438;border-radius:5px;padding:7px;font:inherit}
+#tab-altron #ultron-soc-root .soc-workflow-grid button{background:#43191c;color:#ffdede;border:1px solid #a34449;border-radius:5px;padding:7px 9px;font-size:.65rem;cursor:pointer;margin:3px}
+#tab-altron #ultron-soc-root .soc-workflow-grid button:hover{background:#682226}
+#tab-altron #ultron-soc-root .soc-workflow-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;color:#e8caca;background:#090607;border:1px solid #633034;border-radius:6px;padding:9px;font-size:.62rem}
+#tab-altron #ultron-soc-root .soc-inline-actions{display:flex;gap:5px;flex-wrap:wrap}
+#tab-altron #ultron-soc-root .soc-inline-actions label{flex:1;min-width:75px}
+@media(max-width:760px){#tab-altron #ultron-soc-root .soc-workflow-grid{grid-template-columns:1fr}}

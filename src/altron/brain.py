@@ -11,7 +11,8 @@ from .correlation import CorrelationEngine
 from .correlation_store import CorrelationStore
 from .case_memory import CaseMemoryStore
 from .intelligence_foundation import (
-    KnowledgeGraphStore, assess_evidence_confidence, build_learning_proposals,
+    EvidenceReferenceStore, KnowledgeGraphStore, LearningProposalStore,
+    assess_evidence_confidence, build_learning_proposals,
     critique_investigation as critique_investigation_result,
     normalize_evidence_reference,
 )
@@ -85,7 +86,9 @@ class AltronBrain:
                  correlation_engine=None, correlation_store=None,
                  correlation_store_path=None, case_memory_store=None,
                  case_memory_path=None, knowledge_graph_store=None,
-                 knowledge_graph_path=None):
+                 knowledge_graph_path=None, evidence_reference_store=None,
+                 evidence_reference_path=None, learning_proposal_store=None,
+                 learning_proposal_path=None):
         self.policy = policy or AltronPolicy()
         self.audit_path = Path(audit_path)
         self.store = incident_store or IncidentStore(incident_db_path)
@@ -119,6 +122,24 @@ class AltronBrain:
                     str(Path(incident_db_path).expanduser().with_name("ultron_knowledge_graph.sqlite3"))
                 )
             self.knowledge_graph = KnowledgeGraphStore(knowledge_graph_path)
+        if evidence_reference_store is not None:
+            self.evidence_references = evidence_reference_store
+        else:
+            if evidence_reference_path is None:
+                evidence_reference_path = (
+                    ":memory:" if str(incident_db_path) == ":memory:" else
+                    str(Path(incident_db_path).expanduser().with_name("ultron_evidence_references.sqlite3"))
+                )
+            self.evidence_references = EvidenceReferenceStore(evidence_reference_path)
+        if learning_proposal_store is not None:
+            self.learning_proposals_store = learning_proposal_store
+        else:
+            if learning_proposal_path is None:
+                learning_proposal_path = (
+                    ":memory:" if str(incident_db_path) == ":memory:" else
+                    str(Path(incident_db_path).expanduser().with_name("ultron_learning_proposals.sqlite3"))
+                )
+            self.learning_proposals_store = LearningProposalStore(learning_proposal_path)
         self._lock = RLock()
 
     def _audit(self, event):
@@ -168,6 +189,12 @@ class AltronBrain:
             "threat_score": score, "status": "open", "decision": None}
         if evidence_refs:
             item["evidence_refs"] = evidence_refs
+        for metadata_key in ("asset", "identity", "mitre_techniques"):
+            metadata_value = telemetry.get(metadata_key)
+            if metadata_key in {"asset", "identity"} and isinstance(metadata_value, dict):
+                item[metadata_key] = metadata_value
+            elif metadata_key == "mitre_techniques" and isinstance(metadata_value, list):
+                item[metadata_key] = metadata_value[:12]
         if correlation:
             item["correlation"] = correlation
         item = self.store.create_incident(item)
@@ -220,11 +247,20 @@ class AltronBrain:
         gaps = ["No provider-backed reputation result was attached to this incident.",
                 "No packet capture or host forensic artifact attached."]
         evidence_refs = []
-        for raw_ref in item.get("evidence_refs", [])[:20] if isinstance(item.get("evidence_refs"), list) else []:
-            try:
-                evidence_refs.append(normalize_evidence_reference(raw_ref))
-            except ValueError:
-                continue
+        raw_incident_refs = item.get("evidence_refs", [])
+        if isinstance(raw_incident_refs, list):
+            for raw_ref in raw_incident_refs[:20]:
+                try:
+                    evidence_refs.append(normalize_evidence_reference(raw_ref))
+                except ValueError:
+                    continue
+        for attached in self.evidence_references.get_for_incident(incident_id, limit=30):
+            reference = attached.get("reference")
+            if isinstance(reference, dict) and reference.get("id") not in {
+                item.get("id") for item in evidence_refs
+            }:
+                evidence_refs.append(reference)
+        evidence_refs = evidence_refs[:50]
         evidence_assessment = assess_evidence_confidence(evidence_refs)
         plan = self.plan_response(item)
         confidence = int(correlation.get("confidence", 35)) if correlation else 35
@@ -308,8 +344,77 @@ class AltronBrain:
                 "critique": critique_investigation_result(investigation),
                 "authority": "advisory_only"}
 
+    def attach_evidence_reference(self, incident_id, reference, actor):
+        if self.store.get_incident(incident_id) is None:
+            raise KeyError("Unknown ULTRON incident.")
+        attached = self.evidence_references.attach(incident_id, reference, actor)
+        try:
+            self.knowledge_graph.ingest_incident({
+                "id": str(incident_id)[:80],
+                "evidence_refs": [attached["reference"]],
+            })
+            attached["graph_linked"] = True
+        except Exception as exc:
+            attached["graph_linked"] = False
+            self._audit({"event": "evidence_graph_link_failed",
+                         "incident_id": str(incident_id)[:80],
+                         "reference_id": attached["reference"]["id"],
+                         "error": str(exc)[:200], "authority": "non_blocking_enrichment"})
+        self._audit({"event": "evidence_reference_attached", "incident_id": str(incident_id)[:80],
+                     "reference_id": attached["reference"]["id"], "actor": str(actor)[:80],
+                     "graph_linked": attached["graph_linked"],
+                     "authority": "metadata_pointer_only"})
+        return attached
+
+    def list_evidence_references(self, incident_id, limit=50):
+        if self.store.get_incident(incident_id) is None:
+            raise KeyError("Unknown ULTRON incident.")
+        return {"incident_id": str(incident_id)[:80],
+                "references": self.evidence_references.get_for_incident(incident_id, limit),
+                "authority": "metadata_pointer_only"}
+
     def learning_proposals(self, minimum_samples=5):
-        return build_learning_proposals(self.case_memory, minimum_samples=minimum_samples)
+        candidates = build_learning_proposals(self.case_memory, minimum_samples=minimum_samples)
+        saved = self.learning_proposals_store.save_candidates(candidates["proposals"])
+        candidates["proposals"] = saved
+        candidates["proposal_store"] = self.learning_proposals_store.status()
+        return candidates
+
+    def list_learning_proposals(self, limit=50, status=None):
+        return self.learning_proposals_store.list(limit=limit, status=status)
+
+    def review_learning_proposal(self, proposal_id, decision, reviewer, rationale):
+        result = self.learning_proposals_store.review(proposal_id, decision, reviewer, rationale)
+        self._audit({"event": "learning_proposal_reviewed", "proposal_id": result["id"],
+                     "version": result["version"], "decision": result["status"],
+                     "reviewer": result["reviewer"], "authority": "no_policy_change"})
+        return result
+
+    def evaluate_learning_proposal(self, proposal_id, dataset_id, sample_count,
+                                   precision, recall, f1, evaluator, summary):
+        result = self.learning_proposals_store.record_evaluation(
+            proposal_id, dataset_id, sample_count, precision, recall, f1, evaluator, summary
+        )
+        self._audit({"event": "learning_proposal_evaluated", "proposal_id": result["id"],
+                     "dataset_id": result["evaluation"]["dataset_id"],
+                     "sample_count": result["evaluation"]["sample_count"],
+                     "authority": "offline_evaluation_record_only"})
+        return result
+
+    def rollback_learning_proposal(self, proposal_id, reviewer, rationale):
+        result = self.learning_proposals_store.rollback(proposal_id, reviewer, rationale)
+        self._audit({"event": "learning_proposal_rolled_back", "proposal_id": result["id"],
+                     "version": result["version"], "reviewer": reviewer,
+                     "authority": "proposal_state_only_no_runtime_change"})
+        return result
+
+    def close(self):
+        for store_name in ("store", "knowledge_graph", "evidence_references",
+                           "learning_proposals_store"):
+            store = getattr(self, store_name, None)
+            close = getattr(store, "close", None)
+            if callable(close):
+                close()
 
     def status(self):
         p = self.policy.get()
@@ -320,11 +425,15 @@ class AltronBrain:
             "correlation": self.correlator.status(),
             "case_memory": self.case_memory.status(),
             "knowledge_graph": self.knowledge_graph.status(),
+            "evidence_references": self.evidence_references.status(),
+            "learning_proposals": self.learning_proposals_store.status(),
             "intelligence_foundation": {
                 "evidence_contract": "metadata_only_with_source_and_integrity_fields",
                 "self_critique": "deterministic_advisory_checks",
                 "adaptive_learning": "review_only_offline_proposals",
                 "automatic_model_training": False,
+                "multi_agent_orchestration": "specialist_role_scoped_tools",
+                "learning_proposal_lifecycle": "versioned_reviewed_evaluated_rollbackable",
             },
             "capabilities": ["incident triage and evidence-gap analysis",
                 "bounded cross-alert correlation across source activity",

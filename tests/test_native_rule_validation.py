@@ -51,6 +51,10 @@ class NativeRuleValidationUnitTests(unittest.TestCase):
             self.validator.validate("yara", "x" * (64 * 1024 + 1))
         with self.assertRaises(NativeRuleValidationError):
             self.validator.validate("yara", "rule x {\x00}")
+        with self.assertRaises(NativeRuleValidationError):
+            self.validator.validate("yara", 'include "external.yar"\nrule x { condition: true }')
+        with self.assertRaises(NativeRuleValidationError):
+            self.validator.validate("yara", 'import "pe"\nrule x { condition: true }')
 
     def test_reports_missing_native_engine_without_running_process(self):
         with patch("altron.native_rule_validation.shutil.which", return_value=None), patch(

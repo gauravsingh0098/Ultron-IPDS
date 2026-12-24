@@ -61,7 +61,7 @@ Phase 4 is not complete. Rule deployment is available only through the guarded p
 
 ## Native validation boundary
 
-Sigma CLI `check`, YARA `yarac`, and Suricata test mode (`-T`) are bounded by a 64 KiB input limit, argument arrays, timeouts and temporary directories. Native validation is blocked unless `ULTRON_NATIVE_VALIDATION_DISPOSABLE=1` is set. The subprocess wrapper is not an OS sandbox; run only in a disposable CI worker/container. Suricata uses a trusted operator-supplied configuration.
+Sigma CLI `check`, YARA `yarac`, and Suricata test mode (`-T`) are bounded by a 64 KiB input limit, argument arrays, timeouts and temporary directories. YARA `include` and `import` directives are rejected so candidate rules cannot pull external files/modules into the validation job. Native validation is blocked unless `ULTRON_NATIVE_VALIDATION_DISPOSABLE=1` is set. The subprocess wrapper is not an OS sandbox; run only in a disposable CI worker/container. Suricata uses a trusted operator-supplied configuration.
 
 ## Malware sandbox boundary
 

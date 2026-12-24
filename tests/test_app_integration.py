@@ -42,6 +42,7 @@ class MainDatabaseIntegrationTests(unittest.TestCase):
 
     def test_legacy_database_receives_missing_columns_and_version(self):
         self.db.close()
+        os.unlink(self.path)
         connection = sqlite3.connect(self.path)
         connection.execute(
             "CREATE TABLE alerts ("

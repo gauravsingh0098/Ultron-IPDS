@@ -1,6 +1,6 @@
 # Phase 4 — Detection engineering and continuous validation
 
-**Status: initial safe engineering slice delivered; Phase 4 remains in progress.**
+**Status: AI-assisted drafting and guarded managed-directory deployment are implemented; Phase 4 remains in progress.**
 
 ## Delivered
 
@@ -10,6 +10,10 @@
 - Offline labelled-fixture evaluation for existing behavioural detections. It does not execute candidate rules.
 - Static artifact metadata inspection only; no extraction, execution or transmission.
 - AI-assisted candidate drafting through configured local Ollama or NVIDIA NIM. Generated text is untrusted, structurally linted, versioned and audited.
+- Backend command and SOC workbench integration for AI drafting, validation, review, deployment settings and rollback.
+- Opt-in managed-directory deployment for Sigma, YARA and Suricata rule files. Deployment requires native engine validation and a distinct reviewer decision (approve_deploy) for the current immutable version.
+- Atomic file publication, SHA-256 verification, retained prior-file backups and rollback that refuses to overwrite a target changed outside ULTRON.
+- Optional Suricata reload through a configured local suricatasc binary and Unix control socket using a fixed argument array, bounded timeout and no shell.
 
 ## AI-assisted drafting
 
@@ -24,11 +28,19 @@
 
 ## Safety and limitations
 
-No generated rule is loaded into a live engine, deployed or applied to traffic. Structural lint is not native validation. Existing fixture evaluation does not execute candidate rule semantics. ULTRON remains advisory-only and review approval is export-only.
+AI-generated rules are never deployed automatically from model output. The operator must explicitly enable managed deployment, pass native validation and choose “Approve & deploy” for the exact version. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Existing fixture evaluation does not execute candidate rule semantics.
+
+## Deployment controls
+
+- `rule_deployment_enabled` defaults to `false` and `rule_deployment_root` must be a dedicated absolute directory configured by the operator.
+- AI drafting remains disabled unless `ai_enabled` is explicitly enabled in Sentinel settings.
+- “Approve for export only” never deploys. “Approve & deploy” requires a successful native validation report for the same content SHA-256 and then publishes the approved version.
+- `suricata_rule_reload_enabled` defaults to `false`. When enabled, ULTRON invokes only the configured absolute `suricatasc` binary with fixed `reload-rules` arguments and a 10-second timeout. Sigma/YARA do not have a universal daemon reload interface and are published as managed artifacts.
+- Rollback remains available after deployment is disabled. It refuses to overwrite a file whose hash no longer matches the last ULTRON deployment record.
 
 ## Remaining Phase 4 gates
 
-1. Validate AI-generated candidates using native Sigma, YARA and Suricata engines in disposable CI workers; add representative generated-rule fixtures.
+1. Run and inspect CI for the new drafting/deployment integration; validate AI-generated candidates using native Sigma, YARA and Suricata engines in disposable CI workers; add representative generated-rule fixtures.
 2. Test candidate semantics against positive and negative fixtures; the existing behavioural evaluator does not yet execute candidate rules.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.

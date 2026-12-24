@@ -359,6 +359,33 @@ class AltronBrain:
             "source_coverage": self.detection_intelligence.status().get("source_coverage", []),
         }
 
+    def analyze_sarif_vulnerability_report(
+        self, document, *, asset_metadata=None, known_exploited_cves=None
+    ):
+        """Import a bounded SARIF export and analyze only normalized vulnerability metadata."""
+        from .vulnerability_adapters import SarifVulnerabilityAdapter
+
+        imported = SarifVulnerabilityAdapter.parse(
+            document,
+            asset_metadata=asset_metadata,
+            known_exploited_cves=known_exploited_cves,
+        )
+        analysis = (
+            self.analyze_telemetry_batch(imported["events"])
+            if imported["events"] else {
+                "accepted": 0, "rejected": 0, "findings": 0, "results": [],
+                "authority": "advisory_only",
+            }
+        )
+        return {
+            "import": {
+                key: value for key, value in imported.items() if key != "events"
+            },
+            "analysis": analysis,
+            "authority": "advisory_only",
+            "response_actions_performed": False,
+        }
+
     def record_action(self, incident_id, action, status, actor="operator", details=None):
         action = str(action).upper()
         if action in AltronPolicy.APPROVAL_REQUIRED and status != "approved": status = "approval_required"

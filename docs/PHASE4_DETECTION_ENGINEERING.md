@@ -43,8 +43,8 @@ AI-generated rules are never deployed directly from model output. By default, de
 
 ## Remaining Phase 4 gates
 
-1. Run the new manual candidate workflow with representative Sigma, YARA and Suricata fixtures and verify its downloadable reports; candidate semantic regression testing remains outstanding.
-2. Test candidate semantics against positive and negative fixtures; the existing behavioural evaluator does not yet execute candidate rules.
+1. The manual candidate workflow is implemented but its owner-requested end-to-end submission was deferred; verify representative Sigma, YARA and Suricata submissions and downloadable reports before relying on it operationally.
+2. Implement candidate semantic regression testing against positive and negative fixtures for each supported rule format; the existing behavioural evaluator does not execute candidate rules.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
 5. Validate on supported Kali/Linux and Windows environments.
@@ -70,3 +70,8 @@ The rootless-Podman runner is opt-in only, requires a digest-pinned local image,
 ## Verification
 
 GitHub Actions run [51609204341](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51609204341) passed Python compilation, dashboard JavaScript syntax checks and all 268 unit tests (3 intentionally skipped native-engine smoke tests). This verifies unit-level deployment guards and UI syntax; it does not prove a live Suricata/Sigma/YARA installation has loaded a deployed rule or certify malware sandbox isolation.
+
+
+## Verification update — 2026-12-24
+
+The isolated candidate workflow is implemented but has not been manually submitted by the owner. That check was explicitly deferred and is not counted as passed. The current full repository CI run [51613892292](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51613892292) passed **277 tests**, compilation and JavaScript syntax checks. The dedicated native-engine workflow has separately passed Sigma, YARA and Suricata syntax/configuration smoke tests on an ephemeral GitHub-hosted runner. Neither result is a candidate semantic-accuracy test or a malware-isolation certification.

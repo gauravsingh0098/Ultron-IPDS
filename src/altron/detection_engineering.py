@@ -176,7 +176,7 @@ class DetectionEngineeringRegistry:
         return result
     def validate_candidate(self, rule_id, actor="operator"):
         item = self.get_candidate(rule_id); report = _lint(item["format"],item["content"])
-        status = "validated" if report["valid"] else "draft"
+        status = "structurally_validated" if report["valid"] else "draft"
         with self._lock, self._connect() as db:
             db.execute("UPDATE detection_candidates SET status=?,validation_json=?,updated_at=?,reviewed_by='',review_rationale='' WHERE rule_id=?",
                        (status,json.dumps(report,sort_keys=True),_utc(),rule_id))
@@ -187,8 +187,10 @@ class DetectionEngineeringRegistry:
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)
         if decision not in {"approve_export","reject"}: raise ValueError("Decision must be approve_export or reject.")
         item = self.get_candidate(rule_id)
-        if item["status"] != "validated" or not item["validation"].get("valid"):
-            raise ValueError("Only a validated candidate can be reviewed.")
+        if (item["status"] != "validated" or not item["validation"].get("valid")
+                or item["validation"].get("validation_level") != "native"
+                or not item["validation"].get("native_engine_executed")):
+            raise ValueError("Native engine validation must pass before a candidate can be reviewed.")
         status = "approved_for_export_only" if decision == "approve_export" else "rejected"
         with self._lock, self._connect() as db:
             db.execute("UPDATE detection_candidates SET status=?,updated_at=?,reviewed_by=?,review_rationale=? WHERE rule_id=?",

@@ -583,7 +583,7 @@ class Database:
             self.conn.commit()
 
     def save_alert(self, p: dict, a: dict):
-        http_path    = a.get("http", {}).get("path", "") if a.get("http") else ""
+        http_path = str(a.get("http", {}).get("path", "") if a.get("http") else "").split("?", 1)[0].split("#", 1)[0][:2048]
         threat_score = int(round(a.get("threat_score", 0)))
         correlation  = json.dumps(a.get("correlation", "")) if a.get("correlation") else ""
         log.debug("save_alert | src=%s | sid=%s | threat_score=%d | correlation=%r",

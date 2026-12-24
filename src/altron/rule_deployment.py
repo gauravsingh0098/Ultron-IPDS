@@ -142,14 +142,25 @@ class RuleDeploymentService:
             raise RuntimeError("Suricata reload failed: " + detail)
         return {"attempted": True, "reloaded": True, "note": "Suricata acknowledged reload-rules."}
 
-    def deploy_candidate(self, rule_id, actor="operator"):
+    def deploy_candidate(self, rule_id, actor="operator", automatic=False):
+        if not isinstance(automatic, bool):
+            raise ValueError("automatic must be boolean.")
         actor = str(actor or "").strip()
         if not actor or len(actor) > 80:
             raise ValueError("actor is invalid.")
         settings, configured_root = self._settings()
         candidate = self.registry.get_candidate(rule_id)
         validation = candidate.get("validation") or {}
-        if candidate.get("status") != "approved_for_deployment":
+        if automatic:
+            if settings.get("rule_auto_deploy_enabled") is not True:
+                raise RuntimeError("Automatic AI rule deployment is disabled in settings.")
+            if candidate.get("status") != "validated":
+                raise ValueError("Automatic deployment requires a currently native-validated candidate.")
+            history = self.registry.audit_history(candidate["rule_id"])
+            if not any(entry.get("action") == "ai_draft_generated"
+                       and entry.get("version") == candidate.get("version") for entry in history):
+                raise ValueError("Automatic deployment is restricted to the current AI-generated candidate version.")
+        elif candidate.get("status") != "approved_for_deployment":
             raise ValueError("A reviewer must explicitly approve this exact candidate version for deployment.")
         if (validation.get("validation_level") != "native" or validation.get("valid") is not True
                 or validation.get("native_engine_executed") is not True
@@ -227,6 +238,13 @@ class RuleDeploymentService:
             "target_path": str(target),
         }
 
+    def auto_deploy_candidate(self, rule_id, actor="ultron-auto"):
+        """Automatically publish only an AI-generated candidate after native validation.
+
+        This path is disabled by default and requires both deployment policy switches.
+        """
+        return self.deploy_candidate(rule_id, actor=actor, automatic=True)
+
     def rollback_latest(self, rule_id, actor="operator"):
         actor = str(actor or "").strip()
         if not actor or len(actor) > 80:
@@ -303,6 +321,7 @@ class RuleDeploymentService:
             ).fetchone()[0]
         return {
             "deployment_enabled": settings.get("rule_deployment_enabled") is True,
+            "auto_deploy_enabled": settings.get("rule_auto_deploy_enabled") is True,
             "managed_directory_configured": bool(settings.get("rule_deployment_root")),
             "managed_directory": str(settings.get("rule_deployment_root") or ""),
             "active_deployments": int(deployed),

@@ -197,14 +197,14 @@ pip install -r requirements.txt --break-system-packages
 |---|---|
 | `scapy` | Packet capture and dissection |
 | `PyQt6` | Desktop GUI framework |
-| `PyQt6-WebEngine` | Embedded browser for the HTML dashboard |\n| `psutil` | Bounded host and endpoint telemetry |
+| `PyQt6-WebEngine` | Embedded browser for the HTML dashboard |
+| `psutil` | Bounded host and endpoint telemetry |
 **Optional packages** (install only for the corresponding feature):
 
 | Package | Purpose |
 |---|---|
 | `geoip2` | MaxMind GeoLite2 database reader |
 | `requests` | Refresh TOR exit-node intelligence |
-| `psutil` | CPU and memory telemetry |
 | `GPUtil` / `nvidia-ml-py` | Optional NVIDIA GPU telemetry |
 
 AI provider setup and safety boundaries are documented in the ULTRON sections below and in `docs/ALTRON_ARCHITECTURE.md`.
@@ -466,28 +466,30 @@ Suricata EVE-style JSON Lines with selected compatible fields. Packet payload co
 
 ```json
 {
-  "timestamp": "2025-01-15T14:23:05.123456Z",
+  "timestamp": "2025-01-15T14:23:05.123456+0000",
   "event_type": "alert",
   "flow_id": 8472938471234567,
   "src_ip": "192.168.1.45",
   "src_port": 54231,
   "dest_ip": "10.0.0.1",
-  "dst_port": 80,
+  "dest_port": 80,
   "proto": "TCP",
+  "payload_bytes": 96,
+  "payload_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   "alert": {
     "action": "blocked",
-    "gid": 1,
     "signature_id": 3000003,
-    "rev": 1,
     "signature": "TEST SQLi - UNION",
     "category": "SQLi",
     "severity": 2,
+    "severity_label": "HIGH",
+    "action_label": "TEMP_BLOCK",
     "threat_score": 78.5,
-    "correlation": "MULTI-VECTOR:SQLi+CMDi"
+    "risk_level": "HIGH"
   },
   "http": {
-    "method": "GET",
-    "url": "/?q=UNION+SELECT+password+FROM+users",
+    "http_method": "GET",
+    "url": "/",
     "hostname": "localhost",
     "http_user_agent": "curl/8.0"
   }

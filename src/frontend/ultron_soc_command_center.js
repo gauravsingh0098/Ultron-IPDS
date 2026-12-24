@@ -209,12 +209,13 @@
       '        </section>',
       '        <section><h3>DEPLOYMENT POLICY</h3>',
       '          <label><input id="soc-rule-deployment-enabled" type="checkbox"> Enable managed rule deployment</label>',
+      '          <label><input id="soc-rule-auto-deploy" type="checkbox"> Auto-deploy AI drafts after native validation</label>',
       '          <label>Dedicated managed rule directory<input id="soc-rule-deployment-root" maxlength="512" placeholder="/var/lib/ultron/managed-rules"></label>',
       '          <label><input id="soc-rule-suricata-reload" type="checkbox"> Reload Suricata after publishing Suricata rules</label>',
       '          <label>Suricata control socket<input id="soc-rule-suricata-socket" maxlength="512" placeholder="/run/suricata/suricata-command.socket"></label>',
       '          <label>suricatasc binary<input id="soc-rule-suricatasc" maxlength="512" value="/usr/bin/suricatasc"></label>',
       '          <button type="button" id="soc-rule-deployment-save">Save deployment policy</button>',
-      '          <p>Deployment is off by default. Sigma/YARA rules are published to the managed directory; Suricata reload is optional and uses a fixed local control command. Review approval and native validation are always required.</p>',
+      '          <p>Deployment is off by default. Optional AI auto-deploy skips per-rule reviewer approval only for the current AI-generated version after native validation; parser success does not prove detection accuracy. Use only in a controlled rules environment. Sigma/YARA are published to the managed directory; Suricata reload is separately opt-in.</p>',
       '        </section>',
       '        <section><h3>OFFLINE REGRESSION FIXTURES</h3>',
       '          <label>Dataset label<input id="soc-validation-label" maxlength="120" value="operator-fixture-set"></label>',
@@ -258,10 +259,12 @@
     const deployment = status.rule_deployment || {};
     const deploymentEnabled = byId("soc-rule-deployment-enabled");
     const deploymentRoot = byId("soc-rule-deployment-root");
+    const autoDeploy = byId("soc-rule-auto-deploy");
     const suricataReload = byId("soc-rule-suricata-reload");
     const suricataSocket = byId("soc-rule-suricata-socket");
     const suricatasc = byId("soc-rule-suricatasc");
     if (deploymentEnabled) deploymentEnabled.checked = deployment.deployment_enabled === true;
+    if (autoDeploy) autoDeploy.checked = deployment.auto_deploy_enabled === true;
     if (deploymentRoot && deployment.managed_directory) deploymentRoot.value = deployment.managed_directory;
     if (suricataReload) suricataReload.checked = deployment.suricata_runtime_reload_enabled === true;
     if (suricataSocket && deployment.suricata_socket) suricataSocket.value = deployment.suricata_socket;
@@ -451,8 +454,11 @@
         format:value("soc-rule-format"),evidence_context:value("soc-rule-context"),actor:"operator"});
     });
     byId("soc-rule-deployment-save")?.addEventListener("click", () => {
+      const autoDeployEnabled = !!byId("soc-rule-auto-deploy")?.checked;
+      if (autoDeployEnabled && !window.confirm("Automatic deployment skips per-rule reviewer approval for AI-generated rules after native parser validation. Native validation does not prove detection accuracy. Enable only for a controlled rules environment. Continue?")) return;
       send({action:"update_rule_deployment_settings",
         enabled:!!byId("soc-rule-deployment-enabled")?.checked,
+        auto_deploy_enabled:autoDeployEnabled,
         root:value("soc-rule-deployment-root"),
         suricata_reload_enabled:!!byId("soc-rule-suricata-reload")?.checked,
         suricata_socket:value("soc-rule-suricata-socket"),

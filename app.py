@@ -68,6 +68,8 @@ from altron.threat_intel_providers import VirusTotalProvider
 from altron.endpoint_intel import EndpointEventStore, FileIntegrityMonitor, EndpointIntelligence
 from altron.telemetry_adapters import EndpointTelemetryAdapter
 from altron.detection_engineering import DetectionEngineeringRegistry
+from altron.rule_drafting import DetectionRuleDrafter
+from altron.rule_deployment import RuleDeploymentService
 from altron.telemetry_sanitization import payload_metadata, payload_storage_marker, safe_http_path
 
 from PyQt6.QtWidgets import (
@@ -1220,6 +1222,9 @@ class IPDSWindow(QMainWindow):
         self.altron_policy = AltronPolicy()
         self.altron_brain = AltronBrain(self.altron_policy)
         self.altron_detection_engineering = DetectionEngineeringRegistry()
+        self.altron_rule_drafter = DetectionRuleDrafter(self.sentinel_settings.get)
+        self.altron_rule_deployment = RuleDeploymentService(
+            self.altron_detection_engineering, self.sentinel_settings.get)
         self.altron_honeypot = HoneyPortManager()
         self.altron_evidence = EvidenceVault()
         self.altron_protection = ProtectionPlanner()
@@ -2326,7 +2331,8 @@ class IPDSWindow(QMainWindow):
                            "agent_mode": "bounded specialist multi-agent reasoning",
                            "agent_orchestration": self.altron_agent.status(),
                            "endpoint_telemetry": self.altron_endpoint_adapter.status(),
-                           "detection_engineering": self.altron_detection_engineering.status()})
+                           "detection_engineering": self.altron_detection_engineering.status(),
+                           "rule_deployment": self.altron_rule_deployment.status()})
             payload = json.dumps(status, ensure_ascii=True)
             self._js("if(window.ingestAltronStatus)window.ingestAltronStatus(" + payload + ");")
         except Exception as exc:
@@ -2515,6 +2521,13 @@ class IPDSWindow(QMainWindow):
                     command.get("rationale"))
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronLearningProposalResult)window.ingestUltronLearningProposalResult(" + payload + ");")
+            elif action == "draft_detection_candidate":
+                result = self.altron_rule_drafter.create_candidate(
+                    self.altron_detection_engineering, command.get("request"),
+                    command.get("format"), command.get("evidence_context", ""),
+                    command.get("actor", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
             elif action == "create_detection_candidate":
                 result = self.altron_detection_engineering.create_candidate(
                     command.get("name"), command.get("format"), command.get("content"),
@@ -2541,6 +2554,36 @@ class IPDSWindow(QMainWindow):
                 result = self.altron_detection_engineering.review_candidate(
                     command.get("rule_id"), command.get("decision"),
                     command.get("reviewer", "operator"), command.get("rationale"))
+                if command.get("decision") == "approve_deploy":
+                    result["deployment"] = self.altron_rule_deployment.deploy_candidate(
+                        command.get("rule_id"), command.get("reviewer", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "rollback_detection_deployment":
+                result = self.altron_rule_deployment.rollback_latest(
+                    command.get("rule_id"), command.get("actor", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "update_rule_deployment_settings":
+                enabled = command.get("enabled")
+                root = command.get("root", "")
+                reload_enabled = command.get("suricata_reload_enabled", False)
+                socket_path = command.get("suricata_socket", "")
+                suricatasc_path = command.get("suricatasc_path", "/usr/bin/suricatasc")
+                if not isinstance(enabled, bool) or not isinstance(reload_enabled, bool):
+                    raise ValueError("Deployment enable controls must be boolean.")
+                if enabled and (not isinstance(root, str) or not os.path.isabs(root)
+                                or root in ("/", os.path.expanduser("~"))):
+                    raise ValueError("Set a dedicated absolute deployment directory before enabling deployment.")
+                if reload_enabled and (not isinstance(socket_path, str) or not os.path.isabs(socket_path)
+                                       or not isinstance(suricatasc_path, str) or not os.path.isabs(suricatasc_path)):
+                    raise ValueError("Suricata reload requires absolute control socket and binary paths.")
+                updated = self.sentinel_settings.update({
+                    "rule_deployment_enabled": enabled, "rule_deployment_root": root,
+                    "suricata_rule_reload_enabled": reload_enabled,
+                    "suricata_socket": socket_path, "suricatasc_path": suricatasc_path})
+                result = {"settings_saved": True, "deployment": self.altron_rule_deployment.status(),
+                          "ai_enabled": updated.get("ai_enabled", False)}
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
             elif action == "rollback_detection_candidate":
@@ -2563,7 +2606,7 @@ class IPDSWindow(QMainWindow):
             else:
                 raise ValueError("Unsupported ULTRON command.")
             self._push_altron_status()
-        except (ValueError, TypeError, OSError, KeyError, sqlite3.Error) as exc:
+        except (ValueError, TypeError, OSError, KeyError, RuntimeError, subprocess.SubprocessError, sqlite3.Error) as exc:
             log.warning("[ULTRON] Command rejected: %s", exc)
             message = json.dumps(str(exc), ensure_ascii=True)
             self._js("if(window.toast)window.toast(" + message + ",'warn');")

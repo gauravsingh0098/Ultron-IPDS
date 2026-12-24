@@ -185,7 +185,7 @@
       '  <section id="soc-engineering" class="soc-engineering-panel" aria-label="Detection engineering and validation">',
       '    <div class="soc-panel soc-engineering-workflow">',
       '      <div class="soc-panel-head"><h2>DETECTION ENGINEERING WORKBENCH</h2><small>VERSIONED · REVIEW-ONLY · NO DEPLOYMENT</small></div>',
-      '      <p>Prepare Sigma, YARA or Suricata candidate text, run bounded structural checks, review and roll back immutable versions. Structural lint is not native-engine validation; approved candidates are export-only.</p>',
+      '      <p>Prepare Sigma, YARA or Suricata candidate text, run structural lint and native parser/compiler checks, then review immutable versions. Native checks require the local engine; Suricata also requires a trusted configuration path. Approval remains export-only.</p>',
       '      <div class="soc-engineering-grid">',
       '        <section><h3>CANDIDATE RULE</h3>',
       '          <label>Rule name<input id="soc-rule-name" maxlength="120" placeholder="Descriptive rule name"></label>',
@@ -193,7 +193,7 @@
       '          <label>Candidate rule text<textarea id="soc-rule-content" rows="12" maxlength="65536" spellcheck="false" placeholder="Paste candidate rule text; never paste secrets or production data."></textarea></label>',
       '          <button type="button" id="soc-rule-create">Save candidate version 1</button>',
       '          <label>Candidate ID<input id="soc-rule-id" maxlength="64" autocomplete="off" placeholder="Returned candidate UUID"></label>',
-      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-revise">Save as next version</button><button type="button" id="soc-rule-validate">Structural lint</button><button type="button" id="soc-rule-list">List candidates</button></div>',
+      '          <label>Trusted Suricata config path (Suricata only)<input id="soc-suricata-config" maxlength="512" placeholder="/etc/suricata/suricata.yaml"></label>\n          <div class="soc-engineering-actions"><button type="button" id="soc-rule-revise">Save as next version</button><button type="button" id="soc-rule-validate">Structural lint</button><button type="button" id="soc-rule-native-validate">Native validate / compile</button><button type="button" id="soc-rule-list">List candidates</button></div>',
       '          <label>Reviewer<input id="soc-rule-reviewer" maxlength="80" value="operator"></label>',
       '          <label>Review / rollback rationale<input id="soc-rule-rationale" maxlength="500" placeholder="Required review reason"></label>',
       '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-approve">Approve for export only</button><button type="button" id="soc-rule-reject">Reject</button></div>',
@@ -209,7 +209,7 @@
       '        </section>',
       '      </div>',
       '      <pre id="soc-engineering-result" aria-live="polite">Candidate rules, validation reports, review records and fixture metrics appear here.</pre>',
-      '      <p>Native rule engines and malware sandbox execution are not yet available. Static artifact metadata inspection is not a malware verdict. Phase 4 remains in progress.</p>',
+      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not deploy rules, inspect live traffic or execute samples. The validator subprocess has a timeout but is not an OS sandbox. Malware sandbox execution remains unavailable. Phase 4 remains in progress.</p>',
       '    </div>',
       '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
@@ -431,6 +431,19 @@
     byId("soc-rule-validate")?.addEventListener("click", () => {
       if (!value("soc-rule-id")) { if (output) output.textContent = "Enter a candidate ID."; return; }
       send({action:"validate_detection_candidate",rule_id:value("soc-rule-id"),actor:value("soc-rule-reviewer") || "operator"});
+    });
+    byId("soc-rule-native-validate")?.addEventListener("click", () => {
+      if (!value("soc-rule-id")) { if (output) output.textContent = "Enter a candidate ID."; return; }
+      const payload = {action:"validate_detection_candidate_native",rule_id:value("soc-rule-id"),
+        actor:value("soc-rule-reviewer") || "operator"};
+      if (value("soc-rule-format") === "suricata") {
+        if (!value("soc-suricata-config")) {
+          if (output) output.textContent = "Provide the trusted Suricata configuration path.";
+          return;
+        }
+        payload.suricata_config = value("soc-suricata-config");
+      }
+      send(payload);
     });
     byId("soc-rule-list")?.addEventListener("click", () => send({action:"list_detection_candidates",limit:50}));
     byId("soc-rule-approve")?.addEventListener("click", () => {

@@ -23,6 +23,7 @@ class DetectionRuleDrafterTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.registry = DetectionEngineeringRegistry(str(Path(self.temp.name) / "rules.sqlite3"))
         self.settings = {
+            "ai_enabled": True,
             "ai_provider": "ollama", "ollama_base_url": "http://127.0.0.1:11434",
             "ollama_model": "test-model", "ollama_timeout_seconds": 5,
         }
@@ -49,6 +50,11 @@ class DetectionRuleDrafterTests(unittest.TestCase):
         self.assertEqual(result["draft_metadata"]["mitre_mapping_status"], "ai_suggested_unverified")
         self.assertFalse(result["draft_metadata"]["deployment_performed"])
         self.assertIn("ai_draft_generated", [x["action"] for x in self.registry.audit_history(result["rule_id"])])
+
+    def test_ai_drafting_is_disabled_when_setting_is_not_explicitly_enabled(self):
+        settings = {**self.settings, "ai_enabled": False}
+        with self.assertRaisesRegex(RuntimeError, "disabled"):
+            DetectionRuleDrafter(lambda: settings).generate("detect suspicious behavior", "sigma")
 
     def test_invalid_format_and_empty_request_are_rejected(self):
         drafter = DetectionRuleDrafter(lambda: self.settings)

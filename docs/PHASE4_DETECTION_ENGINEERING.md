@@ -29,7 +29,7 @@
 
 ## Safety and limitations
 
-AI-generated rules are never deployed automatically from model output. The operator must explicitly enable managed deployment, pass native validation and choose “Approve & deploy” for the exact version. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Existing fixture evaluation does not execute candidate rule semantics.
+AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after native validation. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Existing fixture evaluation does not execute candidate rule semantics.
 
 ## Deployment controls
 
@@ -42,13 +42,13 @@ AI-generated rules are never deployed automatically from model output. The opera
 
 ## Remaining Phase 4 gates
 
-1. Run and inspect CI for the new drafting/deployment integration; validate AI-generated candidates using native Sigma, YARA and Suricata engines in disposable CI workers; add representative generated-rule fixtures.
+1. Expand disposable CI native-engine validation and representative AI-generated Sigma/YARA/Suricata fixtures; current CI verifies mocked engine gates and deployment behavior, not every external engine installation.
 2. Test candidate semantics against positive and negative fixtures; the existing behavioural evaluator does not yet execute candidate rules.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
 5. Validate on supported Kali/Linux and Windows environments.
 
-Phase 4 is not complete. Do not deploy candidate rules or enable malware detonation until remaining isolation and validation gates are verified.
+Phase 4 is not complete. Rule deployment is available only through the guarded paths above; live engine loading and candidate detection accuracy still need environment-specific verification. Malware sample execution remains disabled until disposable-host isolation is independently verified; do not enable it on an everyday workstation.
 
 ## Native validation boundary
 
@@ -60,4 +60,4 @@ The rootless-Podman runner is opt-in only, requires a digest-pinned local image,
 
 ## Verification
 
-GitHub Actions run [51608815163](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51608815163) passed Python compilation, dashboard JavaScript syntax checks and all 265 unit tests (3 intentionally skipped native-engine smoke tests). This verifies unit-level deployment guards and UI syntax; it does not prove a live Suricata/Sigma/YARA installation has loaded a deployed rule or certify malware sandbox isolation.
+GitHub Actions run [51609204341](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51609204341) passed Python compilation, dashboard JavaScript syntax checks and all 268 unit tests (3 intentionally skipped native-engine smoke tests). This verifies unit-level deployment guards and UI syntax; it does not prove a live Suricata/Sigma/YARA installation has loaded a deployed rule or certify malware sandbox isolation.

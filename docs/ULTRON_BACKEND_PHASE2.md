@@ -79,6 +79,7 @@ OS firewall command execution now lives in `src/altron/firewall.py` instead of t
 - Unsupported platforms, invalid addresses, missing tools, and command failures return a failure result.
 - ResponseEngine only records an address as blocked after the firewall adapter reports success.
 - ResponseEngine retains blocked state if firewall removal cannot be verified.
+- ULTRON and the legacy response adapter accept only globally routable unicast targets; private, reserved, multicast, loopback, link-local and invalid addresses are protected.
 
 Unit tests mock subprocess calls and validate both directions, IPv6 tool selection, invalid input rejection, ownership markers, timeout handling and rollback paths. These tests do not execute firewall commands on the CI runner. Existing unmarked rules from earlier releases require operator review; they are deliberately not deleted automatically.
 

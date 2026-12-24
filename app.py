@@ -2548,6 +2548,17 @@ class IPDSWindow(QMainWindow):
                 result = self.altron_detection_engineering.validate_candidate_native(
                     command.get("rule_id"), command.get("actor", "operator"),
                     command.get("suricata_config"))
+                policy = self.sentinel_settings.get()
+                ai_draft_for_version = any(
+                    entry.get("action") == "ai_draft_generated"
+                    and entry.get("version") == result.get("version")
+                    for entry in self.altron_detection_engineering.audit_history(
+                        command.get("rule_id")))
+                if (result.get("status") == "validated" and ai_draft_for_version
+                        and policy.get("rule_auto_deploy_enabled") is True
+                        and policy.get("rule_deployment_enabled") is True):
+                    result["deployment"] = self.altron_rule_deployment.auto_deploy_candidate(
+                        command.get("rule_id"), actor="ultron-auto")
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
             elif action == "review_detection_candidate":
@@ -2573,10 +2584,14 @@ class IPDSWindow(QMainWindow):
                 enabled = command.get("enabled")
                 root = command.get("root", "")
                 reload_enabled = command.get("suricata_reload_enabled", False)
+                auto_deploy_enabled = command.get("auto_deploy_enabled", False)
                 socket_path = command.get("suricata_socket", "")
                 suricatasc_path = command.get("suricatasc_path", "/usr/bin/suricatasc")
-                if not isinstance(enabled, bool) or not isinstance(reload_enabled, bool):
+                if (not isinstance(enabled, bool) or not isinstance(reload_enabled, bool)
+                        or not isinstance(auto_deploy_enabled, bool)):
                     raise ValueError("Deployment enable controls must be boolean.")
+                if auto_deploy_enabled and not enabled:
+                    raise ValueError("Enable managed deployment before enabling automatic AI rule deployment.")
                 if enabled and (not isinstance(root, str) or not os.path.isabs(root)
                                 or root in ("/", os.path.expanduser("~"))):
                     raise ValueError("Set a dedicated absolute deployment directory before enabling deployment.")
@@ -2585,6 +2600,7 @@ class IPDSWindow(QMainWindow):
                     raise ValueError("Suricata reload requires absolute control socket and binary paths.")
                 updated = self.sentinel_settings.update({
                     "rule_deployment_enabled": enabled, "rule_deployment_root": root,
+                    "rule_auto_deploy_enabled": auto_deploy_enabled,
                     "suricata_rule_reload_enabled": reload_enabled,
                     "suricata_socket": socket_path, "suricatasc_path": suricatasc_path})
                 result = {"settings_saved": True, "deployment": self.altron_rule_deployment.status(),

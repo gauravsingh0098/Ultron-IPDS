@@ -36,7 +36,7 @@ A module's existence is not proof that its capability is complete or production-
 
 **Goal:** establish what is already implemented, avoid duplication, and lock down interfaces every later phase must respect.
 
-The audit report is [docs/PHASE0_BACKEND_AUDIT.md](PHASE0_BACKEND_AUDIT.md). The verified CI run passed 162 tests across 17 test modules. Privileged Linux/Windows firewall and live-capture validation remains deployment-specific and must be performed before production use.
+The audit report is [docs/PHASE0_BACKEND_AUDIT.md](PHASE0_BACKEND_AUDIT.md). The verified CI run passed 164 tests across 17 test modules. Privileged Linux/Windows firewall and live-capture validation remains deployment-specific and must be performed before production use.
 
 Work:
 - Inventory current modules, public APIs, data stores, event sources, and tests for all 26 capabilities.
@@ -222,4 +222,4 @@ A feature is not complete until all applicable items are satisfied:
 
 Persistent analyst-reviewed case memory and its integration are already present on main. Existing orchestration, correlation, forensics, threat-intelligence, endpoint, and approval components are foundations to audit and extend—not claims that the corresponding roadmap capabilities are complete.
 
-Phase 0 is underway. The current audit, fixes, duplicate/overlap assessment and remaining verification gaps are recorded in [`PHASE0_BACKEND_AUDIT.md`](PHASE0_BACKEND_AUDIT.md). Do not start Phase 1 feature expansion until the remaining Phase 0 integration and safety checks are closed.
+Phase 0's code-level exit gate is complete. The final audit, verified CI results, platform caveats and remaining deployment sign-off checks are recorded in [`PHASE0_BACKEND_AUDIT.md`](PHASE0_BACKEND_AUDIT.md). Phase 1 can now begin as coordinated full-application slices; privileged platform validation remains a production deployment gate.

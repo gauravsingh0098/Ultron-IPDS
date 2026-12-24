@@ -7,17 +7,16 @@
 
 ## Executive result
 
-The clean repository already contains a useful SOC/ULTRON backend foundation. Phase 0 found several concrete safety and integration gaps. The immediate high-confidence fixes listed below have been applied directly to `main`; no new branch was created and no existing branch or file was deleted.
+The code-level Phase 0 exit gate is met: backend foundations have been audited, high-risk defects corrected, persistence lifecycle safeguards added, and CI now compiles the complete application and runs the full regression/integration suite. The verified suite contains **164 tests across 17 Python test modules**.
 
-This audit does **not** certify production readiness. GitHub CI validates compilation and unit tests, but it does not run the PyQt desktop application, privileged packet capture, or real OS firewall operations.
+This is not a certification of production readiness. CI imports the PyQt application and exercises its packet path, but does not launch the complete desktop window or perform privileged live firewall operations.
 
 ## Repository inventory
 
 At the audit snapshot:
 
-- 68 tracked files at the initial inventory; Phase 0 has since added two telemetry-sanitization files, this audit report, a detection regression test module and a network-policy test module (73 tracked files now).
-- 14 Python test modules.
-- 122 individual `unittest` test methods.
+- **78 tracked files** at the verified snapshot.
+- **17 Python test modules; 164 individual `unittest` tests**.
 - The repository's domain-based source layout is under `src/`.
 - The application entry point remains `app.py`.
 - The existing `refactor/domain-based-structure` branch is retained from the already merged structure PR; Phase 0 created no branch.
@@ -36,7 +35,7 @@ At the audit snapshot:
 | Forensics | Evidence manifests and bounded JSONL timelines | Implemented foundation |
 | Threat intelligence | Local IOC store plus explicit fixed-provider VirusTotal lookups | Implemented foundation |
 | PCAP | Bounded offline metadata analysis | Implemented foundation |
-| TCP stream inspector | Bounded in-memory HTTP/TLS metadata extraction | Standalone; integration gap |
+| TCP stream inspector | Bounded in-memory HTTP/TLS metadata extraction wired into `PcapAnalyzer` | Integrated and covered by PCAP fixture |
 | Endpoint intelligence | Process history, socket metadata and opt-in file integrity | Implemented foundation |
 | Firewall response | Approval-gated temporary public-IP block path with OS adapter | Limited implementation |
 | Honeypot | Loopback-only TCP listener; stores metadata and sample hash, never executes input | Implemented foundation |
@@ -112,6 +111,49 @@ Raw payloads remain available in memory to the detection pipeline; they are not 
 - Backend CI now runs on pushes to `main` and pull requests targeting `main`; obsolete feature-branch triggers were removed.
 - The roadmap now respects the owner's explicit main-only delivery instruction.
 
+
+### 7. Detection engine robustness
+
+- Packet metadata is validated before detection; malformed packets are ignored safely.
+- Byte payloads are decoded consistently and inspected input is capped at 64 KiB.
+- Port-scan detection counts distinct destination ports inside the configured time window; historical ports and unrelated alert timestamps no longer affect the threshold.
+- Regression coverage includes SQLi, XSS, command injection, traversal, malformed input, byte payloads, bounded input, deduplication and port-scan windows.
+
+The suite covers representative rule families and threshold behavior; it is not a one-test-per-signature certification of every rule.
+
+### 8. GeoIP and TOR-feed reliability
+
+- TOR refresh attempts are serialized.
+- Failed downloads use retry backoff so each first-seen external IP does not trigger another synchronous network timeout.
+- TOR response size is bounded and only valid globally routable IPs are retained.
+- GeoIP cache capacity is validated and cache hits update LRU recency.
+- GeoIP database query filters are allowlisted and result limits bounded.
+- Tests cover IPv4/IPv6 local classification, invalid inputs, missing database files, cache behavior, TOR feed success/failure/oversize, and SQLite persistence.
+
+Real MaxMind database files are not committed and were not used in CI; actual City/ASN attribution depends on operator-provided GeoLite2 databases.
+
+### 9. Application integration
+
+- CI installs declared Qt dependencies and headless Qt runtime libraries.
+- CI imports `app.py` without constructing the desktop window.
+- Integration tests exercise `CaptureWorker._handle` through Scapy packet input, detection, GeoIP tracking callback, EVE logging and Qt signals.
+- Tests exercise HTTP parsing and verify EVE output does not retain raw payload content.
+
+### 10. SQLite lifecycle and recovery
+
+- Main application SQLite initialization accepts an explicit path, records a schema version, migrates legacy alert columns, rejects a newer unsupported schema, and closes on application shutdown.
+- Incident, correlation, case-memory, endpoint, threat-intelligence and GeoIP stores record SQLite `user_version` and reject databases created by a newer unsupported schema.
+- Added verified SQLite integrity-check, online backup and restore helpers. Tests verify committed data and integrity.
+- Stores that open a new connection per operation reject unsupported `:memory:` mode instead of creating an initialization schema that disappears when the connection closes.
+
+Restore is an explicit maintenance operation. Callers must stop writers and ensure no other connections use the target database before restoring.
+
+### 11. Dependency and CI reproducibility
+
+- Added `requirements-lock.txt` with the exact versions resolved by the passing CI environment.
+- CI installs the lock file, compiles `app.py`, `src/` and `tests/`, checks existing dashboard JavaScript syntax, and runs the complete unittest suite.
+- `requirements.txt` remains the compatible minimum-version install manifest; refresh the lock deliberately when upgrading dependencies.
+
 ## Duplicate and overlap assessment
 
 No module was confirmed as safe to delete during this pass.
@@ -124,24 +166,23 @@ No module was confirmed as safe to delete during this pass.
 | `threat_intel.py` and `threat_intel_providers.py` | Local IOC normalization/store versus external provider adapter; not duplicates. |
 | `assistant.py` and `agent_runtime.py` | One-shot intent routing versus multi-step tool orchestration. Both contain provider-selection logic; a shared provider interface is a future consolidation candidate, not a deletion candidate. |
 
-## Remaining Phase 0 work
+## Environment-specific validation still required
 
-These items should be completed before treating the existing foundation as fully audited:
+These are deployment sign-off tasks, not unverified CI claims:
 
-1. **Application integration tests:** `app.py` is still a large mixed PyQt/backend module. CI compiles it but does not import or start the desktop application. Add safe smoke tests with Qt and OS integrations mocked.
-2. **Detection regression suite:** Added initial positive/negative SQLi and XSS, port-context and deduplication tests in `tests/test_detection_engine.py`. `src/detection/signatures_improved.py` still needs broader positive, negative, malformed-input, threshold and false-positive fixtures; the current 118 tests are not comprehensive.
-3. **GeoIP validation:** `src/network/geo_intelligence.py` has no dedicated test module. Add fixtures for missing/corrupt GeoLite databases, IPv4/IPv6, cache behaviour, TOR-list failure and database persistence.
-4. **PCAP stream integration:** decide whether to connect `TcpStreamInspector` to the bounded PCAP analysis workflow or explicitly document it as a standalone utility. Current tests validate it independently, not end-to-end.
-5. **Real platform validation:** run firewall and packet-capture tests in disposable Linux and Windows environments. Current firewall tests mock subprocesses; they do not execute iptables, ip6tables or netsh.
-6. **Firewall migration review:** inspect any existing unmarked Linux rules from earlier releases. They are deliberately not auto-removed by the new ownership-safe adapter.
-7. **Database lifecycle:** document and test schema versions/migrations, backup, restore, corruption handling and retention across the app's SQLite stores.
-8. **Dependency reproducibility:** core requirements are declared; optional GeoIP/TOR/GPU packages are documented separately. There is no lockfile or tested multi-version dependency matrix yet.
-9. **Agent/provider consolidation:** review duplicated provider fallback and timeout logic between the task router and multi-step runtime without changing their distinct execution models.
+1. Test actual Linux `iptables`/`ip6tables` operations in a disposable VM with the required capabilities.
+2. Test Windows `netsh` firewall behavior on a supported Windows host.
+3. Verify packet-capture permissions and live capture start/stop on the target Linux and Windows systems.
+4. Launch the full PyQt/QWebEngine desktop window on supported desktop environments and validate shutdown.
+5. If Suricata integration is enabled in a deployment, verify its service and EVE input on that host.
+6. Inspect legacy unmarked Linux firewall rules before manual cleanup.
 
-The separate frontend validation workflow still has an old push-branch trigger. It was not changed because this task is backend-only; pull requests targeting `main` remain covered by its PR trigger.
+The hosted CI runner uses mocked firewall subprocesses and does not mutate its own firewall. No privileged host rules were added or removed during this audit.
 
-## Phase 0 exit decision
+## Final Phase 0 decision
 
-**Status: In progress.** The immediate privacy, firewall-timeout/ownership, honeypot IPv6 and evidence-hashing issues have been addressed and regression tests added. Phase 0 should remain open until the application integration, detection, GeoIP, PCAP end-to-end and database lifecycle gaps above are verified.
+**Code-level Phase 0: complete.** The repository has a passing repeatable code/test gate and documented integration, safety, persistence and dependency contracts. Deployment-specific checks above remain mandatory before production use.
 
-No destructive cleanup, file deletion, branch deletion, merge, or frontend source edit was performed.
+The repository's `main` branch is not currently protected by GitHub branch protection. The requested main-only delivery workflow was followed; protection settings were not changed.
+
+No destructive cleanup, file deletion, branch deletion, merge, force-push, or frontend source edit was performed.

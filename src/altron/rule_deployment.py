@@ -274,6 +274,8 @@ class RuleDeploymentService:
             "managed_directory": str(settings.get("rule_deployment_root") or ""),
             "active_deployments": int(deployed),
             "suricata_runtime_reload_enabled": settings.get("suricata_rule_reload_enabled") is True,
+            "suricata_socket": str(settings.get("suricata_socket") or ""),
+            "suricatasc_path": str(settings.get("suricatasc_path") or "/usr/bin/suricatasc"),
             "supported_formats": sorted(_EXTENSIONS),
             "approval_required": True,
             "native_validation_required": True,

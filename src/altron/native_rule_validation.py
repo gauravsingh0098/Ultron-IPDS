@@ -109,6 +109,9 @@ class NativeRuleValidator:
             compiled_path = root / "candidate.yarc"
             rule_path.write_bytes(encoded)
 
+            if fmt == "suricata":
+                (root / "suricata-logs").mkdir()
+
             if fmt == "sigma":
                 argv = [executable, "check", str(rule_path)]
             elif fmt == "yara":

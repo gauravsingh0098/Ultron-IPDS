@@ -203,7 +203,7 @@
       '          <label>Reviewer<input id="soc-rule-reviewer" maxlength="80" value="operator"></label>',
       '          <label>Review / rollback rationale<input id="soc-rule-rationale" maxlength="500" placeholder="Required review reason"></label>',
       '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-approve">Approve for export only</button><button type="button" id="soc-rule-approve-deploy">Approve &amp; deploy</button><button type="button" id="soc-rule-reject">Reject</button></div>',
-      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-deployment-rollback">Rollback latest deployment</button></div>',
+      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-deploy-retry">Deploy approved candidate</button><button type="button" id="soc-rule-deployment-rollback">Rollback latest deployment</button></div>',
       '          <label>Earlier version to restore<input id="soc-rule-version" type="number" min="1" max="1000" value="1"></label>',
       '          <button type="button" id="soc-rule-rollback">Create rollback version</button>',
       '        </section>',
@@ -466,6 +466,12 @@
       if (!window.confirm("Deploy this exact natively validated rule version to the configured managed directory?")) return;
       send({action:"review_detection_candidate",rule_id:value("soc-rule-id"),decision:"approve_deploy",
         reviewer:value("soc-rule-reviewer") || "operator",rationale:value("soc-rule-rationale")});
+    });
+    byId("soc-rule-deploy-retry")?.addEventListener("click", () => {
+      if (!value("soc-rule-id")) { if (output) output.textContent = "Enter the approved candidate ID."; return; }
+      if (!window.confirm("Deploy this previously approved, natively validated candidate version?")) return;
+      send({action:"deploy_detection_candidate",rule_id:value("soc-rule-id"),
+        actor:value("soc-rule-reviewer") || "operator"});
     });
     byId("soc-rule-deployment-rollback")?.addEventListener("click", () => {
       if (!value("soc-rule-id")) { if (output) output.textContent = "Enter the candidate ID to roll back."; return; }

@@ -1,4 +1,4 @@
-import json, os, tempfile, unittest
+import json, os, socket, tempfile, unittest
 from unittest.mock import patch
 from pathlib import Path
 from altron.brain import AltronBrain, AltronPolicy
@@ -40,6 +40,16 @@ class AltronTests(unittest.TestCase):
 
     def test_honeypot_loopback_only(self):
         with self.assertRaises(ValueError): HoneyPortManager("0.0.0.0")
+
+    def test_honeypot_ipv6_loopback_uses_ipv6_socket(self):
+        with patch("altron.honeypot.socket.socket") as socket_factory:
+            server = socket_factory.return_value
+            server.accept.side_effect = OSError("closed")
+            manager = HoneyPortManager("::1")
+            result = manager.start([2223])
+            manager.stop()
+        self.assertEqual(result["started"], [2223])
+        self.assertEqual(socket_factory.call_args.args[0], socket.AF_INET6)
 
     def test_redteam_requires_explicit_https_scope(self):
         scope = RedTeamScope(["example.org"])

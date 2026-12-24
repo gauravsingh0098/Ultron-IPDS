@@ -63,22 +63,26 @@ class AltronTests(unittest.TestCase):
             root.mkdir()
             vault = EvidenceVault(str(root))
 
-            manifest_consumed = []
-            def manifest_paths():
-                for index in range(1000):
-                    manifest_consumed.append(index)
-                    if index >= 100:
-                        raise AssertionError("manifest consumed beyond its 100-path limit")
-                    yield f"missing-{index}.bin"
+            class BoundedPaths(list):
+                def __init__(self, limit, suffix, consumed):
+                    super().__init__()
+                    self.limit, self.suffix, self.consumed = limit, suffix, consumed
 
-            manifest = vault.manifest(manifest_paths())
-            timeline = vault.timeline_jsonl(
-                [f"missing-{index}.jsonl" for index in range(1000)]
-            )
+                def __iter__(self):
+                    for index in range(1000):
+                        self.consumed.append(index)
+                        if index >= self.limit:
+                            raise AssertionError("evidence path iterator exceeded its bound")
+                        yield f"missing-{index}.{self.suffix}"
+
+            manifest_consumed, timeline_consumed = [], []
+            manifest = vault.manifest(BoundedPaths(100, "bin", manifest_consumed))
+            timeline = vault.timeline_jsonl(BoundedPaths(50, "jsonl", timeline_consumed))
 
         self.assertEqual(len(manifest["entries"]), 100)
         self.assertEqual(len(manifest_consumed), 100)
         self.assertEqual(len(timeline["rejected"]), 50)
+        self.assertEqual(len(timeline_consumed), 50)
 
     def test_honeypot_loopback_only(self):
         with self.assertRaises(ValueError): HoneyPortManager("0.0.0.0")

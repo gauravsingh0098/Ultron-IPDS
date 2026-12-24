@@ -2349,6 +2349,7 @@ class IPDSWindow(QMainWindow):
             status["operational_readiness"] = build_operational_readiness(
                 ultron_enabled=policy.get("enabled") is True,
                 automation_level=policy.get("automation_level", "assisted"),
+                capture_available=SCAPY_OK,
                 capture_running=bool(self.worker and self.worker.isRunning()),
                 geoip_city_available=bool(getattr(self.geo_engine, "_city_reader", None)),
                 geoip_asn_available=bool(getattr(self.geo_engine, "_asn_reader", None)),

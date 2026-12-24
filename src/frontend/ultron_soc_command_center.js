@@ -35,7 +35,7 @@
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
       '</header>',
-      '<main>',
+      '<div class="soc-command-body">',
       '  <section class="soc-main" aria-label="ULTRON security operations centre">',
       '    <aside class="soc-panel soc-left" id="soc-threats">',
       '      <div class="soc-panel-head"><h2>ACTIVE THREAT MONITOR</h2><small>LIVE BACKEND EVENTS</small></div>',
@@ -69,7 +69,7 @@
       '          <button type="button" data-prompt="Draft a least-disruptive containment plan with scope, approval gates, rollback and verification steps. Do not execute it.">Containment Plan</button>',
       '        </div>',
       '        <div id="soc-brain-controls"></div><div id="soc-side-controls"></div>',
-      '        <button type="button" class="soc-doc-link" id="soc-open-docs">Open SOC operations documentation</button>',
+      '        <button type="button" class="soc-doc-link" id="soc-open-docs">Show SOC operations runbook location</button>',
       '      </div>',
       '    </aside>',
       '  </section>',
@@ -94,11 +94,11 @@
       '      </div>',
       '    </article>',
       '    <article class="soc-panel soc-telemetry-panel" id="soc-telemetry">',
-      '      <div class="soc-panel-head"><h2>LIVE EVENT &amp; TELEMETRY</h2><small>BACKEND-REPORTED COUNTS</small></div>',
+      '      <div class="soc-panel-head"><h2>BACKEND SERVICE READINESS</h2><small>LIVE BACKEND STATUS</small></div>',
       '      <div id="soc-metrics-slot" class="soc-telemetry"></div>',
       '      <div class="soc-footer-actions">',
       '        <button type="button" id="soc-refresh-status">Refresh view</button>',
-      '        <button type="button" id="soc-open-docs-bottom">SOC Runbook</button>',
+      '        <button type="button" id="soc-open-docs-bottom">Show runbook location</button>',
       '      </div>',
       '    </article>',
       '  </section>',
@@ -229,7 +229,7 @@
       '    </div>',
       '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
-      '</main>'
+      '</div>'
     ].join("");
   }
 
@@ -465,7 +465,7 @@
     byId("soc-integrity-scan")?.addEventListener("click", () => {
       const output = byId("soc-integrity-result");
       const paths = (byId("soc-integrity-paths")?.value || "").split(/\r?\n/).map(item => item.trim()).filter(Boolean);
-      if (!paths.length || paths.length > 50) {
+      if (!paths.length || paths.length > 50 || paths.some(path => path.startsWith("/") || path.split(/[\\/]/).includes(".."))) {
         if (output) output.textContent = "Enter between 1 and 50 relative paths under configured integrity roots.";
         return;
       }

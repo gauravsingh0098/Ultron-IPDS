@@ -29,6 +29,7 @@ def build_operational_readiness(
     *,
     ultron_enabled: bool,
     automation_level: str,
+    capture_available: bool,
     capture_running: bool,
     geoip_city_available: bool,
     geoip_asn_available: bool,
@@ -58,10 +59,11 @@ def build_operational_readiness(
         _component("ultron_control_plane", "ULTRON control plane", True,
                    "enabled" if ultron_enabled else "disabled",
                    f"Automation policy: {valid_mode}."),
-        _component("packet_capture", "Network packet capture", True,
-                   "active" if capture_running else "idle",
-                   "Capture worker is running." if capture_running else
-                   "Capture is idle; start it from the native application toolbar."),
+        _component("packet_capture", "Network packet capture", capture_available,
+                   "unavailable" if not capture_available else ("active" if capture_running else "idle"),
+                   "Scapy capture support is unavailable." if not capture_available else
+                   ("Capture worker is running." if capture_running else
+                    "Capture is idle; start it from the native application toolbar.")),
         _component("geoip_city", "GeoIP city database", geoip_city_available,
                    "loaded" if geoip_city_available else "unavailable",
                    "GeoLite2 City reader is loaded." if geoip_city_available else
@@ -102,7 +104,9 @@ def build_operational_readiness(
     ]
     unavailable = sum(1 for item in components if not item["available"])
     active = sum(1 for item in components if item["state"] == "active")
-    health = "degraded" if unavailable else ("active" if active else "idle")
+    core_ids = {"packet_capture", "incident_store", "evidence_vault", "endpoint_adapter", "detection_engineering"}
+    core_unavailable = any(not item["available"] and item["id"] in core_ids for item in components)
+    health = "degraded" if core_unavailable else ("partial" if unavailable else ("active" if active else "idle"))
     return {
         "schema_version": 1,
         "observed_at": str(observed_at or datetime.now(timezone.utc).isoformat())[:64],

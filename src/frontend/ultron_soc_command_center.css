@@ -269,3 +269,5 @@
 #page-ai #ultron-soc-root .soc-incident-actions button{border:1px solid #e5383b77;border-radius:6px;background:#501a1c;color:#ffe2e2;padding:5px 8px;font-size:.62rem;cursor:pointer}
 #page-ai #ultron-soc-root .soc-incident-actions button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){#page-ai #ultron-soc-root .soc-readiness-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#page-ai #ultron-soc-root .soc-readiness-state.partial{background:#49351a;color:#f2d18b}

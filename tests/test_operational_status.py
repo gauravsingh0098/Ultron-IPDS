@@ -8,6 +8,7 @@ class OperationalReadinessTests(unittest.TestCase):
         values = {
             "ultron_enabled": False,
             "automation_level": "assisted",
+            "capture_available": True,
             "capture_running": False,
             "geoip_city_available": False,
             "geoip_asn_available": False,
@@ -28,7 +29,7 @@ class OperationalReadinessTests(unittest.TestCase):
 
     def test_missing_geoip_is_reported_without_fabricated_health_score(self):
         result = self._snapshot()
-        self.assertEqual(result["health"], "degraded")
+        self.assertEqual(result["health"], "partial")
         self.assertFalse(result["ultron_enabled"])
         self.assertEqual(result["automation_level"], "assisted")
         self.assertEqual(result["summary"]["unavailable_count"], 2)
@@ -67,6 +68,12 @@ class OperationalReadinessTests(unittest.TestCase):
         self.assertEqual(components["endpoint_polling"]["state"], "idle")
         self.assertEqual(components["rule_deployment"]["state"], "disabled")
 
+    def test_missing_capture_support_is_a_core_degradation(self):
+        result = self._snapshot(capture_available=False)
+        self.assertEqual(result["health"], "degraded")
+        components = {item["id"]: item for item in result["components"]}
+        self.assertFalse(components["packet_capture"]["available"])
+        self.assertEqual(components["packet_capture"]["state"], "unavailable")
 
 if __name__ == "__main__":
     unittest.main()

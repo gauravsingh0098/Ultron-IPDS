@@ -5,6 +5,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+try:
+    from scapy.all import Ether, IP, TCP, Raw, wrpcap
+except ImportError:
+    Ether = IP = TCP = Raw = wrpcap = None
+
 from altron.semantic_rule_validation import (
     SemanticValidationError,
     validate_sigma_semantics,

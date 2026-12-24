@@ -241,3 +241,10 @@ Persistent analyst-reviewed case memory and its integration are present on main.
 The current verified run is [GitHub Actions 51588667529](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51588667529): 214 tests passed, Python compilation passed, and dashboard JavaScript syntax checks passed. This does not certify live collectors, real-world detection quality, or Kali/Windows desktop operation.
 
 **Remaining Phase 3 work:** add provider-specific identity/cloud and Windows Security Event Log adapters, connect a validated vulnerability/posture source, broaden labelled datasets, measure detector quality against real approved data, and validate resource/retention bounds. The built-in evaluator is fixture-only; it does not establish production efficacy. Do not enable autonomous response based on these advisory findings.
+
+
+## Phase 4 incremental delivery status
+
+The first safe detection-engineering slice is now integrated into the Qt bridge and SOC command centre. It provides a bounded SQLite-backed Sigma/YARA/Suricata candidate registry, immutable candidate revisions, structural lint reports, analyst review, export-only approval, rollback-as-a-new-version, and offline labelled-fixture evaluation. Candidate content is never executed or deployed; the built-in evaluator measures existing behavioural detectors, not candidate rule semantics. Static artifact metadata inspection is available as a backend helper only and is not a malware sandbox.
+
+The detailed implementation and limitations are documented in [docs/PHASE4_DETECTION_ENGINEERING.md](PHASE4_DETECTION_ENGINEERING.md). Phase 4 remains in progress: native engine validation, AI-assisted rule drafting, disposable sandbox execution, lab-scoped simulation/coverage mapping, and supported-platform isolation tests are still outstanding. The initial GitHub Actions runs exposed two new test failures (Suricata header lint and rollback fixture newline normalization); fixes have been pushed and the latest run must be checked before this increment can be considered verified.

@@ -8,6 +8,7 @@
 - Immutable versions and audit history for creation, validation, review and rollback.
 - Structural lint and native validation; export approval requires successful native validation.
 - Offline labelled-fixture evaluation for existing behavioural detections. It does not execute candidate rules.
+- Manually triggered GitHub Actions candidate validation for one Sigma, YARA or Suricata rule, using ephemeral GitHub-hosted runners and returning a SHA-256-bound JSON artifact without storing candidate text in that artifact.
 - Static artifact metadata inspection only; no extraction, execution or transmission.
 - AI-assisted candidate drafting through configured local Ollama or NVIDIA NIM. Generated text is untrusted, structurally linted, versioned and audited.
 - Backend command and SOC workbench integration for AI drafting, validation, review, deployment settings and rollback.
@@ -42,13 +43,21 @@ AI-generated rules are never deployed directly from model output. By default, de
 
 ## Remaining Phase 4 gates
 
-1. Expand disposable CI native-engine validation and representative AI-generated Sigma/YARA/Suricata fixtures; current CI verifies mocked engine gates and deployment behavior, not every external engine installation.
+1. Run the new manual candidate workflow with representative Sigma, YARA and Suricata fixtures and verify its downloadable reports; candidate semantic regression testing remains outstanding.
 2. Test candidate semantics against positive and negative fixtures; the existing behavioural evaluator does not yet execute candidate rules.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
 5. Validate on supported Kali/Linux and Windows environments.
 
 Phase 4 is not complete. Rule deployment is available only through the guarded paths above; live engine loading and candidate detection accuracy still need environment-specific verification. Malware sample execution remains disabled until disposable-host isolation is independently verified; do not enable it on an everyday workstation.
+
+## Isolated candidate validation workflow
+
+- Run **Actions → ULTRON isolated candidate rule validation → Run workflow** on `main`, select Sigma/YARA/Suricata, and paste one candidate up to the 64 KiB UTF-8 validator limit.
+- The workflow checks out trusted validator code, installs native parsers, and runs only syntax/configuration validation on an ephemeral GitHub-hosted Ubuntu runner. It has read-only repository permissions, disables persisted checkout credentials, and does not deploy, scan a target, or execute malware.
+- Download the `ultron-candidate-validation-*` artifact. The JSON report includes the exact candidate SHA-256, byte length, native result and bounded parser output, but not the candidate body. Compare the hash with the candidate in ULTRON before using the result.
+- Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The workflow is manual-only and does not yet write validation results back into ULTRON's local candidate registry; deployment remains blocked until a matching native validation record is present in that registry.
+- A passing result means parser/configuration acceptance only. It is not a semantic detection test, deployment approval, sensor reload, or sandbox certification.
 
 ## Native validation boundary
 

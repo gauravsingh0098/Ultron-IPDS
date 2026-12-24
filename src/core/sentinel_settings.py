@@ -24,6 +24,7 @@ DEFAULTS = {
     "suricata_enabled": False,
     "suricata_eve_path": "/var/log/suricata/eve.json",
     "rule_deployment_enabled": False,
+    "rule_auto_deploy_enabled": False,
     "rule_deployment_root": "",
     "suricata_rule_reload_enabled": False,
     "suricata_socket": "",
@@ -62,7 +63,7 @@ class SentinelSettings:
         if not isinstance(incoming, dict):
             return
         for key in ("ai_enabled", "auto_investigate", "suricata_enabled",
-                    "rule_deployment_enabled", "suricata_rule_reload_enabled"):
+                    "rule_deployment_enabled", "rule_auto_deploy_enabled", "suricata_rule_reload_enabled"):
             if isinstance(incoming.get(key), bool):
                 self._settings[key] = incoming[key]
         if incoming.get("mode") in ("manual", "assisted", "autonomous"):

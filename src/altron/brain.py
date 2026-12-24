@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import RLock
 
 from .incident_store import IncidentStore
-from .network_policy import is_protected_address
+from .network_policy import is_protected_address, is_public_unicast_address
 from .correlation import CorrelationEngine
 from .correlation_store import CorrelationStore
 from .case_memory import CaseMemoryStore
@@ -63,7 +63,7 @@ class AltronPolicy:
 
     def is_protected_ip(self, value):
         """Return True for protected or invalid addresses (fail closed)."""
-        return is_protected_address(value, self.get().get("protected_ips", []))
+        return (not is_public_unicast_address(value)) or is_protected_address(value, self.get().get("protected_ips", []))
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)

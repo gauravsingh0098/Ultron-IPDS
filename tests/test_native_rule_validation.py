@@ -80,8 +80,9 @@ class NativeRuleValidationUnitTests(unittest.TestCase):
         self.assertFalse(report["target_scanned"])
 
     def test_suricata_requires_trusted_config_and_uses_test_mode(self):
-        with self.assertRaises(NativeRuleValidationError):
-            self.validator.validate("suricata", SURICATA)
+        with patch("altron.native_rule_validation.shutil.which", return_value="/usr/bin/suricata"):
+            with self.assertRaises(NativeRuleValidationError):
+                self.validator.validate("suricata", SURICATA)
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "suricata.yaml"
             config.write_text("vars: {}\n", encoding="utf-8")

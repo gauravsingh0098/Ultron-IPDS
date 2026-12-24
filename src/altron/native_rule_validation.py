@@ -6,6 +6,7 @@ sensor, scans a target, deploys rules, or executes a malware sample.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -53,6 +54,8 @@ class NativeRuleValidator:
             raise NativeRuleValidationError("Rule format must be Sigma, YARA or Suricata.")
         if not isinstance(content, str) or not content.strip() or "\x00" in content:
             raise NativeRuleValidationError("Rule content must be non-empty text without NUL bytes.")
+        if fmt == "yara" and re.search(r"""(?im)^\s*(?:include|import)\s+["']""", content):
+            raise NativeRuleValidationError("YARA include/import directives are not allowed in isolated candidate validation.")
         encoded = content.encode("utf-8")
         if len(encoded) > MAX_RULE_BYTES:
             raise NativeRuleValidationError("Rule content exceeds the 64 KiB native-validation limit.")

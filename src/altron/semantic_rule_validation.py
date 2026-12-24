@@ -78,6 +78,13 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
             raise SemanticValidationError("Sigma value list is empty or too large.")
         if not all(isinstance(v, (str, int, float, bool)) for v in values):
             raise SemanticValidationError("Sigma values must be scalar.")
+        if modifier == "all":
+            if not isinstance(actual, str) or not all(
+                isinstance(value, str) and value.casefold() in actual.casefold()
+                for value in values
+            ):
+                return False
+            continue
         if not isinstance(actual, (str, int, float, bool)):
             return False
         def one(value: Any) -> bool:
@@ -104,7 +111,13 @@ def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any
         raise SemanticValidationError("At least one positive and one negative fixture are required.")
     try:
         import yaml
+        from yaml.tokens import AliasToken, AnchorToken, TagToken
+        tokens = list(yaml.scan(raw.decode("utf-8")))
+        if any(isinstance(token, (AliasToken, AnchorToken, TagToken)) for token in tokens):
+            raise SemanticValidationError("YAML anchors, aliases and explicit tags are unsupported.")
         parsed = yaml.safe_load(raw.decode("utf-8"))
+    except SemanticValidationError:
+        raise
     except Exception as exc:
         raise SemanticValidationError(f"Sigma YAML parsing failed: {type(exc).__name__}.") from exc
     if not isinstance(parsed, dict):
@@ -168,8 +181,13 @@ def validate_suricata_semantics(rule_text: str, positive_pcap: bytes,
                 "error": "Semantic validation requires an explicitly disposable worker.",
                 "deployment_performed": False}
     binary = shutil.which("suricata")
-    config = Path(config_path or os.environ.get("SURICATA_CONFIG", "/etc/suricata/suricata.yaml"))
-    if not binary or not config.is_file():
+    config = Path(config_path or os.environ.get("SURICATA_CONFIG", "/etc/suricata/suricata.yaml")).expanduser()
+    try:
+        config = config.resolve(strict=True)
+        config_ok = config.is_file() and config.stat().st_size <= 2 * 1024 * 1024
+    except OSError:
+        config_ok = False
+    if not binary or not config_ok:
         return {"valid": False, "available": False, "engine": "suricata",
                 "error": "Suricata binary or trusted config is unavailable.",
                 "deployment_performed": False}

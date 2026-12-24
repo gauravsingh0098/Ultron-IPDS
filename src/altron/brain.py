@@ -63,7 +63,10 @@ class AltronPolicy:
 
     def is_protected_ip(self, value):
         """Return True for protected or invalid addresses (fail closed)."""
-        return (not is_public_unicast_address(value)) or is_protected_address(value, self.get().get("protected_ips", []))
+        return (
+            not is_public_unicast_address(value)
+            or is_protected_address(value, self.get().get("protected_ips", []))
+        )
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)

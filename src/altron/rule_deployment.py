@@ -158,6 +158,12 @@ class RuleDeploymentService:
         rule_format = candidate.get("format")
         if rule_format not in _EXTENSIONS:
             raise ValueError("Unsupported detection rule format.")
+        try:
+            normalized_rule_id = str(uuid.UUID(candidate["rule_id"]))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise ValueError("Candidate ID is not a canonical UUID.") from None
+        if normalized_rule_id != candidate["rule_id"]:
+            raise ValueError("Candidate ID is not a canonical UUID.")
         content = candidate.get("content", "").encode("utf-8")
         if not content or len(content) > _MAX_RULE_BYTES:
             raise ValueError("Candidate rule content is empty or exceeds the size limit.")
@@ -236,15 +242,36 @@ class RuleDeploymentService:
             ).fetchone()
         if row is None:
             raise ValueError("No active deployment is available to roll back.")
+        root_value = settings.get("rule_deployment_root")
+        if not isinstance(root_value, str) or not root_value.strip():
+            raise ValueError("The original managed deployment directory must remain configured for rollback.")
+        configured_root = Path(root_value).expanduser()
+        if not configured_root.is_absolute() or configured_root.is_symlink() or not configured_root.is_dir():
+            raise ValueError("Configured deployment root is unavailable or unsafe.")
+        root = configured_root.resolve(strict=True)
+        if row["format"] not in _EXTENSIONS:
+            raise ValueError("Stored deployment format is invalid.")
+        try:
+            normalized_rule_id = str(uuid.UUID(row["rule_id"]))
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("Stored deployment candidate ID is invalid.") from None
         target = Path(row["target_path"])
-        if target.is_symlink() or not target.is_file():
-            raise ValueError("Deployment target is missing or is not a regular file.")
+        expected_target = root / row["format"] / (normalized_rule_id + _EXTENSIONS[row["format"]])
+        if (not target.is_absolute() or target != expected_target
+                or target.parent.is_symlink() or target.parent.resolve(strict=True) != expected_target.parent.resolve(strict=True)
+                or target.is_symlink() or not target.is_file()):
+            raise ValueError("Deployment target is missing or outside the configured managed directory.")
         current = self._read_regular_file(target)
         if hashlib.sha256(current).hexdigest() != row["content_sha256"]:
             raise ValueError("Deployment target changed outside ULTRON; refusing to overwrite it.")
         backup = row["backup_path"]
         if backup:
-            backup_data = self._read_regular_file(Path(backup))
+            backup_file = Path(backup)
+            expected_backup_parent = root / ".backups"
+            if (not backup_file.is_absolute() or backup_file.parent != expected_backup_parent
+                    or backup_file.parent.is_symlink() or not backup_file.parent.is_dir()):
+                raise ValueError("Stored deployment backup path is invalid.")
+            backup_data = self._read_regular_file(backup_file)
             self._atomic_write(target, backup_data)
         else:
             target.unlink()

@@ -175,6 +175,19 @@ class IPBlocker:
                     cls._owned_rules.pop(ip, None)
                 return True
             except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                # A timed-out delete may still have completed. Re-query before
+                # reporting the final firewall state to the response engine.
+                try:
+                    current = cls._run(
+                        ["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
+                        capture_output=True, creationflags=0x08000000,
+                    )
+                    if current.returncode == 1:
+                        with cls._lock:
+                            cls._owned_rules.pop(ip, None)
+                        return True
+                except (OSError, subprocess.SubprocessError, ValueError):
+                    pass
                 log.error("Windows firewall unblock failed for %s: %s", ip, exc)
                 return False
         if cls.OS != "Linux":

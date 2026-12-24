@@ -2521,6 +2521,11 @@ class IPDSWindow(QMainWindow):
                     command.get("actor", "operator"))
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "revise_detection_candidate":
+                result = self.altron_detection_engineering.revise_candidate(
+                    command.get("rule_id"), command.get("content"), command.get("actor", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
             elif action == "validate_detection_candidate":
                 result = self.altron_detection_engineering.validate_candidate(
                     command.get("rule_id"), command.get("actor", "operator"))

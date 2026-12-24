@@ -15,7 +15,7 @@ This audit does **not** certify production readiness. GitHub CI validates compil
 
 At the audit snapshot:
 
-- 70 tracked files.
+- 70 tracked files before adding this audit report (71 including the report itself).
 - 12 Python test modules.
 - 114 individual `unittest` test methods.
 - The repository's domain-based source layout is under `src/`.

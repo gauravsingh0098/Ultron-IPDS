@@ -832,10 +832,10 @@ class ResponseEngine:
             log.warning(f"[STRIKE {n}] {ip} — {reason}")
 
     def _whitelisted(self, ip: str) -> bool:
-        """Check operator allowlists and live ULTRON protected networks.
+        """Protect non-global addresses, operator allowlists and ULTRON networks.
 
         Invalid addresses and failures reading the policy fail closed: they are
-        never considered safe candidates for an automatic block.
+        never considered safe candidates for a firewall block.
         """
         if not is_public_unicast_address(ip):
             return True

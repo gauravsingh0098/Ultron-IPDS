@@ -482,7 +482,7 @@ class EndpointTelemetryAdapter:
             "limitations": [
                 "Process and socket snapshots are point-in-time metadata, not continuous EDR telemetry.",
                 "Linux authentication logs are parsed only when a standard log file is readable; log rotation and retention affect coverage.",
-                "Windows Security Event Log collection requires Windows and readable Security log permissions; external identity-provider adapters are not configured.",
+                "Windows Security Event Log collection requires Windows and readable Security log permissions; AWS/Entra audit sources currently support offline JSON exports, not live provider API connectors.",
                 "Socket inventory does not provide reliable byte direction or transfer volume.",
                 "A process parent relationship is a behavioural signal, not proof of malicious execution.",
             ],

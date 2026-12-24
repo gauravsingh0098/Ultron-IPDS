@@ -29,3 +29,5 @@
 5. Validate on supported Kali/Linux and Windows environments.
 
 Phase 4 is not complete. Do not deploy candidate rules or enable malware detonation until the remaining isolation and validation gates are implemented and verified.
+
+Candidate revisions are appended as new immutable versions. Rollback also appends a new version containing the selected earlier text; it never rewrites history. Review approval is cleared after every revision or rollback.

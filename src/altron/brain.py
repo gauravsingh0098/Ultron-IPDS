@@ -10,6 +10,7 @@ from .network_policy import is_protected_address, is_public_unicast_address
 from .correlation import CorrelationEngine
 from .correlation_store import CorrelationStore
 from .investigation_engine import InvestigationEngine
+from .detection_intelligence import DetectionIntelligence
 from .case_memory import CaseMemoryStore
 from .intelligence_foundation import (
     EvidenceReferenceStore, KnowledgeGraphStore, LearningProposalStore,
@@ -32,6 +33,7 @@ class AltronPolicy:
         self.investigation_engine = InvestigationEngine(
             self.store, self.evidence_references, self.correlator, self.case_memory
         )
+        self.detection_intelligence = DetectionIntelligence()
         self._data = {"enabled": False, "automation_level": "assisted",
             "auto_actions": ["MONITOR", "RATE_LIMIT", "TEMP_BLOCK"],
             "protected_ips": list(self.DEFAULT_PROTECTED), "redteam_scope": [],
@@ -280,6 +282,48 @@ class AltronBrain:
         })
         return report
 
+    def analyze_telemetry_event(self, event):
+        """Analyze one normalized metadata event and persist any advisory findings."""
+        result = self.detection_intelligence.analyze(event)
+        linked_incidents = []
+        for finding in result.get("findings", [])[:10]:
+            evidence_refs = []
+            for event_id in finding.get("event_ids", [])[:20]:
+                reference_id = "event-" + uuid.uuid5(
+                    uuid.NAMESPACE_URL, str(event_id)
+                ).hex
+                evidence_refs.append({
+                    "id": reference_id,
+                    "kind": "normalized_event",
+                    "source": "detection_intelligence",
+                    "collected_at": result["event"]["observed_at"],
+                    "description": "Metadata-only normalized telemetry event reference.",
+                })
+            severity = finding.get("severity", "MEDIUM")
+            score = max(0, min(100, int(finding.get("confidence", 50))))
+            incident = self.ingest_incident({
+                "source_ip": finding.get("source_ip") or "unknown",
+                "severity": severity,
+                "category": finding.get("rule_id", "behavioural_anomaly"),
+                "signature": finding.get("rationale", "Advisory behavioural finding."),
+                "threat_score": score,
+                "evidence_refs": evidence_refs,
+            })
+            linked_incidents.append({
+                "incident_id": incident["id"],
+                "finding_id": finding["finding_id"],
+                "rule_id": finding["rule_id"],
+            })
+        result["linked_incidents"] = linked_incidents
+        self._audit({
+            "event": "normalized_telemetry_analyzed",
+            "event_id": result.get("event", {}).get("event_id"),
+            "finding_count": len(result.get("findings", [])),
+            "linked_incident_count": len(linked_incidents),
+            "authority": "advisory_only_no_response",
+        })
+        return result
+
     def record_action(self, incident_id, action, status, actor="operator", details=None):
         action = str(action).upper()
         if action in AltronPolicy.APPROVAL_REQUIRED and status != "approved": status = "approval_required"
@@ -423,6 +467,7 @@ class AltronBrain:
             "open_incidents": counts["open"], "active_incidents": counts["active"],
             "incidents_seen": counts["total"],
             "correlation": self.correlator.status(),
+            "detection_intelligence": self.detection_intelligence.status(),
             "case_memory": self.case_memory.status(),
             "knowledge_graph": self.knowledge_graph.status(),
             "evidence_references": self.evidence_references.status(),

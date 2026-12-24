@@ -128,3 +128,23 @@
   border: 1px solid rgba(229,56,59,.25); border-radius: .5rem;
 }
 @media (max-width: 850px) { .soc-investigation-grid { grid-template-columns: 1fr; } }
+
+/* Phase 3 — normalized telemetry and explainable detection workspace */
+.soc-detection-panel { margin: 1.25rem 0; }
+.soc-detection-workflow { padding: 1.25rem; }
+.soc-detection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.soc-detection-grid section { display: grid; align-content: start; gap: .65rem; }
+.soc-detection-grid label { display: grid; gap: .35rem; color: var(--soc-muted, #aaa); font-size: .78rem; }
+.soc-detection-grid textarea {
+  width: 100%; min-width: 0; resize: vertical; padding: .75rem;
+  color: #eee; background: rgba(8,8,10,.9); border: 1px solid rgba(229,56,59,.35);
+  border-radius: .45rem; font:  .82rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.soc-detection-grid ul { margin: 0; padding-left: 1.25rem; }
+#soc-detection-status, #soc-detection-result {
+  max-height: 32rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: 1rem; background: rgba(0,0,0,.35); border: 1px solid rgba(229,56,59,.25);
+  border-radius: .5rem;
+}
+#soc-detection-result { margin-top: 1rem; }
+@media (max-width: 850px) { .soc-detection-grid { grid-template-columns: 1fr; } }

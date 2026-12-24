@@ -2360,6 +2360,10 @@ class IPDSWindow(QMainWindow):
                     command.get("incident_id"), command.get("report_type", "technical"))
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronInvestigationWorkspace)window.ingestUltronInvestigationWorkspace(" + payload + ");")
+            elif action == "analyze_detection_event":
+                result = self.altron_brain.analyze_telemetry_event(command.get("event"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronDetectionResult)window.ingestUltronDetectionResult(" + payload + ");")
             elif action == "task":
                 if not self.altron_policy.get()["enabled"]:
                     raise ValueError("Enable ULTRON before submitting brain tasks.")

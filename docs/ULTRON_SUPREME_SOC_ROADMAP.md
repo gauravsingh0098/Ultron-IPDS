@@ -125,6 +125,10 @@ Exit tests:
 - Missing or stale telemetry is surfaced explicitly.
 - Detection findings are advisory and do not execute response actions.
 
+### Phase 3 delivery status — normalized telemetry detection slice
+
+The first coordinated Phase 3 slice now provides a bounded metadata-only event schema, explainable advisory detectors for identity, lateral movement, ransomware-like file bursts, egress anomalies, process chains and sensitive cloud audit actions, incident/evidence linking, a Qt bridge action, and a SOC Detection Intelligence workspace. This is not a claim that live authentication, EDR, cloud or filesystem collectors are connected. Detector thresholds require real-data calibration and measured false-positive/false-negative evaluation before operational trust. See [docs/PHASE3_TELEMETRY_DETECTION.md](PHASE3_TELEMETRY_DETECTION.md). The code-level exit gate remains subject to CI.
+
 ## Phase 4 — Detection engineering and continuous validation
 
 **Goal:** safely test detection quality before detections are trusted operationally.

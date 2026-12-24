@@ -30,6 +30,7 @@
       '    <button type="button" data-target="soc-telemetry">Intelligence Feed</button>',
       '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
       '    <button type="button" data-target="soc-investigations">Investigations</button>',
+      '    <button type="button" data-target="soc-detection">Detection Intelligence</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
@@ -157,6 +158,24 @@
       '      <pre id="soc-investigation-result" aria-live="polite">Investigation output will show observed facts, timeline, hypotheses, root-cause candidates, evidence gaps and limitations. Missing telemetry is never treated as proof of absence.</pre>',
       '    </div>',
       '  </section>',
+      '  <section id="soc-detection" class="soc-detection-panel" aria-label="Behavioural detection intelligence">',
+      '    <div class="soc-panel soc-detection-workflow">',
+      '      <div class="soc-panel-head"><h2>TELEMETRY &amp; BEHAVIOURAL DETECTION</h2><small>EXPLAINABLE · ADVISORY ONLY</small></div>',
+      '      <p>Submit a normalized metadata event from an authorized source adapter. This intake is not a live collector. Do not include usernames, file paths, command lines, packet payloads, credentials or file contents.</p>',
+      '      <div class="soc-detection-grid">',
+      '        <section><h3>NORMALIZED EVENT INTAKE</h3>',
+      '          <label>Event JSON<textarea id="soc-detection-event" rows="14" spellcheck="false">{ "event_id": "sample-auth-1", "event_type": "authentication", "host_id": "host-a", "source_ip": "203.0.113.10", "identity_ref": "opaque-identity-reference", "outcome": "failure" }</textarea></label>',
+      '          <button type="button" id="soc-detection-submit">Analyze event</button>',
+      '        </section>',
+      '        <section><h3>SUPPORTED DETECTION FAMILIES</h3>',
+      '          <ul><li>Identity password-spray patterns</li><li>Remote administration and lateral-movement signals</li><li>Ransomware-like file-operation bursts (metadata only)</li><li>Large egress to a new destination and host baseline deviations</li><li>Office-to-script process chains</li><li>Sensitive cloud audit actions</li></ul>',
+      '          <p>Detectors use bounded in-memory windows and conservative thresholds. Restart clears their behavioral baseline. A finding is not proof of compromise and never authorizes a response.</p>',
+      '          <pre id="soc-detection-status">Waiting for backend status…</pre>',
+      '        </section>',
+      '      </div>',
+      '      <pre id="soc-detection-result" aria-live="polite">Detection findings and linked incident IDs will appear here.</pre>',
+      '    </div>',
+      '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
       '</main>'
     ].join("");
@@ -184,6 +203,10 @@
       const node = byId(id);
       if (node) node.textContent = String(value);
     });
+    const detectionStatus = byId("soc-detection-status");
+    if (detectionStatus && status.detection_intelligence) {
+      detectionStatus.textContent = JSON.stringify(status.detection_intelligence, null, 2);
+    }
     const specialistNode = byId("soc-specialist-roles");
     if (specialistNode) {
       const specialists = status.agent_orchestration?.specialists || [];
@@ -295,6 +318,29 @@
     });
   }
 
+  function bindDetectionWorkspace() {
+    byId("soc-detection-submit")?.addEventListener("click", () => {
+      const output = byId("soc-detection-result");
+      let event;
+      try {
+        event = JSON.parse(byId("soc-detection-event")?.value || "");
+      } catch (error) {
+        if (output) output.textContent = "Invalid JSON: " + error.message;
+        return;
+      }
+      if (!event || typeof event !== "object" || Array.isArray(event)) {
+        if (output) output.textContent = "Event must be a JSON object.";
+        return;
+      }
+      if (output) output.textContent = "Submitting normalized event for analysis…";
+      if (typeof window.altronSendCommand === "function") {
+        window.altronSendCommand({action:"analyze_detection_event",event});
+      } else if (output) {
+        output.textContent = "ULTRON command bridge is not ready.";
+      }
+    });
+  }
+
   function bindCopilotActions(root) {
     root.querySelectorAll("[data-prompt]").forEach(button => {
       button.addEventListener("click", () => {
@@ -372,6 +418,7 @@
     bindCopilotActions(root);
     bindIntelligenceWorkflow();
     bindInvestigationWorkspace();
+    bindDetectionWorkspace();
     updateStatusReadouts();
 
     const observer = new MutationObserver(updateStatusReadouts);
@@ -415,5 +462,10 @@ window.ingestUltronLearningProposalResult = result => {
 
 window.ingestUltronInvestigationWorkspace = result => {
   const host = document.getElementById("soc-investigation-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+
+window.ingestUltronDetectionResult = result => {
+  const host = document.getElementById("soc-detection-result");
   if (host) host.textContent = JSON.stringify(result, null, 2);
 };

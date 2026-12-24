@@ -38,7 +38,8 @@ class HoneyPortManager:
                 errors.append({"port": str(port), "error": "port_not_allowed"}); continue
             with self._lock:
                 if port in self._servers: started.append(port); continue
-                server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                family = socket.AF_INET6 if self.bind == "::1" else socket.AF_INET
+                server = socket.socket(family, socket.SOCK_STREAM)
                 server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 try: server.bind((self.bind, port)); server.listen(32)
                 except OSError as exc:

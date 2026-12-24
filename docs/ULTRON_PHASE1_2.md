@@ -2,20 +2,11 @@
 
 ## Scope and separation
 
-This branch adds a bounded multi-step reasoning runtime and a persistent
-human-approval workflow. It does not modify the existing frontend assets,
-Sentinel detection engine, incident schema, or the separate
-`backend/phase-3-4-intelligence-forensics` branch.
-
-The Phase 3–4 branch contains cross-alert correlation, typed IOC enrichment,
-and expanded evidence manifests/timelines. Those changes should be reviewed
-and merged independently; this branch deliberately avoids editing
-`altron/brain.py`, `altron/assistant.py`, `altron/correlation.py`,
-`altron/forensics.py`, and `altron/threat_intel.py`.
+Historical implementation note: this document records the original delivery order. The current repository uses the domain-based `src/` layout. Current implementation status is tracked in `ULTRON_SUPREME_SOC_ROADMAP.md` and `PHASE0_BACKEND_AUDIT.md`. The modules described below are integrated in the clean `main` branch under `src/altron/`.
 
 ## Phase 1 — bounded multi-step ULTRON agent
 
-`altron/agent_runtime.py` adds a plan/tool/observe/summarize loop over an
+`src/altron/agent_runtime.py` adds a plan/tool/observe/summarize loop over an
 explicit tool registry.
 
 The current registered tools are:
@@ -46,7 +37,7 @@ NVIDIA/Ollama model.
 
 ## Phase 2 — persistent approval-gated containment
 
-`altron/action_approvals.py` adds a SQLite-backed approval queue with:
+`src/altron/action_approvals.py` adds a SQLite-backed approval queue with:
 
 - unique approval IDs and duplicate-pending protection per incident;
 - operator identity, reason, target, duration and timestamps;

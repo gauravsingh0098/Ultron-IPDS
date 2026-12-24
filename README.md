@@ -477,7 +477,7 @@ Suricata EVE-style JSON Lines with selected compatible fields. Packet payload co
   "payload_bytes": 96,
   "payload_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   "alert": {
-    "action": "blocked",
+    "action": "TEMP_BLOCK",
     "signature_id": 3000003,
     "signature": "TEST SQLi - UNION",
     "category": "SQLi",

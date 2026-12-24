@@ -1,7 +1,7 @@
 # ULTRON Architecture
 
 ULTRON is the integrated defensive intelligence and response orchestrator
-inside AI-IPDS. Detection engines remain independent telemetry producers.
+inside the IPDS Pro application in the Ultron-IPDS repository. Detection engines remain independent telemetry producers.
 ULTRON observes, investigates, plans, governs, records and verifies.
 
 ## Brain workflow

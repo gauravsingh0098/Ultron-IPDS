@@ -8,6 +8,8 @@ on:
       - "src/altron/detection_engineering.py"
       - "tests/test_native_rule_validation.py"
       - "tests/test_detection_engineering.py"
+      - "src/altron/malware_sandbox.py"
+      - "tests/test_malware_sandbox.py"
       - ".github/workflows/native-rule-validation.yml"
   pull_request:
     paths:
@@ -52,3 +54,4 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_native_rule_validation.py' -v
           python -m unittest discover -s tests -p 'test_detection_engineering.py' -v
+          python -m unittest discover -s tests -p 'test_malware_sandbox.py' -v

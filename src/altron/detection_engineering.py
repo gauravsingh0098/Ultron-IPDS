@@ -27,10 +27,12 @@ def _lint(fmt, content):
                 errors.append(f"Missing Sigma key: {key}.")
         if not re.search(r"(?m)^\s*selection(?:_[A-Za-z0-9_-]+)?\s*:", content):
             errors.append("A selection mapping is required.")
-        match = re.search(r'(?m)^\s*id\s*:\s*["\']?([0-9a-f-]{36})', content, re.I)
+        match = re.search(r'(?m)^\s*id\s*:\s*["\']?([^\s#"\']+)', content, re.I)
         if match:
             try: uuid.UUID(match.group(1))
             except ValueError: errors.append("Sigma id must be a UUID.")
+        else:
+            errors.append("Sigma id must be a UUID.")
     elif fmt == "yara":
         if re.search(r"(?im)^\s*(?:include|import)\b", content):
             errors.append("YARA include/import directives are not accepted.")
@@ -44,7 +46,7 @@ def _lint(fmt, content):
     elif fmt == "suricata":
         text = content.strip()
         if "\n" in text: errors.append("Submit exactly one Suricata rule.")
-        if not re.match(r"^(?:alert|pass|drop|reject)\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\(", text):
+        if not re.match(r"^(?:alert|pass|drop|reject)\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\(", text):
             errors.append("A supported Suricata rule header is required.")
         if not re.search(r"\)\s*$", text): errors.append("Suricata rule must end with a closing parenthesis.")
         if not re.search(r'\bmsg\s*:\s*"[^"]+"', text): errors.append("A non-empty msg option is required.")

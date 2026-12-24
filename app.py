@@ -66,6 +66,7 @@ from altron.pcap import PcapAnalyzer
 from altron.host_intel import HostTelemetryCollector
 from altron.threat_intel_providers import VirusTotalProvider
 from altron.endpoint_intel import EndpointEventStore, FileIntegrityMonitor, EndpointIntelligence
+from altron.telemetry_sanitization import payload_metadata, payload_storage_marker
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -178,8 +179,6 @@ log.addHandler(_sh)
 _EVE_FILE         = os.path.join("logs", "ipds_eve.jsonl")
 _EVE_MAX_BYTES    = 20 * 1024 * 1024   # 20 MB per file, then rotate
 _EVE_BACKUPS      = 5
-_EVE_MAX_PAYLOAD  = 256                # bytes kept in payload_printable
-_EVE_MAX_BODY     = 512                # bytes kept in http.http_request_body_printable
 
 # Severity label → Suricata integer (1=highest)
 _EVE_SEV_MAP = {"CRITICAL": 1, "HIGH": 2, "MEDIUM": 3, "LOW": 4}
@@ -223,8 +222,9 @@ def _eve_build_http(http: Optional[dict]) -> Optional[dict]:
     sec: dict = {}
     if http.get("host"):
         sec["hostname"] = http["host"]
-    if http.get("path"):
-        sec["url"] = http["path"]
+    path = str(http.get("path") or "").split("?", 1)[0].split("#", 1)[0]
+    if path:
+        sec["url"] = path[:2048]
     if http.get("method"):
         sec["http_method"] = http["method"].upper()
     ua = http.get("user_agent", "")
@@ -243,9 +243,6 @@ def _eve_build_http(http: Optional[dict]) -> Optional[dict]:
     safe_h = {k: v for k, v in headers.items() if k.lower() in _EVE_SAFE_HEADERS}
     if safe_h:
         sec["request_headers"] = safe_h
-    body = http.get("body", "")
-    if body:
-        sec["http_request_body_printable"] = body[:_EVE_MAX_BODY]
     return sec or None
 
 
@@ -394,13 +391,7 @@ class EveLogger:
         if pkt.get("blocked"):
             rec["blocked_source"] = True
 
-        payload = pkt.get("payload", "")
-        if payload:
-            snip = payload[:_EVE_MAX_PAYLOAD]
-            rec["payload_printable"] = snip
-            # Include hex for binary/non-printable content
-            if any(ord(c) < 32 and c not in "\r\n\t" for c in snip):
-                rec["payload_hex"] = snip.encode("utf-8", errors="replace").hex()
+        rec.update(payload_metadata(pkt.get("payload", "")))
         return rec
 
     @staticmethod
@@ -569,10 +560,10 @@ class Database:
             self.conn.commit()
 
     def save_packet(self, p: dict):
-        """Persist every captured packet to the packets table (raw log).
+        """Persist packet metadata and a payload fingerprint, never raw content.
 
-        Ported from legacy main.py — useful for full PCAP-style auditing
-        and forensic replay.  Payload is capped at 300 bytes to bound DB size.
+        Raw payloads are used only in memory by the detection pipeline. Stored
+        records retain the payload byte count and SHA-256 fingerprint only.
         """
         with self._lock:
             self.conn.execute(
@@ -582,7 +573,7 @@ class Database:
                 (p.get("time", ""), p.get("src", ""), p.get("dst", ""),
                  p.get("proto", ""),
                  p.get("sport", 0), p.get("dport", 0),
-                 p.get("payload", "")[:300],
+                 payload_storage_marker(p.get("payload", "")),
                  p.get("sid", ""), p.get("sev", "")))
             self.conn.commit()
 
@@ -601,7 +592,7 @@ class Database:
                  p.get("dport",0), a.get("sid",""), a.get("msg",""),
                  a.get("sev",""), a.get("cat",""),
                  round(a.get("threat_score",0),1), a.get("action",""),
-                 p.get("payload","")[:300], http_path,
+                 payload_storage_marker(p.get("payload", "")), http_path,
                  threat_score, correlation))
             self.conn.commit()
         log.warning(json.dumps({

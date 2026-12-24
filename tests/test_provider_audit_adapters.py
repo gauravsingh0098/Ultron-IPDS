@@ -102,8 +102,9 @@ class ProviderAuditAdapterTests(unittest.TestCase):
     def test_provider_exports_are_bounded_and_fail_closed_on_bad_shapes(self):
         with self.assertRaises(ValueError):
             ProviderAuditExportAdapter.parse_aws_cloudtrail({"Records": "bad"})
-        with self.assertRaises(ValueError):
-            ProviderAuditExportAdapter.parse_entra_signins({"value": []})
+        empty_export = ProviderAuditExportAdapter.parse_entra_signins({"value": []})
+        self.assertEqual(empty_export["accepted"], 0)
+        self.assertEqual(empty_export["events"], [])
         with self.assertRaises(ValueError):
             ProviderAuditExportAdapter.parse_entra_audit(b"x" * (5 * 1024 * 1024 + 1))
         records = [{

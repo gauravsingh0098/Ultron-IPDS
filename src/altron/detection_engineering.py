@@ -109,6 +109,35 @@ class DetectionEngineeringRegistry:
             db.execute("INSERT INTO detection_candidate_versions VALUES(?,?,?,?,?)",(rid,1,content,now,actor))
             self._audit(db,rid,"candidate_created",1,actor,{"format":fmt})
         return self.get_candidate(rid)
+    def revise_candidate(self, rule_id, content, actor="operator"):
+        """Append a new immutable candidate version; never modify an existing version."""
+        item = self.get_candidate(rule_id)
+        content = _required(content, "content", MAX_RULE_BYTES)
+        if len(content.encode("utf-8")) > MAX_RULE_BYTES:
+            raise ValueError("Rule content exceeds 64 KiB.")
+        actor = _required(actor, "actor", 80)
+        version = item["version"] + 1
+        now = _utc()
+        with self._lock, self._connect() as db:
+            current = db.execute(
+                "SELECT version FROM detection_candidates WHERE rule_id=?", (rule_id,)
+            ).fetchone()
+            if current is None or current["version"] != item["version"]:
+                raise ValueError("Candidate changed during revision; reload and retry.")
+            db.execute(
+                "INSERT INTO detection_candidate_versions VALUES(?,?,?,?,?)",
+                (rule_id, version, content, now, actor),
+            )
+            db.execute(
+                """UPDATE detection_candidates SET version=?,content=?,status='draft',
+                   validation_json='{}',updated_at=?,reviewed_by='',review_rationale=''
+                   WHERE rule_id=?""",
+                (version, content, now, rule_id),
+            )
+            self._audit(db, rule_id, "candidate_revised", version, actor,
+                        {"previous_version": item["version"], "deployment_performed": False})
+        return self.get_candidate(rule_id)
+
     def get_candidate(self, rule_id):
         rid = _required(rule_id,"rule_id",64)
         with self._connect() as db: row = db.execute("SELECT * FROM detection_candidates WHERE rule_id=?",(rid,)).fetchone()

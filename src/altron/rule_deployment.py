@@ -12,6 +12,8 @@ import sqlite3
 import subprocess
 import tempfile
 import uuid
+import stat
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -53,10 +55,18 @@ class RuleDeploymentService:
                 )
             """)
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database_path, timeout=5)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
 
     def _settings(self):
         settings = self.settings_getter()
@@ -100,7 +110,7 @@ class RuleDeploymentService:
             flags |= os.O_NOFOLLOW
         fd = os.open(str(path), flags)
         try:
-            if not os.path.isfile(path):
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise ValueError("Existing deployment target is not a regular file.")
             with os.fdopen(fd, "rb", closefd=False) as stream:
                 data = stream.read(_MAX_RULE_BYTES + 1)
@@ -261,6 +271,7 @@ class RuleDeploymentService:
         return {
             "deployment_enabled": settings.get("rule_deployment_enabled") is True,
             "managed_directory_configured": bool(settings.get("rule_deployment_root")),
+            "managed_directory": str(settings.get("rule_deployment_root") or ""),
             "active_deployments": int(deployed),
             "suricata_runtime_reload_enabled": settings.get("suricata_rule_reload_enabled") is True,
             "supported_formats": sorted(_EXTENSIONS),

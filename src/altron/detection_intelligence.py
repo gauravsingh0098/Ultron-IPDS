@@ -24,7 +24,7 @@ ADMIN_PORTS = {22, 445, 3389, 5985, 5986}
 SUSPICIOUS_CHILDREN = {"powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe", "bash", "sh"}
 OFFICE_PARENTS = {"winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe"}
 SOURCE_TYPES = {"endpoint", "network", "identity", "cloud", "file_integrity", "vulnerability", "operator", "unknown"}
-SOURCE_IDS = {"linux_endpoint", "windows_endpoint", "linux_auth_log", "ipds_network", "identity_provider",
+SOURCE_IDS = {"linux_endpoint", "windows_endpoint", "linux_auth_log", "windows_security_log", "ipds_network", "identity_provider",
               "cloud_audit", "file_integrity", "vulnerability_feed", "operator", "unknown"}
 ASSET_CRITICALITY = {"low": 0, "medium": 5, "high": 10, "critical": 15}
 CVE_PATTERN = re.compile(r"^CVE-\d{4}-\d{4,8}$", re.IGNORECASE)

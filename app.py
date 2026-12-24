@@ -66,7 +66,7 @@ from altron.pcap import PcapAnalyzer
 from altron.host_intel import HostTelemetryCollector
 from altron.threat_intel_providers import VirusTotalProvider
 from altron.endpoint_intel import EndpointEventStore, FileIntegrityMonitor, EndpointIntelligence
-from altron.telemetry_adapters import EndpointTelemetryAdapter
+from altron.telemetry_adapters import EndpointTelemetryAdapter, EndpointTelemetryWorker
 from altron.detection_engineering import DetectionEngineeringRegistry
 from altron.rule_drafting import DetectionRuleDrafter
 from altron.rule_deployment import RuleDeploymentService
@@ -1238,6 +1238,8 @@ class IPDSWindow(QMainWindow):
             self.altron_host_intel, self.altron_endpoint_store, self.altron_integrity_monitor)
         self.altron_endpoint_adapter = EndpointTelemetryAdapter(
             self.altron_endpoint_intel, self.altron_brain)
+        self.altron_endpoint_worker = EndpointTelemetryWorker(
+            self.altron_endpoint_adapter, interval_seconds=30)
         self.altron_threat_provider = VirusTotalProvider()
         self.altron_redteam_scope = RedTeamScope(self.altron_policy.get().get("redteam_scope", []))
         self.altron_redteam = PassiveWebAssessment(self.altron_redteam_scope)
@@ -2331,6 +2333,7 @@ class IPDSWindow(QMainWindow):
                            "agent_mode": "bounded specialist multi-agent reasoning",
                            "agent_orchestration": self.altron_agent.status(),
                            "endpoint_telemetry": self.altron_endpoint_adapter.status(),
+                           "endpoint_monitoring": self.altron_endpoint_worker.status(),
                            "detection_engineering": self.altron_detection_engineering.status(),
                            "rule_deployment": self.altron_rule_deployment.status()})
             payload = json.dumps(status, ensure_ascii=True)
@@ -2392,6 +2395,18 @@ class IPDSWindow(QMainWindow):
                 self._js("if(window.ingestUltronDetectionResult)window.ingestUltronDetectionResult(" + payload + ");")
             elif action == "collect_endpoint_telemetry":
                 result = self.altron_endpoint_adapter.collect()
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
+            elif action == "start_endpoint_monitoring":
+                result = self.altron_endpoint_worker.start()
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
+            elif action == "stop_endpoint_monitoring":
+                result = self.altron_endpoint_worker.stop()
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
+            elif action == "endpoint_monitoring_status":
+                result = self.altron_endpoint_worker.status()
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
             elif action == "scan_endpoint_integrity":
@@ -2984,6 +2999,7 @@ class IPDSWindow(QMainWindow):
                       exc_info=True)
 
     def closeEvent(self, event):
+        self.altron_endpoint_worker.stop(timeout_seconds=5)
         self.altron_honeypot.stop()
         self.sentinel_agents.stop()
         self._stop()

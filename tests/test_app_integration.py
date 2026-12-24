@@ -165,7 +165,7 @@ class ApplicationPipelineIntegrationTests(unittest.TestCase):
                 record = json.loads(stream.readline())
             serialized = json.dumps(record)
             self.assertNotIn("secret-value", serialized)
-            self.assertEqual(record["payload_length"], len("session=secret-value"))
+            self.assertEqual(record["payload_bytes"], len("session=secret-value"))
             self.assertIn("payload_sha256", record)
         finally:
             for suffix in ("", ".1"):

@@ -12,7 +12,8 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
     def test_suite_has_positive_and_negative_scenario_for_each_rule(self):
         scenarios = build_standard_regression_scenarios()
         self.assertEqual(len(scenarios), 20)
-        names = {item["name"] for item in scenarios}
+        by_name = {item["name"]: item for item in scenarios}
+        names = set(by_name)
         self.assertEqual(len(names), 20)
         for rule_id in COVERAGE:
             positives = [
@@ -24,6 +25,9 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
                 if rule_id not in scenario["expected_rules"]
                 and scenario["name"].endswith("_negative")
                 and scenario["name"].replace("_negative", "_positive") in names
+                and rule_id in by_name[
+                    scenario["name"].replace("_negative", "_positive")
+                ]["expected_rules"]
             ]
             self.assertEqual(len(positives), 1, rule_id)
             self.assertEqual(len(negatives), 1, rule_id)

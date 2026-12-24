@@ -491,6 +491,7 @@ class IPProfile:
     categories:      set   = field(default_factory=set)
     event_times:     deque = field(default_factory=lambda: deque(maxlen=500))
     port_set:        set   = field(default_factory=set)
+    port_times:      dict  = field(default_factory=dict)
     alert_count:     int   = 0
     fired_corr:      set   = field(default_factory=set)
     perm_blocked:    bool  = False
@@ -525,6 +526,8 @@ class IPProfile:
 
 
 class DetectionEngine:
+    MAX_INSPECT_PAYLOAD_CHARS = 65_536
+
     def __init__(self):
         self._profiles: dict[str, IPProfile] = {}
         self._flood:    dict[str, deque]     = defaultdict(deque)
@@ -532,15 +535,48 @@ class DetectionEngine:
 
     # ── Public API (identical to original) ────────────────────────────────────
     def process(self, pkt: dict) -> list[dict]:
-        src = pkt.get("src", "")
-        if not src:
+        # Treat malformed packet metadata as non-detectable input, not an
+        # exception that can terminate the capture worker.
+        if not isinstance(pkt, dict):
             return []
+        src = pkt.get("src", "")
+        if not isinstance(src, str) or not src or len(src) > 128:
+            return []
+
+        payload = pkt.get("payload", "")
+        if isinstance(payload, bytes):
+            payload = payload.decode("utf-8", errors="replace")
+        if not isinstance(payload, str):
+            return []
+
+        try:
+            dport = int(pkt.get("dport", 0))
+        except (TypeError, ValueError):
+            return []
+        if not 0 <= dport <= 65535:
+            return []
+
+        proto = pkt.get("proto", "")
+        if not isinstance(proto, str):
+            return []
+
+        # Work on a shallow copy so caller-owned packet dictionaries are not
+        # unexpectedly modified by normalization or HTTP parsing.
+        pkt = dict(pkt)
+        pkt["payload"] = payload[:self.MAX_INSPECT_PAYLOAD_CHARS]
+        pkt["dport"] = dport
+        pkt["proto"] = proto
+
+        try:
+            status = int(pkt.get("http_status", 0))
+        except (TypeError, ValueError):
+            status = 0
+
         profile = self._profile(src)
         alerts  = []
         now     = time.time()
 
         # Track 4xx responses for error_spike detection
-        status = pkt.get("http_status", 0)
         if 400 <= status < 500:
             profile.err4xx_times.append(now)
 
@@ -742,9 +778,18 @@ class DetectionEngine:
 
         # ── Port scan — unique destination ports ──────────────────────────────
         if tsig.get("unique_ports"):
-            profile.port_set.add(dport)
-            recent = sum(1 for t in profile.event_times if now - t <= win)
-            if len(profile.port_set) >= tsig["threshold"] and recent > 0:
+            # Count distinct destination ports inside this rule's own window.
+            # Historical ports and unrelated alert timestamps must not make a
+            # later single packet look like a scan.
+            profile.port_times[dport] = now
+            cutoff = now - win
+            profile.port_times = {
+                port: seen_at for port, seen_at in profile.port_times.items()
+                if seen_at >= cutoff
+            }
+            profile.port_set = set(profile.port_times)
+            if len(profile.port_times) >= tsig["threshold"]:
+                profile.port_times.clear()
                 profile.port_set.clear()
                 return True
             return False

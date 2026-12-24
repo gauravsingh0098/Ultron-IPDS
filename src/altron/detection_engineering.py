@@ -140,6 +140,33 @@ class DetectionEngineeringRegistry:
                         {"previous_version": item["version"], "deployment_performed": False})
         return self.get_candidate(rule_id)
 
+    def validate_candidate_native(self, rule_id, actor="operator", suricata_config=None):
+        """Validate a candidate with its native parser/compiler; never deploy it."""
+        from .native_rule_validation import NativeRuleValidator
+        item = self.get_candidate(rule_id)
+        report = NativeRuleValidator().validate(
+            item["format"], item["content"], suricata_config=suricata_config
+        )
+        report["validation_level"] = "native"
+        report["candidate_sha256"] = item["content_sha256"]
+        status = "validated" if report.get("available") and report.get("valid") else "draft"
+        reviewer = _required(actor, "actor", 80)
+        with self._lock, self._connect() as db:
+            current = db.execute(
+                "SELECT version FROM detection_candidates WHERE rule_id=?", (rule_id,)
+            ).fetchone()
+            if current is None or current["version"] != item["version"]:
+                raise ValueError("Candidate changed during validation; reload and retry.")
+            db.execute(
+                """UPDATE detection_candidates SET status=?,validation_json=?,updated_at=?,
+                   reviewed_by='',review_rationale='' WHERE rule_id=?""",
+                (status, json.dumps(report, sort_keys=True), _utc(), rule_id),
+            )
+            self._audit(
+                db, rule_id, "candidate_native_validated", item["version"], reviewer, report
+            )
+        return self.get_candidate(rule_id)
+
     def get_candidate(self, rule_id):
         rid = _required(rule_id,"rule_id",64)
         with self._connect() as db: row = db.execute("SELECT * FROM detection_candidates WHERE rule_id=?",(rid,)).fetchone()

@@ -123,7 +123,8 @@ class NativeSemanticTests(unittest.TestCase):
         self.assertFalse(report["negative_hit"])
         self.assertTrue(report["offline_pcap_replay_only"])
         self.assertFalse(report["live_interface_used"])
-\n    def test_suricata_refuses_outside_disposable_worker(self):
+
+    def test_suricata_refuses_outside_disposable_worker(self):
         with patch.dict(os.environ, {"ULTRON_NATIVE_VALIDATION_DISPOSABLE": "0"}):
             report = validate_suricata_semantics(
                 'alert tcp any any -> any 443 (msg:"fixture"; content:"SAFE"; sid:900123; rev:1;)',

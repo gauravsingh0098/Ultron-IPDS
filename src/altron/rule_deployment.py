@@ -87,16 +87,18 @@ class RuleDeploymentService:
         fd, temporary = tempfile.mkstemp(prefix=".ultron-rule-", dir=str(target.parent))
         try:
             with os.fdopen(fd, "wb") as stream:
-                os.fchmod(stream.fileno(), 0o640)
+                if hasattr(os, "fchmod"):
+                    os.fchmod(stream.fileno(), 0o640)
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, target)
-            dir_fd = os.open(str(target.parent), os.O_RDONLY)
-            try:
-                os.fsync(dir_fd)
-            finally:
-                os.close(dir_fd)
+            if os.name != "nt":
+                dir_fd = os.open(str(target.parent), os.O_RDONLY)
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
         finally:
             try:
                 os.unlink(temporary)

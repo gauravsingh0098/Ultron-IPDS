@@ -33,7 +33,15 @@ class DetectionEngineeringTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.registry.review_candidate(item["rule_id"],"approve_export","analyst","review")
         checked=self.registry.validate_candidate(item["rule_id"])
         self.assertTrue(checked["validation"]["valid"])
-        approved=self.registry.review_candidate(item["rule_id"],"approve_export","analyst","export only")
+        self.assertEqual(checked["status"],"structurally_validated")
+        with self.assertRaises(ValueError):
+            self.registry.review_candidate(item["rule_id"],"approve_export","analyst","structural only")
+        native_report={"valid":True,"available":True,"engine":"sigma","validator":"native",
+                       "native_engine_executed":True,"deployment_performed":False,
+                       "target_scanned":False}
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native_report):
+            self.registry.validate_candidate_native(item["rule_id"],"analyst")
+        approved=self.registry.review_candidate(item["rule_id"],"approve_export","analyst","native check passed")
         self.assertEqual(approved["status"],"approved_for_export_only")
         self.assertFalse(approved["validation"]["deployment_performed"])
     def test_yara_and_suricata_structural_lint(self):

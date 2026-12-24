@@ -75,6 +75,16 @@ class SigmaSemanticTests(unittest.TestCase):
             validate_sigma_semantics(SIGMA.replace("Image|endswith", "Image|re"),
                                      [{"Image": "powershell.exe"}], [{"Image": "notepad.exe"}])
 
+
+    def test_sigma_all_modifier_requires_every_value(self):
+        rule = SIGMA.replace("Image|endswith: powershell.exe", 'CommandLine|all: ["-nop", "-enc"]')
+        report = validate_sigma_semantics(
+            rule,
+            [{"CommandLine": "powershell.exe -nop -enc Zm9v"}],
+            [{"CommandLine": "powershell.exe -nop"}],
+        )
+        self.assertTrue(report["valid"], report)
+
     def test_fixture_and_rule_bounds(self):
         with self.assertRaises(SemanticValidationError):
             validate_sigma_semantics(SIGMA, [{"Image": "x"}] * 101, [{"Image": "y"}])
@@ -123,6 +133,19 @@ class NativeSemanticTests(unittest.TestCase):
         self.assertFalse(report["negative_hit"])
         self.assertTrue(report["offline_pcap_replay_only"])
         self.assertFalse(report["live_interface_used"])
+
+
+    def test_suricata_rejects_non_alert_and_side_effect_rules(self):
+        with self.assertRaises(SemanticValidationError):
+            validate_suricata_semantics(
+                'drop tcp any any -> any 443 (msg:"fixture"; sid:900123; rev:1;)',
+                b"pcap", b"pcap",
+            )
+        with self.assertRaises(SemanticValidationError):
+            validate_suricata_semantics(
+                'alert tcp any any -> any 443 (msg:"fixture"; filestore; sid:900123; rev:1;)',
+                b"pcap", b"pcap",
+            )
 
     def test_suricata_refuses_outside_disposable_worker(self):
         with patch.dict(os.environ, {"ULTRON_NATIVE_VALIDATION_DISPOSABLE": "0"}):

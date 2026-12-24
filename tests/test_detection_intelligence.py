@@ -55,6 +55,21 @@ class DetectionIntelligenceTests(unittest.TestCase):
         self.assertIn("ULTRON.LATERAL.REMOTE_ADMIN_ACTIVITY",
                       [item["rule_id"] for item in result["findings"]])
 
+    def test_event_fields_are_allowlisted_and_sensitive_identifiers_are_pseudonymized(self):
+        raw = self.event(
+            "operator-supplied-id", "authentication",
+            source_ip="203.0.113.19", identity_ref="alice@example.invalid",
+            outcome="failure", username="alice", command_line="secret-command",
+            file_path="/home/alice/private.txt", payload="secret-payload")
+        normalized = self.engine.normalize_event(raw)
+        encoded = str(normalized).lower()
+        self.assertNotIn("alice", encoded)
+        self.assertNotIn("secret-command", encoded)
+        self.assertNotIn("private.txt", encoded)
+        self.assertNotIn("secret-payload", encoded)
+        self.assertNotEqual(normalized["event_id"], "operator-supplied-id")
+        self.assertNotEqual(normalized["identity_ref"], "alice@example.invalid")
+
     def test_duplicate_events_and_invalid_fields_are_rejected(self):
         raw = self.event("same", "network", bytes_out=1)
         self.engine.analyze(raw)

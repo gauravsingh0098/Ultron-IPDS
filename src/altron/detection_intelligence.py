@@ -88,7 +88,7 @@ class DetectionIntelligence:
         event_type = str(raw.get("event_type") or "").strip().lower()
         if event_type not in EVENT_TYPES:
             raise ValueError("Unsupported telemetry event_type.")
-        event_id = _safe_label(raw.get("event_id") or uuid.uuid4(), 80)
+        event_id = _pseudonym(raw.get("event_id") or uuid.uuid4(), "event-")
         if not event_id.strip():
             raise ValueError("event_id cannot be empty.")
         source_ip = None
@@ -114,7 +114,7 @@ class DetectionIntelligence:
             "source_ip": source_ip,
             "destination_ip": destination_ip,
             "identity_ref": _pseudonym(raw.get("identity_ref"), "identity-"),
-            "action": _safe_label(raw.get("action"), 48),
+            "action": "other",
         }
         if event_type == "network":
             result["destination_port"] = (
@@ -122,13 +122,16 @@ class DetectionIntelligence:
                 if raw.get("destination_port") is not None else None
             )
             result["bytes_out"] = _bounded_int(raw.get("bytes_out", 0), 0, 10**12, "bytes_out")
-            result["protocol"] = _safe_label(raw.get("protocol") or "unknown", 16)
+            protocol = _safe_label(raw.get("protocol") or "unknown", 16)
+            result["protocol"] = protocol if protocol in {"tcp", "udp", "icmp", "http", "https", "unknown"} else "other"
         elif event_type == "authentication":
             outcome = str(raw.get("outcome") or "").lower()
             if outcome not in AUTH_RESULTS:
                 raise ValueError("Authentication outcome must be success or failure.")
             result["outcome"] = outcome
             result["remote"] = bool(raw.get("remote", False))
+            action = _safe_label(raw.get("action"), 48)
+            result["action"] = action if action in {"remote_logon", "remote_login", "interactive_remote_logon", "login", "account_created", "privilege_escalated"} else "other"
         elif event_type == "file":
             operation = str(raw.get("operation") or "").lower()
             if operation not in FILE_OPERATIONS:
@@ -136,10 +139,15 @@ class DetectionIntelligence:
             result["operation"] = operation
             result["file_count"] = _bounded_int(raw.get("file_count", 1), 1, 100000, "file_count")
         elif event_type == "process":
-            result["process_name"] = _safe_label(raw.get("process_name"), 100)
-            result["parent_process"] = _safe_label(raw.get("parent_process"), 100)
+            process_name = str(raw.get("process_name") or "").replace("\\", "/").rsplit("/", 1)[-1]
+            parent_process = str(raw.get("parent_process") or "").replace("\\", "/").rsplit("/", 1)[-1]
+            result["process_name"] = _safe_label(process_name, 100)
+            result["parent_process"] = _safe_label(parent_process, 100)
+            action = _safe_label(raw.get("action"), 48)
+            result["action"] = action if action in {"service_created", "process_start", "process_exit"} else "other"
         elif event_type == "cloud_audit":
-            result["action"] = _safe_label(raw.get("action"), 48)
+            action = _safe_label(raw.get("action"), 48)
+            result["action"] = action if action in {"role_granted", "privilege_escalated", "access_policy_changed", "bulk_download"} else "other"
         return result
 
     def _append(self, event: dict, now: float) -> None:

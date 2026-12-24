@@ -204,6 +204,16 @@
   color: #e8dfe0;
   font-size: .8rem;
 }
+#tab-altron #ultron-soc-root .soc-engineering-grid label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+#tab-altron #ultron-soc-root .soc-engineering-grid input[type="checkbox"] {
+  width: auto;
+  min-width: 1rem;
+  accent-color: #e5383b;
+}
 #tab-altron #ultron-soc-root .soc-engineering-grid input,
 #tab-altron #ultron-soc-root .soc-engineering-grid select,
 #tab-altron #ultron-soc-root .soc-engineering-grid textarea {

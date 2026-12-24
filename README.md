@@ -110,7 +110,7 @@ A full-featured desktop GUI — built with PyQt6 and an embedded WebEngine brows
 | **SQLite Database** | All packets, alerts, blocked IPs, geo events, and IP stats persisted locally |
 | **Rotating Text Log** | `logs/ipds.log` — human-readable, 5 MB × 5 backups |
 | **JSON Structured Log** | `logs/ipds_structured.jsonl` — machine-readable, `WARNING`+ events |
-| **Suricata EVE Log** | `logs/ipds_eve.jsonl` — fully Suricata EVE-compatible, SIEM-ready |
+| **Suricata EVE Log** | `logs/ipds_eve.jsonl` — Suricata EVE-style JSONL with metadata-only payload records |
 | **SIEM Integration** | ELK Stack, Splunk, Graylog, and any JSONL-ingestible SIEM supported |
 
 ---
@@ -181,7 +181,7 @@ Scapy requires **Npcap** for raw packet capture on Windows. WinPcap will **not**
 ### Step 3 — Python Dependencies
 
 ```bash
-cd AI-IPDS
+cd Ultron-IPDS
 pip install -r requirements.txt
 ```
 
@@ -197,7 +197,7 @@ pip install -r requirements.txt --break-system-packages
 |---|---|
 | `scapy` | Packet capture and dissection |
 | `PyQt6` | Desktop GUI framework |
-| `PyQt6-WebEngine` | Embedded browser for the HTML dashboard |
+| `PyQt6-WebEngine` | Embedded browser for the HTML dashboard |\n| `psutil` | Bounded host and endpoint telemetry |
 **Optional packages** (install only for the corresponding feature):
 
 | Package | Purpose |
@@ -268,7 +268,7 @@ Download the **MaxMind DB binary** format (`.mmdb`) for both.
 Create a `geoip/` folder inside your project directory and place both `.mmdb` files there:
 
 ```
-AI-IPDS/
+Ultron-IPDS/
 └── geoip/
     ├── GeoLite2-City.mmdb
     └── GeoLite2-ASN.mmdb
@@ -416,7 +416,7 @@ All data is persisted in a **SQLite** database located at `logs/ipds.db`. SQLite
 
 | Table | Description |
 |---|---|
-| `packets` | Every captured packet (timestamp, IPs, protocol, ports, payload, matched SID) |
+| `packets` | Packet metadata, payload byte count and SHA-256 fingerprint (raw payload is not persisted) |
 | `alerts` | Every signature match with `threat_score` and `correlation` columns |
 | `blocked` | All blocked IPs with reason, timestamp, and block type |
 | `geo_events` | Per-alert geo event log (coordinates, country, ASN, threat type) |
@@ -452,13 +452,13 @@ Machine-readable JSON Lines, one object per line. `WARNING`+ events only. 10 MB 
 
 ### Suricata EVE Log — `logs/ipds_eve.jsonl`
 
-Fully Suricata EVE-compatible JSON Lines format. This is the primary log for SIEM integration.
+Suricata EVE-style JSON Lines with selected compatible fields. Packet payload contents and HTTP request bodies are not persisted; payload byte counts and SHA-256 fingerprints are recorded instead.
 
 **Event Types:**
 
 | `event_type` | Triggered By |
 |---|---|
-| `traffic` | Every captured packet (sampled) |
+| `traffic` | Every captured packet (metadata and payload fingerprint only) |
 | `alert` | Every signature match |
 | `block` | Every IP block action |
 
@@ -471,7 +471,7 @@ Fully Suricata EVE-compatible JSON Lines format. This is the primary log for SIE
   "flow_id": 8472938471234567,
   "src_ip": "192.168.1.45",
   "src_port": 54231,
-  "dst_ip": "10.0.0.1",
+  "dest_ip": "10.0.0.1",
   "dst_port": 80,
   "proto": "TCP",
   "alert": {
@@ -613,7 +613,7 @@ Re-download from MaxMind with a fresh license key. Free accounts require re-down
 **Fix**:
 1. Ensure `PyQt6-WebEngine` is installed: `pip install PyQt6-WebEngine`
 2. Check that `src/frontend/dashboard.html` exists; the application loads it from that location
-3. Run from the `AI-IPDS/` directory, not a subdirectory
+3. Run from the `Ultron-IPDS/` directory, not a subdirectory
 
 ---
 
@@ -788,11 +788,11 @@ sudo pip3 install scapy
 ## ULTRON — Defensive Intelligence Layer
 
 ULTRON is developed as the integrated defensive orchestration brain for
-AI-IPDS. Its command centre includes an ON/OFF master switch, a red visual
+Ultron-IPDS. Its command centre includes an ON/OFF master switch, a red visual
 theme, incident stream, automation policy selector, hybrid AI task console,
 honeypot controls, capability boundaries and SOC documentation.
 
-Current modules on the ULTRON development branch include:
+Current modules on the ULTRON main branch include:
 - Structured incident triage, evidence-gap reporting and response planning
 - NVIDIA NIM hosted inference with Ollama local fallback through a fixed intent/tool allowlist
 - Local IOC reputation store (unknown indicators remain unknown)

@@ -118,6 +118,11 @@ except Exception:
 #  LOGGING SETUP — rotating file + JSON structured log
 # ══════════════════════════════════════════════════════════════════════════════
 os.makedirs("logs", exist_ok=True)
+if os.name == "posix":
+    try:
+        os.chmod("logs", 0o700)
+    except OSError:
+        pass
 
 
 class _JSONFormatter(logging.Formatter):

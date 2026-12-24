@@ -23,6 +23,11 @@ DEFAULTS = {
     "nvidia_timeout_seconds": 45,
     "suricata_enabled": False,
     "suricata_eve_path": "/var/log/suricata/eve.json",
+    "rule_deployment_enabled": False,
+    "rule_deployment_root": "",
+    "suricata_rule_reload_enabled": False,
+    "suricata_socket": "",
+    "suricatasc_path": "/usr/bin/suricatasc",
     "agents": {
         "triage": True,
         "log_analysis": True,
@@ -56,7 +61,8 @@ class SentinelSettings:
     def _merge(self, incoming):
         if not isinstance(incoming, dict):
             return
-        for key in ("ai_enabled", "auto_investigate", "suricata_enabled"):
+        for key in ("ai_enabled", "auto_investigate", "suricata_enabled",
+                    "rule_deployment_enabled", "suricata_rule_reload_enabled"):
             if isinstance(incoming.get(key), bool):
                 self._settings[key] = incoming[key]
         if incoming.get("mode") in ("manual", "assisted", "autonomous"):
@@ -89,6 +95,18 @@ class SentinelSettings:
         timeout = incoming.get("ollama_timeout_seconds")
         if isinstance(timeout, int) and not isinstance(timeout, bool):
             self._settings["ollama_timeout_seconds"] = max(5, min(180, timeout))
+        for key in ("rule_deployment_root", "suricata_socket", "suricatasc_path"):
+            value = incoming.get(key)
+            if isinstance(value, str) and len(value) <= 512:
+                candidate = value.strip()
+                if key == "rule_deployment_root":
+                    if not candidate or (os.path.isabs(candidate) and candidate not in ("/", os.path.expanduser("~"))):
+                        self._settings[key] = candidate
+                elif key == "suricata_socket":
+                    if not candidate or os.path.isabs(candidate):
+                        self._settings[key] = candidate
+                elif os.path.isabs(candidate):
+                    self._settings[key] = candidate
         agents = incoming.get("agents")
         if isinstance(agents, dict):
             for name in DEFAULTS["agents"]:

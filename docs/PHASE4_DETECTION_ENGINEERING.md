@@ -39,7 +39,7 @@ The workbench now exposes native validation for Sigma, YARA and Suricata candida
 - Sigma uses the installed Sigma CLI `check` command.
 - YARA uses `yarac` to compile the candidate to a disposable temporary output.
 - Suricata uses test mode (`-T`) with a trusted, operator-supplied configuration and the candidate as the exclusive rule file.
-- Inputs are limited to 64 KiB; subprocesses use argument arrays (no shell), a bounded timeout, a temporary working directory, a minimal environment, and capped captured output.
+- Inputs are limited to 64 KiB; subprocesses use argument arrays (no shell), a bounded timeout, a temporary working directory, a minimal environment, and capped captured output. Native execution is blocked unless the explicit `ULTRON_NATIVE_VALIDATION_DISPOSABLE=1` environment gate is set.
 - Candidate review/export approval now requires a successful native validation. Structural lint alone cannot pass the review gate.
 - Native validation does not deploy a rule, scan a target, process live traffic, or execute a malware sample. Temporary-directory cleanup is performed after each check.
 

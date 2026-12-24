@@ -262,3 +262,35 @@ class DetectionEngineeringRegistry:
                 "native_rule_engines_available":all(engines.values()),"native_engines":engines,
                 "deployment_available":False,"malware_sandbox_execution_available":False,
                 "malware_sandbox":sandbox,"validation_scope":"offline_fixtures_only"}
+
+    def record_ai_draft_metadata(self, rule_id, actor, metadata):
+        """Append bounded AI provenance to audit history; raw prompts are never stored."""
+        rid = _required(rule_id, "rule_id", 64)
+        actor = _required(actor, "actor", 80)
+        if not isinstance(metadata, dict):
+            raise ValueError("AI draft metadata must be an object.")
+        techniques = metadata.get("mitre_techniques", [])
+        if not isinstance(techniques, list) or len(techniques) > 10:
+            raise ValueError("MITRE suggestions must be a bounded list.")
+        safe_techniques = [
+            item for item in techniques
+            if isinstance(item, str) and re.fullmatch(r"T[0-9]{4}(?:\\.[0-9]{3})?", item)
+        ]
+        details = {
+            "provider": _required(str(metadata.get("provider", "")), "provider", 40),
+            "model": _required(str(metadata.get("model", "")), "model", 128),
+            "rationale": _required(str(metadata.get("rationale", "")), "rationale", 1000),
+            "mitre_techniques": safe_techniques,
+            "mitre_mapping_status": "ai_suggested_unverified",
+            "request_sha256": str(metadata.get("request_sha256", ""))[:64],
+            "evidence_context_sha256": str(metadata.get("evidence_context_sha256", ""))[:64],
+            "generation_mode": "ai_assisted_candidate_only",
+            "deployment_performed": False,
+            "live_sensor_modified": False,
+        }
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT version FROM detection_candidates WHERE rule_id=?", (rid,)).fetchone()
+            if row is None:
+                raise ValueError("Detection candidate was not found.")
+            self._audit(db, rid, "ai_draft_generated", row["version"], actor, details)
+        return details

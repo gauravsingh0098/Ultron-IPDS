@@ -218,4 +218,4 @@ A feature is not complete until all applicable items are satisfied:
 
 Persistent analyst-reviewed case memory and its integration are already present on main. Existing orchestration, correlation, forensics, threat-intelligence, endpoint, and approval components are foundations to audit and extend—not claims that the corresponding roadmap capabilities are complete.
 
-The next engineering task should be **Phase 0: backend audit and shared-contract verification**, followed by Phase 1. Do not start by adding more detection modules before the shared intelligence and evidence contracts are stable.
+Phase 0 is underway. The current audit, fixes, duplicate/overlap assessment and remaining verification gaps are recorded in [`PHASE0_BACKEND_AUDIT.md`](PHASE0_BACKEND_AUDIT.md). Do not start Phase 1 feature expansion until the remaining Phase 0 integration and safety checks are closed.

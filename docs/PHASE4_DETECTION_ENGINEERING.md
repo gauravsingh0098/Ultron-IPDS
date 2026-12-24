@@ -11,8 +11,9 @@
 - Static artifact metadata inspection only; no extraction, execution or transmission.
 - AI-assisted candidate drafting through configured local Ollama or NVIDIA NIM. Generated text is untrusted, structurally linted, versioned and audited.
 - Backend command and SOC workbench integration for AI drafting, validation, review, deployment settings and rollback.
-- Opt-in managed-directory deployment for Sigma, YARA and Suricata rule files. Deployment requires native engine validation and a distinct reviewer decision (approve_deploy) for the current immutable version.
-- Atomic file publication, SHA-256 verification, retained prior-file backups and rollback that refuses to overwrite a target changed outside ULTRON.
+- Opt-in managed-directory deployment for Sigma, YARA and Suricata rule files. Manual deployment requires native engine validation and a distinct reviewer decision (approve_deploy) for the current immutable version.
+- Optional AI auto-deployment after native validation for the current AI-generated candidate version only. This requires both deployment switches to be explicitly enabled and is disabled by default; manual candidates and revised versions without matching AI provenance are excluded.
+- Atomic file publication, SHA-256 verification, retained prior-file backups, managed-root confinement and symlink rejection; rollback refuses to overwrite a target changed outside ULTRON.
 - Optional Suricata reload through a configured local suricatasc binary and Unix control socket using a fixed argument array, bounded timeout and no shell.
 
 ## AI-assisted drafting
@@ -35,6 +36,7 @@ AI-generated rules are never deployed automatically from model output. The opera
 - `rule_deployment_enabled` defaults to `false` and `rule_deployment_root` must be a dedicated absolute directory configured by the operator.
 - AI drafting remains disabled unless `ai_enabled` is explicitly enabled in Sentinel settings.
 - “Approve for export only” never deploys. “Approve & deploy” requires a successful native validation report for the same content SHA-256 and then publishes the approved version.
+- `rule_auto_deploy_enabled` defaults to `false`. If explicitly enabled together with managed deployment, successful native validation automatically publishes only the current AI-generated version, identified by its AI-draft audit record. This bypasses per-rule reviewer approval, so it should be used only in a controlled rules environment. Native parser success does not establish detection accuracy; candidate semantic regression testing remains outstanding.
 - `suricata_rule_reload_enabled` defaults to `false`. When enabled, ULTRON invokes only the configured absolute `suricatasc` binary with fixed `reload-rules` arguments and a 10-second timeout. Sigma/YARA do not have a universal daemon reload interface and are published as managed artifacts.
 - Rollback remains available after deployment is disabled. It refuses to overwrite a file whose hash no longer matches the last ULTRON deployment record.
 

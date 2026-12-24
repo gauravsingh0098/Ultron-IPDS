@@ -45,6 +45,17 @@ The workbench now exposes native validation for Sigma, YARA and Suricata candida
 
 The subprocess wrapper is not an OS sandbox and does not itself enforce CPU/memory quotas. Run it only in a disposable CI worker or separately isolated validation host. Suricata configuration must be trusted because the native engine loads that configuration. The dedicated GitHub Actions workflow installs the three native validators and runs real parser/compiler smoke tests plus mocked safety-boundary tests. A green workflow is required before this increment is considered verified.
 
+## Disabled-by-default malware-analysis runner (initial implementation)
+
+A separate `src/altron/malware_sandbox.py` service now provides a constrained rootless-Podman execution path. It is deliberately not wired to an analyst-facing detonation button and cannot run unless both explicit gates are satisfied:
+
+1. `ULTRON_SANDBOX_IMAGE` names a reviewed local analysis image pinned by a full SHA-256 digest.
+2. `ULTRON_SANDBOX_DISPOSABLE=1` is set on a dedicated disposable analysis host, and the individual call includes explicit operator approval.
+
+Preflight requires Podman to report rootless mode and the exact pinned image to already exist locally. Pulling images at execution time is disabled. The invocation uses no network, a read-only container root filesystem, all Linux capabilities dropped, no-new-privileges, non-root UID, a read-only single-file sample mount, bounded tmpfs, PID/memory/swap/CPU/file-size limits, and a hard host-side timeout. Sample size is capped at 10 MiB. The sample hash is returned for audit correlation; raw analyzer output is discarded in this minimal runner.
+
+**Important security boundary:** these flags are defence-in-depth, not proof of malware containment. Rootless Podman still shares the host kernel; an analysis image or kernel vulnerability could escape. The runner does not independently verify image provenance/signatures, enforce a dedicated VM boundary, or produce a rich malware verdict. It must only be enabled on a disposable, patched, isolated VM/host with no credentials, production data, container socket, or sensitive mounts. Do not set the opt-in environment gate on a normal workstation. The current CI tests mock Podman and assert command construction/preflight/gating; they do not detonate malware and do not certify isolation. A real disposable-VM escape-resistance and resource-enforcement assessment is still a release gate.
+
 ## Verification
 
 GitHub Actions run [51598318072](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51598318072) passed **221 tests**. Python compilation and dashboard JavaScript syntax checks also passed. This verifies the initial code increment and deterministic fixtures; it does not validate native rule engines, malware detonation isolation, lab simulation, or desktop runtime behaviour.

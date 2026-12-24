@@ -53,6 +53,9 @@ Phase 4 is not complete. Rule deployment is available only through the guarded p
 
 ## Offline behavioural regression and coverage suite
 
+A dedicated GitHub Actions workflow (`.github/workflows/detection-regression.yml`) now runs the synthetic suite on relevant `main` changes, on a daily UTC schedule, or manually. It uses read-only repository permissions, an ephemeral GitHub-hosted runner and a 14-day JSON report artifact. The workflow performs no live target activity. This is continuous regression of the authored behavioural fixtures, not a recurring external attack simulation.
+
+
 The shared detection engine now has a deterministic regression pack in `src/altron/detection_regression.py`. It contains 20 synthetic metadata scenarios (one positive and one negative per each of ten current behavioural rule families) and reports TP/FP/FN/TN, precision, recall and false-positive rate. It also exposes ATT&CK coverage suggestions with explicit unverified/not-applicable statuses. These are authored fixtures for existing behavioural detections, not execution of Sigma/YARA/Suricata candidate rules and not a substitute for independently labelled data.
 
 ## Isolated candidate validation workflow

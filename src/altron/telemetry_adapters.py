@@ -99,6 +99,10 @@ class LinuxAuthLogAdapter:
         events = []
         skipped_stale = 0
         current_utc = datetime.now(timezone.utc)
+        host_identity = str(host_id or platform.node()).casefold()
+        pseudonymous_host = "host-" + hashlib.sha256(
+            host_identity.encode("utf-8", "replace")
+        ).hexdigest()[:16]
         for index, raw_line in enumerate(lines):
             line = raw_line.decode("utf-8", errors="replace").strip()
             match = self.FAILED.search(line)
@@ -123,7 +127,7 @@ class LinuxAuthLogAdapter:
                 "event_id": "authlog-" + fingerprint[:24],
                 "event_type": "authentication",
                 "observed_at": observed_at,
-                "host_id": host_id or platform.node(),
+                "host_id": pseudonymous_host,
                 "source": "linux_auth_log",
                 "source_type": "identity",
                 "parse_quality": 85,

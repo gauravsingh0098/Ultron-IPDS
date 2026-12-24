@@ -100,7 +100,7 @@ Exit tests:
 
 ### Phase 2 delivery status — investigation workspace
 
-The coordinated Phase 2 slice adds a bounded investigation engine over persisted normalized incidents, chronological same-source/correlation timelines, explicit evidence gaps, unconfirmed root-cause candidates, read-only bounded threat hunting, typed technical/executive/audit reports, and an operator Investigations workspace connected through the Qt bridge. It reuses Phase 1 evidence references and existing incident/correlation stores; it does not create a parallel evidence or incident database. The implementation and limits are documented in [docs/PHASE2_INVESTIGATION_INTELLIGENCE.md](PHASE2_INVESTIGATION_INTELLIGENCE.md). The CI result determines the code-level exit gate; live source integration and desktop/platform validation remain separate.
+The coordinated Phase 2 slice adds a bounded investigation engine over persisted normalized incidents, chronological same-source/correlation timelines, explicit evidence gaps, unconfirmed root-cause candidates, read-only bounded threat hunting, typed technical/executive/audit reports, and an operator Investigations workspace connected through the Qt bridge. It reuses Phase 1 evidence references and existing incident/correlation stores; it does not create a parallel evidence or incident database. The implementation and limits are documented in [docs/PHASE2_INVESTIGATION_INTELLIGENCE.md](PHASE2_INVESTIGATION_INTELLIGENCE.md). GitHub Actions run [51581310651](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51581310651) passed 196 tests, Python compilation and dashboard JavaScript syntax checks. Phase 2's code-level exit gate is passed; live source integration and desktop/platform validation remain separate.
 
 ## Phase 3 — Telemetry and detection intelligence
 
@@ -127,7 +127,7 @@ Exit tests:
 
 ### Phase 3 delivery status — normalized telemetry detection slice
 
-The first coordinated Phase 3 slice now provides a bounded metadata-only event schema, explainable advisory detectors for identity, lateral movement, ransomware-like file bursts, egress anomalies, process chains and sensitive cloud audit actions, incident/evidence linking, a Qt bridge action, and a SOC Detection Intelligence workspace. This is not a claim that live authentication, EDR, cloud or filesystem collectors are connected. Detector thresholds require real-data calibration and measured false-positive/false-negative evaluation before operational trust. See [docs/PHASE3_TELEMETRY_DETECTION.md](PHASE3_TELEMETRY_DETECTION.md). The code-level exit gate remains subject to CI.
+The first coordinated Phase 3 slice now provides a bounded metadata-only event schema, explainable advisory detectors for identity, lateral movement, ransomware-like file bursts, egress anomalies, process chains and sensitive cloud audit actions, incident/evidence linking, a Qt bridge action, and a SOC Detection Intelligence workspace. This is not a claim that live authentication, EDR, cloud or filesystem collectors are connected. Detector thresholds require real-data calibration and measured false-positive/false-negative evaluation before operational trust. See [docs/PHASE3_TELEMETRY_DETECTION.md](PHASE3_TELEMETRY_DETECTION.md). GitHub Actions run [51581310651](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51581310651) passed 196 tests, Python compilation and dashboard JavaScript syntax checks. The delivered foundational slice is code-level validated, but Phase 3 remains in progress until live source adapters, remaining roadmap detectors, and measured detection-quality gates are implemented.
 
 ## Phase 4 — Detection engineering and continuous validation
 
@@ -236,6 +236,8 @@ A feature is not complete until all applicable items are satisfied:
 
 ## Current implementation status and next step
 
-Persistent analyst-reviewed case memory and its integration are already present on main. Existing orchestration, correlation, forensics, threat-intelligence, endpoint, and approval components are foundations to audit and extend—not claims that the corresponding roadmap capabilities are complete.
+Persistent analyst-reviewed case memory and its integration are present on main. Phase 0, Phase 1 and Phase 2 code-level exit gates have passed. Phase 3's first normalized telemetry/detection slice also passes CI, but the full Phase 3 roadmap remains in progress.
 
-Phase 0's code-level exit gate is complete. The final audit, verified CI results, platform caveats and remaining deployment sign-off checks are recorded in [`PHASE0_BACKEND_AUDIT.md`](PHASE0_BACKEND_AUDIT.md). Phase 1 can now begin as coordinated full-application slices; privileged platform validation remains a production deployment gate.
+The current verified run is [GitHub Actions 51581310651](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51581310651): 196 tests passed, Python compilation passed, and dashboard JavaScript syntax checks passed. This does not certify live collectors, real-world detection quality, or Kali/Windows desktop operation.
+
+**Next Phase 3 work:** connect authorized platform telemetry adapters, extend insider/access and vulnerability/posture analytics, measure false positives and false negatives against labelled fixtures, and validate resource/retention bounds. Do not enable autonomous response based on these advisory findings.

@@ -93,6 +93,19 @@ class NativeRuleValidator:
                 "target_scanned": False,
             }
 
+        if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+            return {
+                "valid": False,
+                "available": False,
+                "engine": fmt,
+                "validator": "native",
+                "error": "Native validation is disabled outside an explicitly disposable worker.",
+                "native_engine_executed": False,
+                "deployment_performed": False,
+                "target_scanned": False,
+                "malware_sample_executed": False,
+            }
+
         if fmt == "suricata":
             if not suricata_config:
                 raise NativeRuleValidationError(

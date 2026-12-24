@@ -49,6 +49,14 @@ Tests cover event schema validation, field allowlisting, pseudonymization, dupli
 Still outstanding for the complete Phase 3 roadmap: continuous EDR rather than operator-triggered snapshots; provider-specific identity and cloud audit connectors; validated vulnerability-scanner and posture-source connectors; broader zero-day behavioural coverage; real labelled-data false-positive/false-negative measurement; and real platform/source validation. The dashboard's JSON intake is a normalized-event interface, not a live collector; endpoint collection is separately operator-triggered. The native Windows Security Event Log adapter now reads only bounded Security logon events 4624/4625 through optional pywin32, keeps events from the last 15 minutes, pseudonymizes account and host identifiers, and emits no raw event strings. Collection requires Windows Security log read permission; if pywin32 is absent or access is denied, the source reports unavailable. This adapter is not a continuous EDR agent. Do not treat Phase 3 as production complete.
 
 
+## Offline behavioural regression pack
+
+`src/altron/detection_regression.py` provides a deterministic synthetic fixture suite with paired positive and negative scenarios for the ten current behavioural rule families. It reports per-rule TP/FP/FN/TN, precision, recall and false-positive rate using the existing labelled-fixture evaluator. The suite is metadata-only and explicitly reports that no live target, scan, sample execution, response action or deployment occurred.
+
+The accompanying ATT&CK technique IDs are coverage suggestions only and are marked `suggested_unverified`; mappings must be checked against the current ATT&CK catalogue before they are used in operational reporting. Some defensive prioritization rules are intentionally marked as not representing an attack technique.
+
+A perfect score on this synthetic pack means only that the current deterministic implementation matches its own authored fixtures. It is not an independent efficacy measurement and does not establish real-world precision or recall.
+
 ## Normalized event contract extensions
 
 All events retain `event_id`, `event_type`, `observed_at`, pseudonymized `host_id`, `source`, `source_type` and integer `parse_quality` (0–100). Batch ingestion is limited to 100 events per request.

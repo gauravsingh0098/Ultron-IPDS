@@ -45,15 +45,16 @@ class DetectionEngineeringTests(unittest.TestCase):
         result=self.registry.validate_candidate(item["rule_id"])
         self.assertFalse(result["validation"]["valid"])
         self.assertEqual(result["status"],"draft")
-    def test_rollback_creates_new_version_and_clears_review(self):
+    def test_revision_and_rollback_create_new_immutable_versions(self):
         item=self.registry.create_candidate("Versioned","sigma",SIGMA); rid=item["rule_id"]
-        with self.registry._connect() as db:
-            db.execute("INSERT INTO detection_candidate_versions VALUES(?,?,?,?,?)",(rid,2,SIGMA.replace("Suspicious","Changed"),"2026-12-24T00:00:00+00:00","analyst"))
-            db.execute("UPDATE detection_candidates SET version=2,content=? WHERE rule_id=?",(SIGMA.replace("Suspicious","Changed"),rid))
+        revised=self.registry.revise_candidate(rid,SIGMA.replace("Suspicious","Changed"),"analyst")
+        self.assertEqual(revised["version"],2)
+        self.assertEqual(revised["status"],"draft")
         result=self.registry.rollback_candidate(rid,1,"analyst","restore previous text")
         self.assertEqual(result["version"],3); self.assertEqual(result["content"],SIGMA)
         self.assertEqual(result["status"],"draft")
-        self.assertEqual(self.registry.audit_history(rid)[0]["action"],"rollback_to_version")
+        actions=[entry["action"] for entry in self.registry.audit_history(rid)]
+        self.assertEqual(actions[:2],["rollback_to_version","candidate_revised"])
     def test_fixture_validation_is_offline_and_scope_is_enforced(self):
         report=self.registry.run_fixture_validation([{"events":[],"expected_rules":[]}],"offline-unit")
         self.assertEqual(report["lab_scope"],"offline_fixture")

@@ -1,3 +1,4 @@
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,8 +82,10 @@ class RuleDeploymentTests(unittest.TestCase):
         approved = self._approved_candidate("suricata", SURICATA)
         binary = self.base / "suricatasc"
         socket_path = self.base / "suricata.sock"
-        binary.write_text("", encoding="utf-8")
-        socket_path.write_text("", encoding="utf-8")
+        binary.write_text("#!/bin/sh\n", encoding="utf-8")
+        binary.chmod(0o755)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as control_socket:
+            control_socket.bind(str(socket_path))
         self.settings.update({
             "suricata_rule_reload_enabled": True,
             "suricatasc_path": str(binary),
@@ -105,8 +108,10 @@ class RuleDeploymentTests(unittest.TestCase):
         target.write_text("previous rule\n", encoding="utf-8")
         binary = self.base / "suricatasc"
         socket_path = self.base / "suricata.sock"
-        binary.write_text("", encoding="utf-8")
-        socket_path.write_text("", encoding="utf-8")
+        binary.write_text("#!/bin/sh\n", encoding="utf-8")
+        binary.chmod(0o755)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as control_socket:
+            control_socket.bind(str(socket_path))
         self.settings.update({
             "suricata_rule_reload_enabled": True,
             "suricatasc_path": str(binary),

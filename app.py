@@ -1270,6 +1270,16 @@ class IPDSWindow(QMainWindow):
                 paths, args.get("max_files", 500), args.get("max_file_bytes", 10000000),
                 args.get("max_total_bytes", 100000000))
 
+        def _agent_intelligence_overview(args):
+            view = str(args.get("view", "graph")).lower()
+            if view == "graph":
+                return self.altron_brain.knowledge_graph_snapshot(args.get("limit", 80))
+            if view == "learning_proposals":
+                return self.altron_brain.learning_proposals(args.get("minimum_samples", 5))
+            if view == "status":
+                return self.altron_brain.status().get("intelligence_foundation", {})
+            raise ValueError("Choose graph, learning_proposals or status.")
+
         self.altron_agent = UltronAgentRuntime(self.sentinel_settings.get, [
             AgentTool("get_capabilities", "Read ULTRON capabilities and current incident counters.",
                       lambda args: self.altron_brain.status()),
@@ -1309,6 +1319,12 @@ class IPDSWindow(QMainWindow):
             AgentTool("endpoint_history", "Read bounded persistent endpoint process and file-integrity event history.",
                       lambda args: self.altron_endpoint_intel.history(args.get("limit", 100), args.get("event_type")),
                       optional=("limit", "event_type")),
+            AgentTool("intelligence_overview", "Read the bounded provenance-aware SOC knowledge graph or analyst-reviewed offline learning proposals.",
+                      _agent_intelligence_overview,
+                      optional=("view", "limit", "minimum_samples")),
+            AgentTool("critique_investigation", "Run deterministic evidence-linkage and uncertainty checks for a persisted incident investigation.",
+                      lambda args: self.altron_brain.critique_investigation(args["incident_id"]),
+                      required=("incident_id",)),
             AgentTool("propose_protection", "Return a protection proposal only; never execute a response.",
                       _agent_protection_plan, required=("domain",), optional=("reason",)),
         ])
@@ -2753,6 +2769,12 @@ class IPDSWindow(QMainWindow):
                 self.db.close()
             except Exception as exc:
                 log.error("[Shutdown] Main database close failed: %s", exc,
+                          exc_info=True)
+        if not getattr(self, "_altron_task_running", False):
+            try:
+                self.altron_brain.knowledge_graph.close()
+            except Exception as exc:
+                log.error("[Shutdown] ULTRON knowledge graph close failed: %s", exc,
                           exc_info=True)
         event.accept()
 

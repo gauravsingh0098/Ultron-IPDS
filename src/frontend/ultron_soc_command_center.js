@@ -114,6 +114,18 @@
       "SYSTEM · " + master + " · " + open + " OPEN / " + total + " OBSERVED";
     byId("soc-brain-readout").textContent = brain.toUpperCase();
     byId("soc-open-readout").textContent = open;
+    const status = window.__ultronStatusData || {};
+    const graph = status.knowledge_graph || {};
+    const values = {
+      "soc-graph-nodes": graph.node_count ?? 0,
+      "soc-graph-edges": graph.edge_count ?? 0,
+      "soc-reviewed-cases": status.case_memory?.records ?? 0,
+      "soc-learning-mode": status.intelligence_foundation?.adaptive_learning === "review_only_offline_proposals" ? "REVIEW ONLY" : "LIMITED"
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const node = byId(id);
+      if (node) node.textContent = String(value);
+    });
   }
 
   function bindNavigation(root) {

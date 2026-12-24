@@ -85,3 +85,13 @@
 #tab-altron #ultron-soc-root .soc-docs-slot{margin-top:16px}
 #tab-altron #ultron-soc-root .soc-docs-slot>.altron-panel{border:1px solid var(--u-line);border-radius:12px;background:var(--u-panel);padding:14px}
 #tab-altron #ultron-soc-root .soc-docs-slot>.altron-panel .altron-panel-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--u-line);padding-bottom:8px;margin-bottom:10px}
+
+/* Phase 1 shared intelligence panel */
+#tab-altron #ultron-soc-root .soc-intelligence-panel{margin-top:16px}
+#tab-altron #ultron-soc-root .soc-intelligence-panel>.soc-panel{border:1px solid #e5383b55;border-radius:12px;background:linear-gradient(145deg,#1b0c10,#0d080a);padding:15px}
+#tab-altron #ultron-soc-root .soc-intelligence-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+#tab-altron #ultron-soc-root .soc-intelligence-grid article{display:grid;gap:5px;padding:12px;border:1px solid #e5383b50;border-radius:8px;background:#4c1d1e38}
+#tab-altron #ultron-soc-root .soc-intelligence-grid small{color:#c9a5a5;font-size:.6rem;letter-spacing:.8px}
+#tab-altron #ultron-soc-root .soc-intelligence-grid b{color:#ff7772;font-size:1.15rem}
+#tab-altron #ultron-soc-root .soc-intelligence-note{color:#d5b7b7;font-size:.68rem;line-height:1.5}
+@media(max-width:700px){#tab-altron #ultron-soc-root .soc-intelligence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

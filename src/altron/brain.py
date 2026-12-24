@@ -10,6 +10,11 @@ from .network_policy import is_protected_address, is_public_unicast_address
 from .correlation import CorrelationEngine
 from .correlation_store import CorrelationStore
 from .case_memory import CaseMemoryStore
+from .intelligence_foundation import (
+    KnowledgeGraphStore, assess_evidence_confidence, build_learning_proposals,
+    critique_investigation as critique_investigation_result,
+    normalize_evidence_reference,
+)
 
 def utc():
     return datetime.now(timezone.utc).isoformat()
@@ -79,7 +84,8 @@ class AltronBrain:
                  incident_db_path="logs/ultron_incidents.sqlite3", incident_store=None,
                  correlation_engine=None, correlation_store=None,
                  correlation_store_path=None, case_memory_store=None,
-                 case_memory_path=None):
+                 case_memory_path=None, knowledge_graph_store=None,
+                 knowledge_graph_path=None):
         self.policy = policy or AltronPolicy()
         self.audit_path = Path(audit_path)
         self.store = incident_store or IncidentStore(incident_db_path)
@@ -104,6 +110,15 @@ class AltronBrain:
                     str(Path(incident_db_path).expanduser().with_name("ultron_case_memory.sqlite3"))
                 )
             self.case_memory = CaseMemoryStore(case_memory_path)
+        if knowledge_graph_store is not None:
+            self.knowledge_graph = knowledge_graph_store
+        else:
+            if knowledge_graph_path is None:
+                knowledge_graph_path = (
+                    ":memory:" if str(incident_db_path) == ":memory:" else
+                    str(Path(incident_db_path).expanduser().with_name("ultron_knowledge_graph.sqlite3"))
+                )
+            self.knowledge_graph = KnowledgeGraphStore(knowledge_graph_path)
         self._lock = RLock()
 
     def _audit(self, event):
@@ -140,12 +155,27 @@ class AltronBrain:
                 severity = "CRITICAL"
             elif score >= 65 and severity in {"INFO", "LOW", "MEDIUM"}:
                 severity = "HIGH"
+        evidence_refs = []
+        raw_refs = telemetry.get("evidence_refs", [])
+        if isinstance(raw_refs, list):
+            for raw_ref in raw_refs[:20]:
+                try:
+                    evidence_refs.append(normalize_evidence_reference(raw_ref))
+                except ValueError:
+                    continue
         item = {"id": iid, "timestamp": utc(), "source_ip": source, "severity": severity,
             "category": category, "signature": signature,
             "threat_score": score, "status": "open", "decision": None}
+        if evidence_refs:
+            item["evidence_refs"] = evidence_refs
         if correlation:
             item["correlation"] = correlation
         item = self.store.create_incident(item)
+        try:
+            self.knowledge_graph.ingest_incident(item)
+        except Exception as exc:
+            self._audit({"event": "knowledge_graph_ingest_failed", "incident_id": iid,
+                         "error": str(exc)[:200], "authority": "non_blocking_enrichment"})
         self._audit({"event": "incident_ingested", "incident_id": iid, "source_ip": source,
                      "severity": severity, "threat_score": score,
                      "correlation_id": correlation["correlation_id"] if correlation else None})
@@ -189,6 +219,13 @@ class AltronBrain:
                          ", ".join(correlation["categories"]) + ")")
         gaps = ["No provider-backed reputation result was attached to this incident.",
                 "No packet capture or host forensic artifact attached."]
+        evidence_refs = []
+        for raw_ref in item.get("evidence_refs", [])[:20] if isinstance(item.get("evidence_refs"), list) else []:
+            try:
+                evidence_refs.append(normalize_evidence_reference(raw_ref))
+            except ValueError:
+                continue
+        evidence_assessment = assess_evidence_confidence(evidence_refs)
         plan = self.plan_response(item)
         confidence = int(correlation.get("confidence", 35)) if correlation else 35
         result = {"incident_id": incident_id, "timestamp": utc(), "observed_facts": facts,
@@ -196,11 +233,15 @@ class AltronBrain:
             "hypotheses": ["Multiple alert classes indicate a possible multi-stage sequence; validate supporting evidence."]
                 if correlation else (["Suspicious activity requires corroboration."]
                                       if item["severity"] in ("HIGH", "CRITICAL") else []),
-            "evidence_gaps": gaps, "response_plan": plan, "confidence": confidence,
+            "evidence_gaps": gaps, "evidence_refs": evidence_refs,
+            "evidence_assessment": evidence_assessment,
+            "response_plan": plan, "confidence": confidence,
             "reasoning": "Deterministic evidence-led triage; optional local LLM findings remain advisory.",
             "limitations": ["Alert metadata only unless additional evidence is attached.", "No external lookup was performed."]}
+        result["self_critique"] = critique_investigation_result(result)
         self.store.add_investigation(incident_id, result)
-        self._audit({"event": "investigation_completed", "incident_id": incident_id, "action": plan["action"]})
+        self._audit({"event": "investigation_completed", "incident_id": incident_id, "action": plan["action"],
+                     "critique_findings": result["self_critique"]["finding_count"]})
         return result
 
     def record_action(self, incident_id, action, status, actor="operator", details=None):
@@ -240,6 +281,12 @@ class AltronBrain:
         record = self.case_memory.record_reviewed_outcome(
             incident_id, verdict, analyst, summary, tags=tags, evidence_refs=evidence_refs
         )
+        try:
+            self.knowledge_graph.add_reviewed_outcome(record)
+        except Exception as exc:
+            self._audit({"event": "knowledge_graph_review_link_failed",
+                         "incident_id": str(incident_id)[:80],
+                         "error": str(exc)[:200], "authority": "non_blocking_enrichment"})
         self._audit({"event": "case_outcome_reviewed", "incident_id": str(incident_id)[:80],
                      "memory_record_id": record["id"], "verdict": record["verdict"],
                      "analyst": record["analyst"], "authority": "context_only"})
@@ -247,6 +294,22 @@ class AltronBrain:
 
     def search_case_memory(self, query="", verdict=None, limit=20):
         return self.case_memory.search(query=query, verdict=verdict, limit=limit)
+
+    def knowledge_graph_snapshot(self, limit=100):
+        return self.knowledge_graph.snapshot(limit=limit)
+
+    def critique_investigation(self, incident_id):
+        investigations = self.store.list_investigations(incident_id)
+        if not investigations:
+            investigation = self.investigate(incident_id)
+        else:
+            investigation = investigations[0]
+        return {"incident_id": str(incident_id)[:80],
+                "critique": critique_investigation_result(investigation),
+                "authority": "advisory_only"}
+
+    def learning_proposals(self, minimum_samples=5):
+        return build_learning_proposals(self.case_memory, minimum_samples=minimum_samples)
 
     def status(self):
         p = self.policy.get()
@@ -256,12 +319,21 @@ class AltronBrain:
             "incidents_seen": counts["total"],
             "correlation": self.correlator.status(),
             "case_memory": self.case_memory.status(),
+            "knowledge_graph": self.knowledge_graph.status(),
+            "intelligence_foundation": {
+                "evidence_contract": "metadata_only_with_source_and_integrity_fields",
+                "self_critique": "deterministic_advisory_checks",
+                "adaptive_learning": "review_only_offline_proposals",
+                "automatic_model_training": False,
+            },
             "capabilities": ["incident triage and evidence-gap analysis",
                 "bounded cross-alert correlation across source activity",
                 "policy-gated five-minute temporary blocking through the existing IPDS response engine",
                 "SHA-256 evidence manifests and JSONL event timelines",
                 "offline typed IOC lookup and feed import", "loopback honeypot listeners",
-                "authorized-scope red-team planning", "SOC workflows and recovery guidance"],
+                "authorized-scope red-team planning", "SOC workflows and recovery guidance",
+                "provenance-aware knowledge graph", "evidence coverage assessment and investigation critique",
+                "analyst-reviewed offline tuning proposals"],
             "limitations": ["No unrestricted shell or remote command execution.", "No autonomous destructive actions.",
                 "No external reputation claims without a provider.", "Firewall rule state is not independently verified by the current adapter.", "Forensic conclusions require analyst validation.",
                 "Red-team tasks require explicit authorized scope."]}

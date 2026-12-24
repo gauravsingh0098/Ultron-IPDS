@@ -22,6 +22,7 @@
  }
  function renderStatus(data){
   if(!data||typeof data!=="object")return;
+  window.__ultronStatusData = data;
   if(typeof data.enabled==="boolean"){pending=false;setMode(data.enabled);}
   const fields={"altron-brain-state":data.brain||"unknown","altron-brain-state-copy":data.brain||"unknown","altron-automation-level":data.automation_level||"assisted","altron-open-incidents":data.open_incidents??0,"altron-total-incidents":data.incidents_seen??0,"altron-honeypot-state":data.honeypot_active?"ACTIVE":"STOPPED","altron-honeypot-ports":(data.honeypot_ports||[]).join(", ")||"None","altron-open-incidents-metric":data.open_incidents??0,"altron-total-incidents-metric":data.incidents_seen??0,"altron-automation-level-metric":String(data.automation_level||"assisted").toUpperCase(),"altron-honeypot-state-metric":data.honeypot_active?"ACTIVE":"STOPPED"};
   Object.entries(fields).forEach(([id,value])=>{if($(id))$(id).textContent=String(value);});

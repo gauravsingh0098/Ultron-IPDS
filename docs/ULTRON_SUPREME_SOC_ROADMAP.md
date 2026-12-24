@@ -72,6 +72,12 @@ Exit tests:
 - Learning changes are reproducible, reviewable, versioned, and reversible.
 - Provider timeout, malformed output, and unavailable-model paths degrade safely.
 
+### Phase 1 delivery status — first shared-intelligence slice
+
+The first coordinated application slice adds a metadata-only evidence-reference contract, a bounded SQLite SOC knowledge graph, evidence-coverage assessment, deterministic investigation self-critique, and analyst-reviewed offline learning proposals. Incident ingestion now links incident, source indicator, category, correlation and supplied evidence-reference nodes. ULTRON exposes graph, critique and learning-review tools; the SOC command centre reports graph and reviewed-memory counts.
+
+This is an initial Phase 1 delivery, **not Phase 1 completion**. Multi-specialist orchestration, stronger graph entity/relationship coverage, explicit analyst evidence attachment workflows, learning-proposal review/versioning, and broader end-to-end validation remain follow-up work. Learning proposals do not train models, tune rules, or change policy automatically.
+
 ## Phase 2 — Investigation intelligence
 
 **Goal:** use the shared foundation to investigate incidents without autonomous host changes.

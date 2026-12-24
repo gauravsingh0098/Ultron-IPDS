@@ -1,9 +1,9 @@
 name: ULTRON and core tests
 on:
   push:
-    branches: [main, feature/altron-brain-dashboard, feature/ultron-nvidia-integration]
+    branches: [main]
   pull_request:
-    branches: [main, backend/phase-3-4-intelligence-forensics]
+    branches: [main]
 jobs:
   unit-tests:
     runs-on: ubuntu-latest

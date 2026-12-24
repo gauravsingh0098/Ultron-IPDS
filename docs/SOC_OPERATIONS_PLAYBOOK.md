@@ -21,7 +21,7 @@ approval, a recovery path and an audit record.
 ## Digital evidence
 Collect originals into the approved evidence workspace. Record collector,
 source, collection time, timezone and tool version. Generate SHA-256 manifests,
-preserve originals read-only and maintain chain-of-custody records.
+preserve originals read-only and maintain chain-of-custody records. ULTRON packet and alert logs retain payload length and SHA-256 fingerprints, not raw payloads or HTTP request bodies; query and fragment values are removed from persisted paths.
 
 ## Honeypot operations
 Use isolated lab hosts and explicitly approved ports. The initial ULTRON

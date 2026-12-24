@@ -206,6 +206,7 @@ pip install -r requirements.txt --break-system-packages
 | `geoip2` | MaxMind GeoLite2 database reader |
 | `requests` | Refresh TOR exit-node intelligence |
 | `GPUtil` / `nvidia-ml-py` | Optional NVIDIA GPU telemetry |
+| `pywin32` (Windows) | Optional read-only Windows Security Event Log ingestion |
 
 AI provider setup and safety boundaries are documented in the ULTRON sections below and in `docs/ALTRON_ARCHITECTURE.md`.
 

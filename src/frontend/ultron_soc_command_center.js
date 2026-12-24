@@ -193,7 +193,7 @@
       '          <label>Candidate rule text<textarea id="soc-rule-content" rows="12" maxlength="65536" spellcheck="false" placeholder="Paste candidate rule text; never paste secrets or production data."></textarea></label>',
       '          <button type="button" id="soc-rule-create">Save candidate version 1</button>',
       '          <label>Candidate ID<input id="soc-rule-id" maxlength="64" autocomplete="off" placeholder="Returned candidate UUID"></label>',
-      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-validate">Structural lint</button><button type="button" id="soc-rule-list">List candidates</button></div>',
+      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-revise">Save as next version</button><button type="button" id="soc-rule-validate">Structural lint</button><button type="button" id="soc-rule-list">List candidates</button></div>',
       '          <label>Reviewer<input id="soc-rule-reviewer" maxlength="80" value="operator"></label>',
       '          <label>Review / rollback rationale<input id="soc-rule-rationale" maxlength="500" placeholder="Required review reason"></label>',
       '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-approve">Approve for export only</button><button type="button" id="soc-rule-reject">Reject</button></div>',
@@ -419,6 +419,14 @@
       }
       send({action:"create_detection_candidate",name:value("soc-rule-name"),
         format:value("soc-rule-format"),content:value("soc-rule-content"),actor:"operator"});
+    });
+    byId("soc-rule-revise")?.addEventListener("click", () => {
+      if (!value("soc-rule-id") || !value("soc-rule-content")) {
+        if (output) output.textContent = "Candidate ID and revised rule text are required.";
+        return;
+      }
+      send({action:"revise_detection_candidate",rule_id:value("soc-rule-id"),
+        content:value("soc-rule-content"),actor:value("soc-rule-reviewer") || "operator"});
     });
     byId("soc-rule-validate")?.addEventListener("click", () => {
       if (!value("soc-rule-id")) { if (output) output.textContent = "Enter a candidate ID."; return; }

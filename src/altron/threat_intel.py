@@ -6,10 +6,13 @@ performed by this module; imported source labels remain visible to analysts.
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
 import sqlite3
 import time
 from pathlib import Path
+
+from .sqlite_safety import check_schema_version, set_schema_version
 
 
 _DOMAIN_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
@@ -64,18 +67,29 @@ def normalize_indicator(value: object, kind: str | None = None) -> tuple[str, st
 class ThreatIntelStore:
     """SQLite-backed local IOC set with expiry and feed provenance."""
 
+    SCHEMA_VERSION = 1
+
     def __init__(self, path="logs/altron_threat_intel.sqlite3"):
         self.path = str(path)
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        if self.path == ":memory:":
+            raise ValueError("Threat intelligence requires a persistent filesystem database.")
+        Path(path).expanduser().parent.mkdir(parents=True, exist_ok=True)
         db = self._connect()
         try:
+            check_schema_version(db, self.SCHEMA_VERSION, "threat intelligence store")
             db.execute("""CREATE TABLE IF NOT EXISTS indicators (
                 indicator TEXT PRIMARY KEY, kind TEXT NOT NULL, confidence INTEGER NOT NULL,
                 source TEXT NOT NULL, first_seen REAL NOT NULL, expires_at REAL)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_ioc_expiry ON indicators(expires_at)")
+            set_schema_version(db, self.SCHEMA_VERSION)
             db.commit()
         finally:
             db.close()
+        if os.name == "posix":
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
 
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=5)

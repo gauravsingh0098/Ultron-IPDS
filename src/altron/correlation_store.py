@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import RLock
 
+from .sqlite_safety import check_schema_version, set_schema_version
+
 
 _SECRET_VALUE = re.compile(
     r"(?i)(password|passwd|pwd|token|api[_-]?key|client[_-]?secret|secret)\s*[:=]\s*[^\s,;]+"
@@ -36,6 +38,8 @@ def _safe_signature(value: object) -> str:
 class CorrelationStore:
     """SQLite-backed event window shared safely by multiple ULTRON instances."""
 
+    SCHEMA_VERSION = 1
+
     def __init__(self, path: str = "logs/ultron_correlation.sqlite3"):
         if str(path) == ":memory:":
             raise ValueError("Persistent correlation storage requires a filesystem path.")
@@ -44,6 +48,7 @@ class CorrelationStore:
         self.path = str(resolved)
         self._lock = RLock()
         with self._db() as db:
+            check_schema_version(db, self.SCHEMA_VERSION, "correlation store")
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(
                 """
@@ -64,6 +69,7 @@ class CorrelationStore:
                     ON correlation_events(source_ip, fingerprint, seen_at);
                 """
             )
+            set_schema_version(db, self.SCHEMA_VERSION)
         if os.name == "posix":
             try:
                 os.chmod(self.path, 0o600)

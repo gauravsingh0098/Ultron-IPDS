@@ -14,9 +14,13 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
+from .sqlite_safety import check_schema_version, set_schema_version
+
 
 class IncidentStore:
     """Thread-safe persistence layer for defensive security case records."""
+
+    SCHEMA_VERSION = 1
 
     STATUSES = {
         "open", "investigating", "contained", "resolved",
@@ -48,6 +52,7 @@ class IncidentStore:
             self._initialize()
 
     def _initialize(self) -> None:
+        check_schema_version(self._conn, self.SCHEMA_VERSION, "incident store")
         with self._conn:
             self._conn.executescript(
                 """
@@ -94,6 +99,7 @@ class IncidentStore:
                     ON response_actions(incident_id, id DESC);
                 """
             )
+            set_schema_version(self._conn, self.SCHEMA_VERSION)
 
     @staticmethod
     def _json(value: Any) -> str:

@@ -42,6 +42,8 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Optional
 
+from altron.sqlite_safety import check_schema_version, set_schema_version
+
 log = logging.getLogger("IPDS.GeoIntel")
 
 # ─── optional imports (degrade gracefully) ────────────────────────────────────
@@ -536,6 +538,8 @@ ON CONFLICT(ip) DO UPDATE SET
 
 
 class GeoDatabase:
+    SCHEMA_VERSION = 1
+
     """
     Thread-safe SQLite persistence layer for geo_ip_stats.
     Uses the same DB file as the main IPDS database (logs/ipds.db)
@@ -550,8 +554,15 @@ class GeoDatabase:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         with self._lock:
+            check_schema_version(self._conn, self.SCHEMA_VERSION, "GeoIP store")
             self._conn.executescript(_SCHEMA_SQL)
+            set_schema_version(self._conn, self.SCHEMA_VERSION)
             self._conn.commit()
+        if os.name == "posix":
+            try:
+                os.chmod(db_path, 0o600)
+            except OSError:
+                pass
         log.info("[GeoDatabase] Schema ready")
 
     # ── Write ──────────────────────────────────────────────────────────────────

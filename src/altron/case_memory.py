@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 from threading import RLock
 
+from .sqlite_safety import check_schema_version, set_schema_version
+
 
 class CaseMemoryStore:
     """Append-only, bounded SQLite memory for reviewed SOC case outcomes."""
@@ -21,9 +23,12 @@ class CaseMemoryStore:
     VERDICTS = {"true_positive", "false_positive", "benign", "undetermined"}
     MAX_RECORDS = 10_000
     RETENTION_SECONDS = 365 * 24 * 60 * 60
+    SCHEMA_VERSION = 1
 
     def __init__(self, path="logs/ultron_case_memory.sqlite3", clock=time.time):
         self.path = str(path)
+        if self.path == ":memory:":
+            raise ValueError("Case memory requires a persistent filesystem database.")
         self.clock = clock
         self._lock = RLock()
         if self.path != ":memory:":
@@ -49,6 +54,7 @@ class CaseMemoryStore:
     def _initialize(self):
         db = self._connect()
         try:
+            check_schema_version(db, self.SCHEMA_VERSION, "case memory store")
             db.execute("""CREATE TABLE IF NOT EXISTS reviewed_cases (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 incident_id TEXT NOT NULL,
@@ -61,6 +67,7 @@ class CaseMemoryStore:
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_reviewed_cases_incident ON reviewed_cases(incident_id, created_at DESC)")
             db.execute("CREATE INDEX IF NOT EXISTS idx_reviewed_cases_verdict ON reviewed_cases(verdict, created_at DESC)")
+            set_schema_version(db, self.SCHEMA_VERSION)
             db.commit()
         finally:
             db.close()

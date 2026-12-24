@@ -20,6 +20,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from threading import RLock
 
+from .sqlite_safety import check_schema_version, set_schema_version
+
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -39,6 +41,7 @@ class EndpointEventStore:
     MAX_BASELINE_FILES = 20000
     MAX_INTEGRITY_SCOPES = 2000
     RETENTION_DAYS = 30
+    SCHEMA_VERSION = 1
 
     def __init__(self, path="logs/ultron_endpoint.sqlite3"):
         if str(path) == ":memory:":
@@ -48,6 +51,7 @@ class EndpointEventStore:
         self.path = str(target)
         self._lock = RLock()
         with self._db() as db:
+            check_schema_version(db, self.SCHEMA_VERSION, "endpoint store")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS endpoint_meta (
                     key TEXT PRIMARY KEY,
@@ -84,6 +88,7 @@ class EndpointEventStore:
                     initialized_at TEXT NOT NULL
                 );
             """)
+            set_schema_version(db, self.SCHEMA_VERSION)
         if os.name == "posix":
             try:
                 os.chmod(self.path, 0o600)

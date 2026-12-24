@@ -9,15 +9,15 @@ from .detection_engineering import FORMATS, MAX_RULE_BYTES, _required
 MAX_REQUEST_CHARS = 1000
 MAX_CONTEXT_CHARS = 3000
 MAX_RATIONALE_CHARS = 1000
-MITRE_ID = re.compile(r"^T[0-9]{4}(?:\\.[0-9]{3})?$")
+MITRE_ID = re.compile(r"^T[0-9]{4}(?:\.[0-9]{3})?$")
 
 
 def _clean_untrusted(value: str, limit: int) -> str:
-    text = "".join(ch for ch in str(value or "") if ch.isprintable() or ch in "\\n\\t")[:limit]
+    text = "".join(ch for ch in str(value or "") if ch.isprintable() or ch in "\n\t")[:limit]
     patterns = (
-        (r"(?i)(authorization\\s*:\\s*(?:basic|bearer)\\s+)[^\\s,;]+", r"\\1[REDACTED]"),
-        (r"(?i)(cookie|set-cookie)\\s*:\\s*[^\\r\\n]+", r"\\1: [REDACTED]"),
-        (r"(?i)(password|passwd|pwd|token|api[_-]?key|secret)\\s*[:=]\\s*[^&\\s,;]+", r"\\1=[REDACTED]"),
+        (r"(?i)(authorization\s*:\s*(?:basic|bearer)\s+)[^\s,;]+", r"\1[REDACTED]"),
+        (r"(?i)(cookie|set-cookie)\s*:\s*[^\r\n]+", r"\1: [REDACTED]"),
+        (r"(?i)(password|passwd|pwd|token|api[_-]?key|secret)\s*[:=]\s*[^&\s,;]+", r"\1=[REDACTED]"),
     )
     for pattern, replacement in patterns:
         text = re.sub(pattern, replacement, text)
@@ -91,6 +91,10 @@ class DetectionRuleDrafter:
             raise ValueError("Generated rule exceeds the 64 KiB limit.")
         if rule_format not in FORMATS:
             raise ValueError("Rule format must be Sigma, YARA or Suricata.")
+        if rule_format == "suricata" and not re.match(r"^\s*alert\s+", content, re.I):
+            raise ValueError("AI-generated Suricata candidates must use the alert action only.")
+        if rule_format == "yara" and re.search(r"(?im)^\s*(?:include|import)\b", content):
+            raise ValueError("AI-generated YARA candidates cannot use include/import directives.")
         raw_ids = raw.get("mitre_techniques", [])
         if not isinstance(raw_ids, list):
             raise ValueError("mitre_techniques must be an array.")
@@ -113,6 +117,8 @@ class DetectionRuleDrafter:
         settings = self.settings_getter()
         if not isinstance(settings, dict):
             raise ValueError("AI settings are unavailable.")
+        if settings.get("ai_enabled") is not True:
+            raise RuntimeError("AI-assisted detection drafting is disabled in settings.")
         client, provider, model = self._client(settings)
         system = self._system_prompt(fmt)
         payload = json.dumps({"operator_request": request, "evidence_context": context, "rule_format": fmt})

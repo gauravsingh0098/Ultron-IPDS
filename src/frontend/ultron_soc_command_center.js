@@ -209,7 +209,7 @@
       '        </section>',
       '      </div>',
       '      <pre id="soc-engineering-result" aria-live="polite">Candidate rules, validation reports, review records and fixture metrics appear here.</pre>',
-      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not deploy rules, inspect live traffic or execute samples. The validator subprocess has a timeout but is not an OS sandbox. Malware sandbox execution remains unavailable. Phase 4 remains in progress.</p>',
+      '      <p>Native validation runs only a local parser/compiler or Suricata test mode; it does not deploy rules, inspect live traffic or execute samples. It is disabled unless ULTRON_NATIVE_VALIDATION_DISPOSABLE=1 is set inside a disposable worker. A timeout is not an OS sandbox. Do not enable this gate on a normal desktop host. Malware sandbox execution remains unavailable. Phase 4 remains in progress.</p>',
       '    </div>',
       '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',

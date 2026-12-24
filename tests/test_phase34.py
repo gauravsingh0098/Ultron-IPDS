@@ -54,12 +54,12 @@ class CorrelationTests(unittest.TestCase):
             )
             try:
                 brain.ingest_incident({
-                    "id": "scan-1", "source_ip": "203.0.113.22",
+                    "id": "scan-1", "source_ip": "8.8.8.8",
                     "severity": "MEDIUM", "category": "Port Scan",
                     "signature": "TCP port scan", "threat_score": 35,
                 })
                 second = brain.ingest_incident({
-                    "id": "exploit-1", "source_ip": "203.0.113.22",
+                    "id": "exploit-1", "source_ip": "8.8.8.8",
                     "severity": "MEDIUM", "category": "SQLi",
                     "signature": "SQL injection", "threat_score": 55,
                 })

@@ -65,18 +65,22 @@ Existing firewall rules are not automatically removed by this change. If an addr
 
 ## Firewall adapter
 
-OS firewall command execution now lives in altron.firewall.IPBlocker instead of the large app module.
+OS firewall command execution now lives in `src/altron/firewall.py` instead of the large app module.
 
 - Linux IPv4 uses iptables; IPv6 uses ip6tables.
 - Both INPUT and OUTPUT directions are checked and installed.
-- Existing matching rules are not duplicated.
+- Linux rules carry the `AI-IPDS-ULTRON` comment marker; only marked rules are managed or removed. Unmarked administrator and legacy rules are left untouched.
+- Existing matching ULTRON-owned rules are not duplicated.
 - If a second rule cannot be installed, rules inserted by that attempt are rolled back.
+- All firewall subprocess calls have a five-second timeout.
+- Linux timeout handling re-checks rule state and restores only missing rules after a partial unblock.
+- Windows add timeouts attempt cleanup; delete timeouts are followed by a state re-check.
 - Partial unblocking attempts restore rules already removed where possible.
 - Unsupported platforms, invalid addresses, missing tools, and command failures return a failure result.
 - ResponseEngine only records an address as blocked after the firewall adapter reports success.
 - ResponseEngine retains blocked state if firewall removal cannot be verified.
 
-Unit tests mock subprocess calls and validate both directions, IPv6 tool selection, invalid input rejection, and rollback paths. These tests do not execute firewall commands on the CI runner.
+Unit tests mock subprocess calls and validate both directions, IPv6 tool selection, invalid input rejection, ownership markers, timeout handling and rollback paths. These tests do not execute firewall commands on the CI runner. Existing unmarked rules from earlier releases require operator review; they are deliberately not deleted automatically.
 
 ## Safety defaults
 

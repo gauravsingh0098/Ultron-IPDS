@@ -255,6 +255,17 @@
       const node = byId(id);
       if (node) node.textContent = String(value);
     });
+    const deployment = status.rule_deployment || {};
+    const deploymentEnabled = byId("soc-rule-deployment-enabled");
+    const deploymentRoot = byId("soc-rule-deployment-root");
+    const suricataReload = byId("soc-rule-suricata-reload");
+    const suricataSocket = byId("soc-rule-suricata-socket");
+    const suricatasc = byId("soc-rule-suricatasc");
+    if (deploymentEnabled) deploymentEnabled.checked = deployment.deployment_enabled === true;
+    if (deploymentRoot && deployment.managed_directory) deploymentRoot.value = deployment.managed_directory;
+    if (suricataReload) suricataReload.checked = deployment.suricata_runtime_reload_enabled === true;
+    if (suricataSocket && deployment.suricata_socket) suricataSocket.value = deployment.suricata_socket;
+    if (suricatasc && deployment.suricatasc_path) suricatasc.value = deployment.suricatasc_path;
     const engineeringStatus = byId("soc-engineering-status");
     if (engineeringStatus && status.detection_engineering) {
       engineeringStatus.textContent = JSON.stringify({

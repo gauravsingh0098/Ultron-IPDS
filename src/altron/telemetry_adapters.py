@@ -1,7 +1,7 @@
 """Read-only, bounded adapters connecting existing host telemetry to ULTRON.
 
 No process execution, packet payload collection, raw log persistence, file-content
-ingestion or response actions are performed. Collection is operator-triggered.
+ingestion or response actions are performed. Collection is operator-triggered or explicitly started as bounded polling.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import platform
 import re
 import stat
 import uuid
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -321,6 +322,7 @@ class EndpointTelemetryAdapter:
         self.platform_name = platform_name or platform.system
         self.auth_log = auth_log or LinuxAuthLogAdapter()
         self.windows_auth_log = windows_auth_log or WindowsSecurityEventLogAdapter()
+        self._collect_lock = threading.RLock()
 
     def analyze_ipds_alert(self, packet, alert):
         """Forward one existing IPDS alert's network metadata into shared detections."""
@@ -359,7 +361,7 @@ class EndpointTelemetryAdapter:
             "response_authority": False,
         }
 
-    def collect(self) -> dict:
+    def _collect_once(self) -> dict:
         platform_id = str(self.platform_name()).lower()
         source = ("windows_endpoint" if platform_id == "windows" else
                   "linux_endpoint" if platform_id == "linux" else "unknown")
@@ -486,3 +488,107 @@ class EndpointTelemetryAdapter:
             ],
             "authority": "advisory_only",
         }
+
+
+    def collect(self) -> dict:
+        """Serialize manual and background collection over shared stateful adapters."""
+        with self._collect_lock:
+            return self._collect_once()
+
+
+class EndpointTelemetryWorker:
+    """Explicitly started, bounded polling loop over read-only endpoint telemetry.
+
+    This is an in-process polling collector, not a kernel sensor or OS service.
+    It is disabled until start() is called and never invokes response adapters.
+    """
+
+    def __init__(self, adapter, interval_seconds=30):
+        if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int):
+            raise ValueError("interval_seconds must be an integer.")
+        if not 5 <= interval_seconds <= 300:
+            raise ValueError("interval_seconds must be between 5 and 300 seconds.")
+        self.adapter = adapter
+        self.interval_seconds = interval_seconds
+        self._lock = threading.RLock()
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._cycles = 0
+        self._failures = 0
+        self._last_run_at = ""
+        self._last_summary = {}
+
+    def start(self):
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return self.status()
+            self._stop_event = threading.Event()
+            self._thread = threading.Thread(
+                target=self._run,
+                name="ultron-endpoint-telemetry",
+                daemon=True,
+            )
+            self._thread.start()
+        return self.status()
+
+    def _run(self):
+        while not self._stop_event.is_set():
+            try:
+                result = self.adapter.collect()
+                summary = {
+                    "status": str(result.get("status", "unknown"))[:32],
+                    "platform": str(result.get("platform", "unknown"))[:24],
+                    "findings": len(result.get("findings", [])),
+                    "linked_incidents": len(result.get("linked_incidents", [])),
+                    "errors": len(result.get("errors", [])),
+                    "authority": "advisory_only",
+                }
+                with self._lock:
+                    self._cycles += 1
+                    self._last_run_at = datetime.now(timezone.utc).isoformat()
+                    self._last_summary = summary
+            except Exception:
+                with self._lock:
+                    self._failures += 1
+                    self._last_run_at = datetime.now(timezone.utc).isoformat()
+                    self._last_summary = {
+                        "status": "collection_error",
+                        "authority": "advisory_only",
+                    }
+            if self._stop_event.wait(self.interval_seconds):
+                break
+
+    def stop(self, timeout_seconds=5):
+        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
+            raise ValueError("timeout_seconds must be an integer.")
+        if not 0 <= timeout_seconds <= 30:
+            raise ValueError("timeout_seconds must be between 0 and 30.")
+        with self._lock:
+            thread = self._thread
+            if thread is None:
+                return self.status()
+            self._stop_event.set()
+        if thread is not threading.current_thread():
+            thread.join(timeout_seconds)
+        with self._lock:
+            stopped = not thread.is_alive()
+        result = self.status()
+        result["stop_timed_out"] = not stopped
+        return result
+
+    def status(self):
+        with self._lock:
+            running = bool(self._thread and self._thread.is_alive())
+            return {
+                "running": running,
+                "enabled": running,
+                "mode": "in_process_read_only_polling",
+                "interval_seconds": self.interval_seconds,
+                "cycles": self._cycles,
+                "failures": self._failures,
+                "last_run_at": self._last_run_at,
+                "last_summary": dict(self._last_summary),
+                "response_authority": False,
+                "kernel_sensor": False,
+                "os_service": False,
+            }

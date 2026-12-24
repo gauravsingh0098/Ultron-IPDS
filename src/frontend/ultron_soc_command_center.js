@@ -8,7 +8,6 @@
   window.__ultronSocCommandCenterInstalled = true;
 
   const ROOT_ID = "ultron-soc-root";
-  const LOGO_URL = "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/6/6a/Ultron_Infobox.jpg/revision/latest?cb=20261116120014";
   const byId = id => document.getElementById(id);
 
   function moveExistingNode(id, destination) {
@@ -25,7 +24,7 @@
       '  <div class="soc-brand"><span class="soc-brand-mark" aria-hidden="true">U</span><span>ULTRON AI</span></div>',
       '  <nav class="soc-nav" aria-label="ULTRON workspace">',
       '    <button type="button" data-target="soc-threats" aria-current="page">SOC Analyst AI Hub</button>',
-      '    <button type="button" data-target="soc-triage">Autonomous Triage</button>',
+      '    <button type="button" data-target="soc-threats">Autonomous Triage</button>',
       '    <button type="button" data-target="soc-playbook">Playbook Command</button>',
       '    <button type="button" data-target="soc-telemetry">Intelligence Feed</button>',
       '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
@@ -234,29 +233,102 @@
     ].join("");
   }
 
-  function updateStatusReadouts() {
-    const master = byId("altron-master-state")?.textContent || "WAITING FOR BACKEND";
-    const brain = byId("altron-brain-state")?.textContent || "UNKNOWN";
-    const open = byId("altron-open-incidents")?.textContent || "0";
-    const total = byId("altron-total-incidents")?.textContent || "0";
+  function renderIncidentQueue() {
+    const host = byId("soc-incident-slot");
+    if (!host) return;
+    const state = window.SOC?.state || {};
+    const incidents = (state.tasks || []).filter(item => item && item.kind === "incident").slice(0, 30);
+    host.replaceChildren();
+    if (!incidents.length) {
+      const empty = document.createElement("p");
+      empty.className = "altron-empty";
+      empty.textContent = "No persisted ULTRON incidents have been received from the backend.";
+      host.appendChild(empty);
+      return;
+    }
+    for (const incident of incidents) {
+      const card = document.createElement("article");
+      card.className = "altron-incident";
+      const heading = document.createElement("b");
+      heading.textContent = String(incident.severity || "UNKNOWN") + " · " + String(incident.category || incident.signature || "Security incident");
+      const meta = document.createElement("small");
+      meta.textContent = [incident.source_ip || "source unavailable", incident.timestamp || incident.created_at || "timestamp unavailable", incident.status || "open"].join(" · ");
+      const detail = document.createElement("p");
+      detail.textContent = String(incident.id || "incident ID unavailable") + " · score " + String(incident.threat_score ?? "not scored");
+      const actions = document.createElement("div");
+      actions.className = "soc-incident-actions";
+      const investigate = document.createElement("button");
+      investigate.type = "button";
+      investigate.textContent = "Investigate";
+      investigate.dataset.socInvestigate = String(incident.id || "");
+      const approval = document.createElement("button");
+      approval.type = "button";
+      approval.textContent = "Request block approval";
+      approval.dataset.socRequestBlock = String(incident.id || "");
+      approval.disabled = state.enabled !== true;
+      approval.title = approval.disabled ? "Enable ULTRON before requesting a response action." : "Requests approval; no block occurs until an operator approves.";
+      actions.append(investigate, approval);
+      card.append(heading, meta, detail, actions);
+      host.appendChild(card);
+    }
+  }
 
-    byId("soc-system-status").textContent =
-      "SYSTEM · " + master + " · " + open + " OPEN / " + total + " OBSERVED";
-    byId("soc-brain-readout").textContent = brain.toUpperCase();
-    byId("soc-open-readout").textContent = open;
-    const status = window.__ultronStatusData || {};
-    const graph = status.knowledge_graph || {};
+  function renderReadiness(status) {
+    const host = byId("soc-metrics-slot");
+    if (!host) return;
+    host.replaceChildren();
+    const readiness = status.operational_readiness || {};
+    const summary = readiness.summary || {};
+    const line = document.createElement("p");
+    line.className = "soc-readiness-summary";
+    line.textContent = "Backend readiness: " + String(readiness.health || "waiting") + " · " + String(summary.available_count ?? 0) + "/" + String(summary.component_count ?? 0) + " components available · " + String(summary.pending_approvals ?? status.pending_approvals ?? 0) + " pending approvals";
+    host.appendChild(line);
+    const grid = document.createElement("div");
+    grid.className = "soc-readiness-grid";
+    for (const item of (Array.isArray(readiness.components) ? readiness.components : [])) {
+      const card = document.createElement("article");
+      card.className = "soc-readiness-item";
+      const label = document.createElement("strong");
+      label.textContent = String(item.label || item.id || "Backend component");
+      const state = document.createElement("span");
+      state.className = "soc-readiness-state " + String(item.state || "unknown").replace(/[^a-z-]/g, "");
+      state.textContent = String(item.state || "unknown").toUpperCase();
+      const detail = document.createElement("small");
+      detail.textContent = String(item.detail || "");
+      card.append(label, state, detail);
+      grid.appendChild(card);
+    }
+    host.appendChild(grid);
+    if (!grid.children.length) {
+      const empty = document.createElement("p");
+      empty.className = "altron-empty";
+      empty.textContent = "Waiting for the backend readiness snapshot.";
+      host.appendChild(empty);
+    }
+  }
+
+  function updateStatusReadouts() {
+    const state = window.SOC?.state || {};
+    const statusData = state.ultronStatus || window.__ultronStatusData || {};
+    window.__ultronStatusData = statusData;
+    const incidents = (state.tasks || []).filter(item => item && item.kind === "incident");
+    const open = incidents.filter(item => !["closed", "resolved"].includes(String(item.status || "").toLowerCase())).length;
+    const total = incidents.length;
+    const master = statusData.enabled === true ? "ON" : "OFF";
+    const brain = statusData.agent_mode || "UNKNOWN";
+    const system = byId("soc-system-status");
+    if (system) system.textContent = "SYSTEM · ULTRON " + master + " · " + String(statusData.operational_readiness?.health || "WAITING") + " · " + open + " OPEN / " + total + " OBSERVED";
+    if (byId("soc-brain-readout")) byId("soc-brain-readout").textContent = String(brain).toUpperCase();
+    if (byId("soc-open-readout")) byId("soc-open-readout").textContent = String(open);
+    const graph = statusData.knowledge_graph || {};
     const values = {
       "soc-graph-nodes": graph.node_count ?? 0,
       "soc-graph-edges": graph.edge_count ?? 0,
-      "soc-reviewed-cases": status.case_memory?.records ?? 0,
-      "soc-learning-mode": status.intelligence_foundation?.adaptive_learning === "review_only_offline_proposals" ? "REVIEW ONLY" : "LIMITED"
+      "soc-reviewed-cases": statusData.case_memory?.records ?? 0,
+      "soc-learning-mode": statusData.intelligence_foundation?.adaptive_learning === "review_only_offline_proposals" ? "REVIEW ONLY" : "LIMITED"
     };
-    Object.entries(values).forEach(([id, value]) => {
-      const node = byId(id);
-      if (node) node.textContent = String(value);
-    });
-    const deployment = status.rule_deployment || {};
+    Object.entries(values).forEach(([id, value]) => { const node = byId(id); if (node) node.textContent = String(value); });
+    const deployment = statusData.rule_deployment || {};
     const deploymentEnabled = byId("soc-rule-deployment-enabled");
     const deploymentRoot = byId("soc-rule-deployment-root");
     const autoDeploy = byId("soc-rule-auto-deploy");
@@ -270,28 +342,17 @@
     if (suricataSocket && deployment.suricata_socket) suricataSocket.value = deployment.suricata_socket;
     if (suricatasc && deployment.suricatasc_path) suricatasc.value = deployment.suricatasc_path;
     const engineeringStatus = byId("soc-engineering-status");
-    if (engineeringStatus && status.detection_engineering) {
-      engineeringStatus.textContent = JSON.stringify({
-        detection_engineering: status.detection_engineering,
-        rule_deployment: status.rule_deployment || {deployment_enabled:false}
-      }, null, 2);
-    }
+    if (engineeringStatus && statusData.detection_engineering) engineeringStatus.textContent = JSON.stringify({detection_engineering:statusData.detection_engineering,rule_deployment:deployment}, null, 2);
     const detectionStatus = byId("soc-detection-status");
-    if (detectionStatus && status.detection_intelligence) {
-      detectionStatus.textContent = JSON.stringify({
-        detection: status.detection_intelligence,
-        endpoint_telemetry: status.endpoint_telemetry || {available:false}
-      }, null, 2);
-    }
+    if (detectionStatus && statusData.detection_intelligence) detectionStatus.textContent = JSON.stringify({detection:statusData.detection_intelligence,endpoint_telemetry:statusData.endpoint_telemetry || {available:false}}, null, 2);
     const specialistNode = byId("soc-specialist-roles");
     if (specialistNode) {
-      const specialists = status.agent_orchestration?.specialists || [];
-      specialistNode.textContent = specialists.length
-        ? "SPECIALIST ROLES · " + specialists.map(item => item.name).join(" · ").toUpperCase()
-        : "SPECIALIST ROLES · WAITING FOR BACKEND";
+      const specialists = statusData.agent_orchestration?.specialists || [];
+      specialistNode.textContent = specialists.length ? "SPECIALIST ROLES · " + specialists.map(item => item.name).join(" · ").toUpperCase() : "SPECIALIST ROLES · WAITING FOR BACKEND";
     }
+    renderIncidentQueue();
+    renderReadiness(statusData);
   }
-
   function bindNavigation(root) {
     root.querySelectorAll(".soc-nav button").forEach(button => {
       button.addEventListener("click", () => {
@@ -303,8 +364,8 @@
         const target = byId(button.dataset.target);
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 
-        if (button.dataset.target === "soc-triage") byId("altron-investigate-btn")?.focus();
-        if (button.dataset.target === "soc-playbook") byId("altron-task-input")?.focus();
+        if (button.dataset.target === "soc-triage") byId("soc-investigation-id")?.focus();
+        if (button.dataset.target === "soc-playbook") byId("cmdInput")?.focus();
       });
     });
   }
@@ -318,7 +379,7 @@
         button.setAttribute("aria-pressed", "true");
 
         const filter = button.dataset.filter;
-        root.querySelectorAll("#altron-incident-list .altron-incident").forEach(card => {
+        root.querySelectorAll("#soc-incident-slot .altron-incident").forEach(card => {
           const text = card.textContent.toLowerCase();
           const matches = filter === "all" ||
             (filter === "critical" && text.includes("critical")) ||
@@ -395,6 +456,7 @@
   }
 
   function bindDetectionWorkspace() {
+    const send = command => window.altronSendCommand(command);
     byId("soc-endpoint-collect")?.addEventListener("click", () => {
       const output = byId("soc-endpoint-result");
       if (output) output.textContent = "Collecting bounded read-only endpoint metadata…";
@@ -555,7 +617,7 @@
   function bindCopilotActions(root) {
     root.querySelectorAll("[data-prompt]").forEach(button => {
       button.addEventListener("click", () => {
-        const input = byId("altron-task-input");
+        const input = byId("cmdInput");
         if (!input) return;
         input.value = button.dataset.prompt;
         input.focus();
@@ -563,7 +625,7 @@
     });
 
     byId("soc-execute-playbook")?.addEventListener("click", () => {
-      const input = byId("altron-task-input");
+      const input = byId("cmdInput");
       if (!input) return;
       input.value = "Draft a least-disruptive containment playbook for the latest incident. Include evidence, affected scope, approval gates, rollback and verification. Do not execute containment actions.";
       input.focus();
@@ -579,72 +641,56 @@
   }
 
   function assembleCommandCenter() {
-    const tab = byId("tab-altron");
-    const legacy = tab?.querySelector(".altron-command-shell");
-    if (!tab || !legacy || byId(ROOT_ID)) return;
-
+    const page = byId("page-ai");
+    if (!page || byId(ROOT_ID)) return;
+    window.altronSendCommand = command => {
+      if (!command || typeof command !== "object" || typeof command.action !== "string") return false;
+      window._altron_pending_command = JSON.stringify(command);
+      return true;
+    };
+    window.altronOpenDocs = () => {
+      const slot = byId("soc-docs-slot");
+      if (slot) { slot.textContent = "SOC operations runbook: docs/SOC_OPERATIONS_PLAYBOOK.md in the repository."; slot.scrollIntoView({behavior:"smooth",block:"start"}); }
+    };
     const root = document.createElement("div");
     root.id = ROOT_ID;
     root.innerHTML = createMarkup();
-    legacy.insertAdjacentElement("beforebegin", root);
-
-    const statusCard = legacy.querySelector(".altron-status-card");
-    const metrics = legacy.querySelector(".altron-metrics");
-    const brainPanel = legacy.querySelector(".altron-command-bottom > .altron-panel");
-    const sideStack = legacy.querySelector(".altron-side-stack");
-    const docsPanel = legacy.querySelector("article.altron-panel[style*='margin-top']");
-
-    moveExistingNode("altron-incident-list", byId("soc-incident-slot"));
-
-    if (statusCard) {
-      moveExistingNode("altron-master-state", statusCard);
-      moveExistingNode("altron-brain-state", statusCard);
-      moveExistingNode("altron-open-incidents", statusCard);
-      moveExistingNode("altron-total-incidents", statusCard);
-      byId("soc-status-slot").appendChild(statusCard);
-      const heading = statusCard.querySelector("h3");
-      if (heading) heading.textContent = "LIVE DEFENCE STATUS";
-    }
-
-    if (metrics) byId("soc-metrics-slot").appendChild(metrics);
-    if (brainPanel) {
-      brainPanel.id = "soc-triage";
-      byId("soc-brain-controls").appendChild(brainPanel);
-    }
-    if (sideStack) byId("soc-side-controls").appendChild(sideStack);
-    if (docsPanel) byId("soc-docs-slot").appendChild(docsPanel);
-
-    legacy.remove();
-
+    page.appendChild(root);
     const image = root.querySelector(".soc-core-image");
     const fallback = root.querySelector(".soc-core-fallback");
-    image.addEventListener("error", () => {
-      image.hidden = true;
-      fallback.style.display = "grid";
-    }, { once: true });
-    image.src = LOGO_URL;
-
+    if (image) image.hidden = true;
+    if (fallback) fallback.style.display = "grid";
     bindNavigation(root);
     bindIncidentFilters(root);
+    const incidentHost = byId("soc-incident-slot");
+    incidentHost?.addEventListener("click", event => {
+      const investigate = event.target.closest("[data-soc-investigate]");
+      const requestBlock = event.target.closest("[data-soc-request-block]");
+      if (investigate && investigate.dataset.socInvestigate) {
+        window.altronSendCommand({action:"run_investigation",incident_id:investigate.dataset.socInvestigate});
+        const output = byId("soc-investigation-result");
+        if (output) output.textContent = "Submitting a read-only investigation for the selected incident…";
+      } else if (requestBlock && requestBlock.dataset.socRequestBlock) {
+        window.altronSendCommand({action:"request_temp_block",incident_id:requestBlock.dataset.socRequestBlock,actor:"operator",duration_seconds:300});
+        const output = byId("cmdReply");
+        if (output) output.textContent = "Approval request submitted; no firewall action occurs until an operator approves.";
+      }
+    });
     bindCopilotActions(root);
     bindIntelligenceWorkflow();
     bindInvestigationWorkspace();
     bindDetectionWorkspace();
     bindDetectionEngineeringWorkspace();
+    const docs = byId("soc-docs-slot");
+    if (docs) docs.textContent = "Operational documentation is maintained in docs/SOC_OPERATIONS_PLAYBOOK.md.";
+    if (window.SOC?.on) {
+      window.SOC.on("ultron", updateStatusReadouts);
+      window.SOC.on("tasks", updateStatusReadouts);
+      window.SOC.on("approvals", updateStatusReadouts);
+    }
     updateStatusReadouts();
-
-    const observer = new MutationObserver(updateStatusReadouts);
-    ["altron-master-state", "altron-brain-state", "altron-open-incidents", "altron-total-incidents"]
-      .forEach(id => {
-        const node = byId(id);
-        if (node) observer.observe(node, {
-          childList: true,
-          characterData: true,
-          subtree: true
-        });
-      });
+    window._altron_pending_command = JSON.stringify({action:"list_approvals"});
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", assembleCommandCenter, { once: true });
   } else {

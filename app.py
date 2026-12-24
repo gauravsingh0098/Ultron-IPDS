@@ -1290,10 +1290,12 @@ class IPDSWindow(QMainWindow):
         self.altron_agent = UltronMultiAgentOrchestrator(self.sentinel_settings.get, [
             AgentTool("get_capabilities", "Read ULTRON capabilities and current incident counters.",
                       lambda args: self.altron_brain.status()),
-            AgentTool("list_recent_incidents", "List recent persisted incidents.",
-                      lambda args: self.altron_brain.list_incidents(
+            AgentTool("list_recent_incidents", "List recent persisted incidents or run bounded read-only threat hunting when query is supplied.",
+                      lambda args: self.altron_brain.threat_hunt(
+                          args["query"], limit=args.get("limit", 50))
+                      if args.get("query") else self.altron_brain.list_incidents(
                           limit=args.get("limit", 10), status=args.get("status")),
-                      optional=("limit", "status")),
+                      optional=("limit", "status", "query")),
             AgentTool("inspect_incident", "Read one persisted incident by its ID.",
                       lambda args: self.altron_brain.get_incident(args["incident_id"]),
                       required=("incident_id",)),

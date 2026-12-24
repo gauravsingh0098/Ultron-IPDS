@@ -150,6 +150,13 @@ class MultiAgentOrchestratorTests(unittest.TestCase):
         self.assertIn('"name": "analyze_pcap"',model.calls[0][0])
         self.assertNotIn('"name": "lookup_indicator"',model.calls[0][0])
 
+    def test_default_triage_specialist_includes_threat_hunting_requests(self):
+        from altron.agent_runtime import UltronMultiAgentOrchestrator
+        profile = next(item for item in UltronMultiAgentOrchestrator.DEFAULT_PROFILES
+                       if item.name == "triage")
+        self.assertIn("hunt", profile.keywords)
+        self.assertIn("list_recent_incidents", profile.allowed_tools)
+
     def test_rejects_profiles_that_escalate_tool_permissions(self):
         from altron.agent_runtime import SpecialistProfile, UltronMultiAgentOrchestrator
         tools = [AgentTool("status", "Read status", lambda args: {})]

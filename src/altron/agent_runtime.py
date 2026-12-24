@@ -256,7 +256,7 @@ class UltronMultiAgentOrchestrator:
 
     DEFAULT_PROFILES = (
         SpecialistProfile("triage", "Triage specialist: prioritize incidents and explain evidence gaps.",
-                          ("triage", "incident", "alert", "investigate", "severity", "critique"),
+                          ("triage", "incident", "alert", "investigate", "severity", "critique", "hunt"),
                           ("get_capabilities", "list_recent_incidents", "inspect_incident",
                            "investigate_incident", "critique_investigation")),
         SpecialistProfile("forensics", "Forensics specialist: inspect existing evidence and endpoint history.",

@@ -1,6 +1,7 @@
+import threading
 import unittest
 
-from altron.telemetry_adapters import EndpointTelemetryAdapter
+from altron.telemetry_adapters import EndpointTelemetryAdapter, EndpointTelemetryWorker
 
 
 class FakeEndpointIntelligence:
@@ -144,6 +145,60 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
         status = adapter.status()
         self.assertEqual(status["mode"], "operator_triggered_read_only")
         self.assertFalse(status["response_authority"])
+
+
+class EndpointTelemetryWorkerTests(unittest.TestCase):
+    def test_worker_is_opt_in_idempotent_and_stops_cleanly(self):
+        called = threading.Event()
+
+        class FakeAdapter:
+            def collect(self):
+                called.set()
+                return {
+                    "status": "collected",
+                    "platform": "Linux",
+                    "findings": [{"finding_id": "f1"}],
+                    "linked_incidents": [],
+                    "errors": [],
+                    "authority": "advisory_only",
+                }
+
+        worker = EndpointTelemetryWorker(FakeAdapter(), interval_seconds=5)
+        self.assertFalse(worker.status()["running"])
+        started = worker.start()
+        self.assertTrue(started["running"])
+        self.assertTrue(called.wait(2))
+        again = worker.start()
+        self.assertTrue(again["running"])
+        stopped = worker.stop(timeout_seconds=2)
+        self.assertFalse(stopped["running"])
+        self.assertEqual(stopped["cycles"], 1)
+        self.assertEqual(stopped["last_summary"]["findings"], 1)
+        self.assertFalse(stopped["response_authority"])
+        self.assertFalse(stopped["kernel_sensor"])
+        self.assertFalse(stopped["os_service"])
+
+    def test_worker_reports_failures_without_exposing_exception_details(self):
+        called = threading.Event()
+
+        class FailingAdapter:
+            def collect(self):
+                called.set()
+                raise RuntimeError("private telemetry detail")
+
+        worker = EndpointTelemetryWorker(FailingAdapter(), interval_seconds=5)
+        worker.start()
+        self.assertTrue(called.wait(2))
+        status = worker.status()
+        self.assertEqual(status["failures"], 1)
+        self.assertNotIn("private telemetry detail", str(status))
+        worker.stop(timeout_seconds=2)
+
+    def test_worker_rejects_unsafe_poll_intervals(self):
+        for value in (True, 4, 301, "30"):
+            with self.assertRaises(ValueError):
+                EndpointTelemetryWorker(FakeBrain(), interval_seconds=value)
+
 
 
 if __name__ == "__main__":

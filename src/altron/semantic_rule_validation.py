@@ -181,7 +181,7 @@ def validate_suricata_semantics(rule_text: str, positive_pcap: bytes,
     stripped_rule = raw.strip()
     if b"\n" in stripped_rule or not stripped_rule.lower().startswith(b"alert "):
         raise SemanticValidationError("Only one single-line Suricata alert rule is accepted.")
-    if re.search(rb"\b(?:filestore|lua|dataset|replace)\s*:", stripped_rule, re.I):
+    if re.search(rb"\b(?:filestore|lua|dataset|replace)\b", stripped_rule, re.I):
         raise SemanticValidationError("Suricata rules with file, Lua, dataset or replace side effects are unsupported.")
     sid_match = re.search(rb"\bsid\s*:\s*(\d+)\s*;", raw)
     if not sid_match:

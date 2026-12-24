@@ -9,6 +9,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+MAX_MANIFEST_FILE_BYTES = 100_000_000
+MAX_MANIFEST_TOTAL_BYTES = 500_000_000
+
+
 def _safe_summary(value):
     text = str(value or "")
     text = re.sub(
@@ -39,28 +43,36 @@ class EvidenceVault:
         return resolved, relative
 
     @staticmethod
-    def _hash_file(path):
+    def _hash_file(path, max_bytes=MAX_MANIFEST_FILE_BYTES):
         digest, size = hashlib.sha256(), 0
         with path.open("rb") as fh:
             for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-                digest.update(chunk)
                 size += len(chunk)
+                if size > max_bytes:
+                    raise ValueError("evidence file exceeds the manifest hashing size limit")
+                digest.update(chunk)
         return digest.hexdigest(), size
 
     def manifest(self, paths, case_id=None, collector="ULTRON", notes=""):
         if not isinstance(paths, (list, tuple)):
             raise ValueError("Evidence paths must be a list.")
         entries = []
+        total_hashed_bytes = 0
         for raw in list(paths)[:100]:
             try:
                 resolved, relative = self._resolve_file(raw)
                 before = resolved.stat()
-                digest, size = self._hash_file(resolved)
+                if before.st_size > MAX_MANIFEST_FILE_BYTES:
+                    raise ValueError("evidence file exceeds the manifest hashing size limit")
+                if total_hashed_bytes + before.st_size > MAX_MANIFEST_TOTAL_BYTES:
+                    raise ValueError("manifest total hashing budget would be exceeded")
+                digest, size = self._hash_file(resolved, MAX_MANIFEST_FILE_BYTES)
                 after = resolved.stat()
                 if (before.st_size, before.st_mtime_ns, before.st_ino) != (
                     after.st_size, after.st_mtime_ns, after.st_ino
                 ) or size != after.st_size:
                     raise OSError("file changed while it was being hashed")
+                total_hashed_bytes += size
                 entries.append({
                     "path": str(relative),
                     "status": "hashed",
@@ -86,6 +98,11 @@ class EvidenceVault:
             "notes": str(notes or "")[:500],
             "algorithm": "SHA-256",
             "entries": entries,
+            "limits": {
+                "max_files": 100,
+                "max_file_bytes": MAX_MANIFEST_FILE_BYTES,
+                "max_total_bytes": MAX_MANIFEST_TOTAL_BYTES,
+            },
             "integrity_note": "Hashes support integrity verification; they do not prove authenticity or maliciousness.",
         }
         target = self.root / ("manifest-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + ".json")
@@ -114,7 +131,7 @@ class EvidenceVault:
                 continue
             try:
                 evidence, relative = self._resolve_file(entry.get("path", ""))
-                digest, size = self._hash_file(evidence)
+                digest, size = self._hash_file(evidence, MAX_MANIFEST_FILE_BYTES)
                 checks.append({
                     "path": str(relative),
                     "valid": digest == entry.get("sha256") and size == entry.get("size_bytes"),

@@ -58,7 +58,7 @@ from altron.protection import ProtectionPlanner
 from altron.redteam import RedTeamScope, PassiveWebAssessment
 from altron.threat_intel import ThreatIntelStore
 from altron.assistant import AltronTaskAssistant
-from altron.network_policy import is_protected_address
+from altron.network_policy import is_protected_address, is_public_unicast_address
 from altron.firewall import IPBlocker
 from altron.agent_runtime import AgentTool, UltronAgentRuntime
 from altron.action_approvals import ActionApprovalService
@@ -837,6 +837,8 @@ class ResponseEngine:
         Invalid addresses and failures reading the policy fail closed: they are
         never considered safe candidates for an automatic block.
         """
+        if not is_public_unicast_address(ip):
+            return True
         try:
             configured = self._protected_networks()
         except Exception as exc:

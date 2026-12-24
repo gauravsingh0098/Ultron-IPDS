@@ -41,12 +41,13 @@ class FirewallAdapterTests(unittest.TestCase):
             subprocess.CompletedProcess([], 1),
             subprocess.CalledProcessError(1, ["iptables", "-I", "OUTPUT"]),
             subprocess.CompletedProcess([], 0),
+            subprocess.CompletedProcess([], 0),
         ]
         with patch.object(IPBlocker, "OS", "Linux"), patch(
             "altron.firewall.subprocess.run", side_effect=results
         ) as run:
             self.assertFalse(IPBlocker.block("203.0.113.21"))
-        self.assertEqual(run.call_count, 5)
+        self.assertEqual(run.call_count, 6)
         rollback = run.call_args_list[-1].args[0]
         self.assertEqual(rollback[1:3], ["-D", "INPUT"])
 
@@ -94,15 +95,31 @@ class FirewallAdapterTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0),
             subprocess.CompletedProcess([], 0),
             subprocess.CalledProcessError(1, ["iptables", "-D", "OUTPUT"]),
-            subprocess.CompletedProcess([], 0),
+            subprocess.CompletedProcess([], 0),  # OUTPUT rule still exists
+            subprocess.CompletedProcess([], 1),  # INPUT rule was removed
+            subprocess.CompletedProcess([], 0),  # restore INPUT rule
         ]
         with patch.object(IPBlocker, "OS", "Linux"), patch(
             "altron.firewall.subprocess.run", side_effect=results
         ) as run:
             self.assertFalse(IPBlocker.unblock("203.0.113.23"))
-        self.assertEqual(run.call_count, 5)
+        self.assertEqual(run.call_count, 7)
         restore = run.call_args_list[-1].args[0]
         self.assertEqual(restore[1:4], ["-I", "INPUT", "1"])
+
+    def test_firewall_commands_are_bounded_and_timed_out_add_is_rolled_back(self):
+        results = [
+            subprocess.CompletedProcess([], 1),
+            subprocess.TimeoutExpired(["iptables", "-I", "INPUT"], 5),
+            subprocess.CompletedProcess([], 0),
+        ]
+        with patch.object(IPBlocker, "OS", "Linux"), patch(
+            "altron.firewall.subprocess.run", side_effect=results
+        ) as run:
+            self.assertFalse(IPBlocker.block("203.0.113.26"))
+        self.assertEqual(run.call_count, 3)
+        self.assertTrue(all(call.kwargs["timeout"] == 5 for call in run.call_args_list))
+        self.assertEqual(run.call_args_list[-1].args[0][1], "-D")
 
     def test_invalid_address_never_runs_firewall_command(self):
         with patch.object(IPBlocker, "OS", "Linux"), patch(

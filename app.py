@@ -195,7 +195,7 @@ _EVE_ACT_MAP = {
 # Headers safe to include in EVE output (no credentials/tokens)
 _EVE_SAFE_HEADERS = {
     "accept", "accept-encoding", "accept-language",
-    "cache-control", "connection", "origin", "referer",
+    "cache-control", "connection", "origin",
     "x-forwarded-for", "x-real-ip",
 }
 
@@ -221,7 +221,7 @@ def _eve_build_http(http: Optional[dict]) -> Optional[dict]:
         return None
     sec: dict = {}
     if http.get("host"):
-        sec["hostname"] = http["host"]
+        sec["hostname"] = str(http["host"])[:255]
     path = str(http.get("path") or "").split("?", 1)[0].split("#", 1)[0]
     if path:
         sec["url"] = path[:2048]
@@ -233,14 +233,14 @@ def _eve_build_http(http: Optional[dict]) -> Optional[dict]:
     headers = http.get("headers", {})
     ct = headers.get("content-type", "")
     if ct:
-        sec["http_content_type"] = ct
+        sec["http_content_type"] = str(ct)[:256]
     cl = headers.get("content-length", "")
     if cl:
         try:
             sec["length"] = int(cl)
         except ValueError:
             pass
-    safe_h = {k: v for k, v in headers.items() if k.lower() in _EVE_SAFE_HEADERS}
+    safe_h = {str(k).lower(): str(v)[:512] for k, v in headers.items() if str(k).lower() in _EVE_SAFE_HEADERS}
     if safe_h:
         sec["request_headers"] = safe_h
     return sec or None

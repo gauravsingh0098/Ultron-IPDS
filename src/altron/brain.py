@@ -30,10 +30,6 @@ class AltronPolicy:
     def __init__(self, path="config/altron_policy.json"):
         self.path = Path(path)
         self._lock = RLock()
-        self.investigation_engine = InvestigationEngine(
-            self.store, self.evidence_references, self.correlator, self.case_memory
-        )
-        self.detection_intelligence = DetectionIntelligence()
         self._data = {"enabled": False, "automation_level": "assisted",
             "auto_actions": ["MONITOR", "RATE_LIMIT", "TEMP_BLOCK"],
             "protected_ips": list(self.DEFAULT_PROTECTED), "redteam_scope": [],
@@ -147,6 +143,10 @@ class AltronBrain:
                 )
             self.learning_proposals_store = LearningProposalStore(learning_proposal_path)
         self._lock = RLock()
+        self.investigation_engine = InvestigationEngine(
+            self.store, self.evidence_references, self.correlator, self.case_memory
+        )
+        self.detection_intelligence = DetectionIntelligence()
 
     def _audit(self, event):
         self.audit_path.parent.mkdir(parents=True, exist_ok=True)

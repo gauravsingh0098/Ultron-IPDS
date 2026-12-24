@@ -157,15 +157,17 @@ def validate_yara_semantics(rule_text: str, positive_fixture: bytes,
         root = Path(temp)
         rule_path, pos_path, neg_path = root/"candidate.yar", root/"positive.bin", root/"negative.bin"
         rule_path.write_bytes(raw); pos_path.write_bytes(positive_fixture); neg_path.write_bytes(negative_fixture)
-        result = _safe_process([binary, "-w", str(rule_path), str(pos_path), str(neg_path)])
-        output = result.stdout[:MAX_OUTPUT].decode("utf-8", "replace")
-        pos_hit = any(line.split()[0] for line in output.splitlines() if str(pos_path) in line and line.split())
-        neg_hit = any(str(neg_path) in line for line in output.splitlines())
-        passed = result.returncode == 0 and pos_hit and not neg_hit
+        positive_result = _safe_process([binary, "-w", str(rule_path), str(pos_path)])
+        negative_result = _safe_process([binary, "-w", str(rule_path), str(neg_path)])
+        positive_output = positive_result.stdout[:MAX_OUTPUT].decode("utf-8", "replace")
+        negative_output = negative_result.stdout[:MAX_OUTPUT].decode("utf-8", "replace")
+        pos_hit = any(str(pos_path) in line for line in positive_output.splitlines())
+        neg_hit = any(str(neg_path) in line for line in negative_output.splitlines())
+        passed = positive_result.returncode == 0 and negative_result.returncode == 0 and pos_hit and not neg_hit
         return {"valid": passed, "available": True, "engine": "yara",
                 "validation_level": "semantic_fixture", "positive_hit": pos_hit,
-                "negative_hit": neg_hit, "returncode": result.returncode,
-                "output": output, "live_targets_contacted": False,
+                "negative_hit": neg_hit, "returncode": max(positive_result.returncode, negative_result.returncode),
+                "output": (positive_output + "\n" + negative_output)[:MAX_OUTPUT], "live_targets_contacted": False,
                 "deployment_performed": False, "malware_sample_executed": False}
 
 
@@ -211,7 +213,7 @@ def validate_suricata_semantics(rule_text: str, positive_pcap: bytes,
             logdir = root/f"logs-{label}"
             logdir.mkdir()
             capture.write_bytes(pcap)
-            proc = _safe_process([binary, "-q", "-c", str(config), "-S", str(rule_path),
+            proc = _safe_process([binary, "-c", str(config), "-S", str(rule_path),
                                   "-r", str(capture), "-l", str(logdir)], timeout=MAX_TIMEOUT)
             eve = logdir/"eve.json"
             hits = False

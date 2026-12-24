@@ -359,6 +359,34 @@ class AltronBrain:
             "source_coverage": self.detection_intelligence.status().get("source_coverage", []),
         }
 
+    def analyze_provider_audit_export(self, provider, export_kind, document):
+        """Import a bounded AWS/Entra JSON export into advisory telemetry."""
+        from .provider_audit_adapters import ProviderAuditExportAdapter
+
+        adapters = {
+            ("aws", "cloudtrail"): ProviderAuditExportAdapter.parse_aws_cloudtrail,
+            ("entra", "signins"): ProviderAuditExportAdapter.parse_entra_signins,
+            ("entra", "audit"): ProviderAuditExportAdapter.parse_entra_audit,
+        }
+        key = (str(provider or "").strip().lower(), str(export_kind or "").strip().lower())
+        parser = adapters.get(key)
+        if parser is None:
+            raise ValueError("Supported exports are aws/cloudtrail, entra/signins and entra/audit.")
+        imported = parser(document)
+        analysis = (
+            self.analyze_telemetry_batch(imported["events"])
+            if imported["events"] else {
+                "accepted": 0, "rejected": 0, "findings": 0, "results": [],
+                "authority": "advisory_only",
+            }
+        )
+        return {
+            "import": {name: value for name, value in imported.items() if name != "events"},
+            "analysis": analysis,
+            "authority": "advisory_only",
+            "response_actions_performed": False,
+        }
+
     def analyze_sarif_vulnerability_report(
         self, document, *, asset_metadata=None, known_exploited_cves=None
     ):

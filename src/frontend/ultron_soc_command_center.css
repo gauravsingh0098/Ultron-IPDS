@@ -177,3 +177,71 @@
   border-color: #ff7772;
   box-shadow: 0 0 12px rgba(229,56,59,.2);
 }
+
+
+/* Phase 4 detection engineering workspace */
+#tab-altron #ultron-soc-root .soc-engineering-workflow {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid rgba(229,56,59,.3);
+  border-radius: .65rem;
+  background: rgba(16,10,11,.82);
+}
+#tab-altron #ultron-soc-root .soc-engineering-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1rem;
+}
+#tab-altron #ultron-soc-root .soc-engineering-grid section {
+  display: grid;
+  align-content: start;
+  gap: .65rem;
+  min-width: 0;
+}
+#tab-altron #ultron-soc-root .soc-engineering-grid label {
+  display: grid;
+  gap: .3rem;
+  color: #e8dfe0;
+  font-size: .8rem;
+}
+#tab-altron #ultron-soc-root .soc-engineering-grid input,
+#tab-altron #ultron-soc-root .soc-engineering-grid select,
+#tab-altron #ultron-soc-root .soc-engineering-grid textarea {
+  width: 100%;
+  min-width: 0;
+  color: #f8eeee;
+  background: rgba(0,0,0,.42);
+  border: 1px solid rgba(229,56,59,.32);
+  border-radius: .4rem;
+  padding: .55rem;
+  font: .78rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+#tab-altron #ultron-soc-root .soc-engineering-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+#tab-altron #ultron-soc-root .soc-engineering-grid button {
+  justify-self: start;
+  border: 1px solid rgba(229,56,59,.65);
+  border-radius: .4rem;
+  padding: .55rem .8rem;
+  color: #fff;
+  background: linear-gradient(120deg,#762124,#351315);
+  cursor: pointer;
+}
+#tab-altron #ultron-soc-root #soc-engineering-result,
+#tab-altron #ultron-soc-root #soc-engineering-status {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: .8rem;
+  border: 1px solid rgba(229,56,59,.25);
+  border-radius: .45rem;
+  background: rgba(0,0,0,.32);
+  font: .76rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+@media (max-width: 850px) {
+  #tab-altron #ultron-soc-root .soc-engineering-grid { grid-template-columns: 1fr; }
+}

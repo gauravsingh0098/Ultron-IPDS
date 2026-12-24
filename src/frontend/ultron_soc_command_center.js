@@ -31,6 +31,7 @@
       '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
       '    <button type="button" data-target="soc-investigations">Investigations</button>',
       '    <button type="button" data-target="soc-detection">Detection Intelligence</button>',
+      '    <button type="button" data-target="soc-engineering">Rule Engineering</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
@@ -181,6 +182,36 @@
       '      <pre id="soc-detection-result" aria-live="polite">Detection findings and linked incident IDs will appear here.</pre>',
       '    </div>',
       '  </section>',
+      '  <section id="soc-engineering" class="soc-engineering-panel" aria-label="Detection engineering and validation">',
+      '    <div class="soc-panel soc-engineering-workflow">',
+      '      <div class="soc-panel-head"><h2>DETECTION ENGINEERING WORKBENCH</h2><small>VERSIONED · REVIEW-ONLY · NO DEPLOYMENT</small></div>',
+      '      <p>Prepare Sigma, YARA or Suricata candidate text, run bounded structural checks, review and roll back immutable versions. Structural lint is not native-engine validation; approved candidates are export-only.</p>',
+      '      <div class="soc-engineering-grid">',
+      '        <section><h3>CANDIDATE RULE</h3>',
+      '          <label>Rule name<input id="soc-rule-name" maxlength="120" placeholder="Descriptive rule name"></label>',
+      '          <label>Format<select id="soc-rule-format"><option value="sigma">Sigma</option><option value="yara">YARA</option><option value="suricata">Suricata</option></select></label>',
+      '          <label>Candidate rule text<textarea id="soc-rule-content" rows="12" maxlength="65536" spellcheck="false" placeholder="Paste candidate rule text; never paste secrets or production data."></textarea></label>',
+      '          <button type="button" id="soc-rule-create">Save candidate version 1</button>',
+      '          <label>Candidate ID<input id="soc-rule-id" maxlength="64" autocomplete="off" placeholder="Returned candidate UUID"></label>',
+      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-validate">Structural lint</button><button type="button" id="soc-rule-list">List candidates</button></div>',
+      '          <label>Reviewer<input id="soc-rule-reviewer" maxlength="80" value="operator"></label>',
+      '          <label>Review / rollback rationale<input id="soc-rule-rationale" maxlength="500" placeholder="Required review reason"></label>',
+      '          <div class="soc-engineering-actions"><button type="button" id="soc-rule-approve">Approve for export only</button><button type="button" id="soc-rule-reject">Reject</button></div>',
+      '          <label>Earlier version to restore<input id="soc-rule-version" type="number" min="1" max="1000" value="1"></label>',
+      '          <button type="button" id="soc-rule-rollback">Create rollback version</button>',
+      '        </section>',
+      '        <section><h3>OFFLINE REGRESSION FIXTURES</h3>',
+      '          <label>Dataset label<input id="soc-validation-label" maxlength="120" value="operator-fixture-set"></label>',
+      '          <label>Labelled scenarios JSON<textarea id="soc-validation-scenarios" rows="12" spellcheck="false">[{"events":[],"expected_rules":[]}]</textarea></label>',
+      '          <button type="button" id="soc-validation-run">Run offline fixture evaluation</button>',
+      '          <p>Fixture metrics apply to existing built-in behavioural detectors, not pasted Sigma/YARA/Suricata candidate rules. No hosts are contacted, no scans run and no response actions occur.</p>',
+      '          <pre id="soc-engineering-status">Waiting for backend status…</pre>',
+      '        </section>',
+      '      </div>',
+      '      <pre id="soc-engineering-result" aria-live="polite">Candidate rules, validation reports, review records and fixture metrics appear here.</pre>',
+      '      <p>Native rule engines and malware sandbox execution are not yet available. Static artifact metadata inspection is not a malware verdict. Phase 4 remains in progress.</p>',
+      '    </div>',
+      '  </section>',
       '  <section id="soc-docs-slot" class="soc-docs-slot" aria-label="SOC operations documentation"></section>',
       '</main>'
     ].join("");
@@ -208,6 +239,10 @@
       const node = byId(id);
       if (node) node.textContent = String(value);
     });
+    const engineeringStatus = byId("soc-engineering-status");
+    if (engineeringStatus && status.detection_engineering) {
+      engineeringStatus.textContent = JSON.stringify(status.detection_engineering, null, 2);
+    }
     const detectionStatus = byId("soc-detection-status");
     if (detectionStatus && status.detection_intelligence) {
       detectionStatus.textContent = JSON.stringify({
@@ -369,6 +404,66 @@
     });
   }
 
+  function bindDetectionEngineeringWorkspace() {
+    const value = id => byId(id)?.value?.trim() || "";
+    const output = byId("soc-engineering-result");
+    const send = command => {
+      if (output) output.textContent = "Submitting request to the local ULTRON backend…";
+      if (typeof window.altronSendCommand === "function") window.altronSendCommand(command);
+      else if (output) output.textContent = "ULTRON command bridge is not ready.";
+    };
+    byId("soc-rule-create")?.addEventListener("click", () => {
+      if (!value("soc-rule-name") || !value("soc-rule-content")) {
+        if (output) output.textContent = "Provide a rule name and candidate rule text.";
+        return;
+      }
+      send({action:"create_detection_candidate",name:value("soc-rule-name"),
+        format:value("soc-rule-format"),content:value("soc-rule-content"),actor:"operator"});
+    });
+    byId("soc-rule-validate")?.addEventListener("click", () => {
+      if (!value("soc-rule-id")) { if (output) output.textContent = "Enter a candidate ID."; return; }
+      send({action:"validate_detection_candidate",rule_id:value("soc-rule-id"),actor:value("soc-rule-reviewer") || "operator"});
+    });
+    byId("soc-rule-list")?.addEventListener("click", () => send({action:"list_detection_candidates",limit:50}));
+    byId("soc-rule-approve")?.addEventListener("click", () => {
+      if (!value("soc-rule-id") || !value("soc-rule-rationale")) {
+        if (output) output.textContent = "Candidate ID and review rationale are required.";
+        return;
+      }
+      send({action:"review_detection_candidate",rule_id:value("soc-rule-id"),decision:"approve_export",
+        reviewer:value("soc-rule-reviewer") || "operator",rationale:value("soc-rule-rationale")});
+    });
+    byId("soc-rule-reject")?.addEventListener("click", () => {
+      if (!value("soc-rule-id") || !value("soc-rule-rationale")) {
+        if (output) output.textContent = "Candidate ID and review rationale are required.";
+        return;
+      }
+      send({action:"review_detection_candidate",rule_id:value("soc-rule-id"),decision:"reject",
+        reviewer:value("soc-rule-reviewer") || "operator",rationale:value("soc-rule-rationale")});
+    });
+    byId("soc-rule-rollback")?.addEventListener("click", () => {
+      const version = Number(value("soc-rule-version"));
+      if (!value("soc-rule-id") || !value("soc-rule-rationale") || !Number.isInteger(version) || version < 1) {
+        if (output) output.textContent = "Candidate ID, earlier version and rationale are required.";
+        return;
+      }
+      send({action:"rollback_detection_candidate",rule_id:value("soc-rule-id"),
+        target_version:version,reviewer:value("soc-rule-reviewer") || "operator",
+        rationale:value("soc-rule-rationale")});
+    });
+    byId("soc-validation-run")?.addEventListener("click", () => {
+      let scenarios;
+      try { scenarios = JSON.parse(value("soc-validation-scenarios")); }
+      catch (error) { if (output) output.textContent = "Invalid fixture JSON: " + error.message; return; }
+      if (!Array.isArray(scenarios) || scenarios.length < 1 || scenarios.length > 100) {
+        if (output) output.textContent = "Provide between 1 and 100 labelled fixture scenarios.";
+        return;
+      }
+      send({action:"validate_detection_fixtures",scenarios,
+        dataset_label:value("soc-validation-label"),lab_scope:"offline_fixture"});
+    });
+  }
+
   function bindCopilotActions(root) {
     root.querySelectorAll("[data-prompt]").forEach(button => {
       button.addEventListener("click", () => {
@@ -447,6 +542,7 @@
     bindIntelligenceWorkflow();
     bindInvestigationWorkspace();
     bindDetectionWorkspace();
+    bindDetectionEngineeringWorkspace();
     updateStatusReadouts();
 
     const observer = new MutationObserver(updateStatusReadouts);
@@ -504,4 +600,12 @@ window.ingestUltronEndpointTelemetryResult = result => {
 window.ingestUltronIntegrityResult = result => {
   const host = document.getElementById("soc-integrity-result");
   if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+window.ingestUltronEngineeringResult = result => {
+  const host = document.getElementById("soc-engineering-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+  if (result && result.rule_id) {
+    const field = document.getElementById("soc-rule-id");
+    if (field) field.value = result.rule_id;
+  }
 };

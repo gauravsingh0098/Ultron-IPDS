@@ -67,6 +67,7 @@ from altron.host_intel import HostTelemetryCollector
 from altron.threat_intel_providers import VirusTotalProvider
 from altron.endpoint_intel import EndpointEventStore, FileIntegrityMonitor, EndpointIntelligence
 from altron.telemetry_adapters import EndpointTelemetryAdapter
+from altron.detection_engineering import DetectionEngineeringRegistry
 from altron.telemetry_sanitization import payload_metadata, payload_storage_marker, safe_http_path
 
 from PyQt6.QtWidgets import (
@@ -1218,6 +1219,7 @@ class IPDSWindow(QMainWindow):
         self.sentinel_settings = SentinelSettings()
         self.altron_policy = AltronPolicy()
         self.altron_brain = AltronBrain(self.altron_policy)
+        self.altron_detection_engineering = DetectionEngineeringRegistry()
         self.altron_honeypot = HoneyPortManager()
         self.altron_evidence = EvidenceVault()
         self.altron_protection = ProtectionPlanner()
@@ -2323,7 +2325,8 @@ class IPDSWindow(QMainWindow):
                            "pending_approvals": len(self.altron_approvals.list_pending()),
                            "agent_mode": "bounded specialist multi-agent reasoning",
                            "agent_orchestration": self.altron_agent.status(),
-                           "endpoint_telemetry": self.altron_endpoint_adapter.status()})
+                           "endpoint_telemetry": self.altron_endpoint_adapter.status(),
+                           "detection_engineering": self.altron_detection_engineering.status()})
             payload = json.dumps(status, ensure_ascii=True)
             self._js("if(window.ingestAltronStatus)window.ingestAltronStatus(" + payload + ");")
         except Exception as exc:
@@ -2512,6 +2515,40 @@ class IPDSWindow(QMainWindow):
                     command.get("rationale"))
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronLearningProposalResult)window.ingestUltronLearningProposalResult(" + payload + ");")
+            elif action == "create_detection_candidate":
+                result = self.altron_detection_engineering.create_candidate(
+                    command.get("name"), command.get("format"), command.get("content"),
+                    command.get("actor", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "validate_detection_candidate":
+                result = self.altron_detection_engineering.validate_candidate(
+                    command.get("rule_id"), command.get("actor", "operator"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "review_detection_candidate":
+                result = self.altron_detection_engineering.review_candidate(
+                    command.get("rule_id"), command.get("decision"),
+                    command.get("reviewer", "operator"), command.get("rationale"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "rollback_detection_candidate":
+                result = self.altron_detection_engineering.rollback_candidate(
+                    command.get("rule_id"), command.get("target_version"),
+                    command.get("reviewer", "operator"), command.get("rationale"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "list_detection_candidates":
+                result = self.altron_detection_engineering.list_candidates(
+                    command.get("limit", 50), command.get("status"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
+            elif action == "validate_detection_fixtures":
+                result = self.altron_detection_engineering.run_fixture_validation(
+                    command.get("scenarios"), command.get("dataset_label"),
+                    command.get("lab_scope", "offline_fixture"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEngineeringResult)window.ingestUltronEngineeringResult(" + payload + ");")
             else:
                 raise ValueError("Unsupported ULTRON command.")
             self._push_altron_status()

@@ -40,7 +40,7 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
                 self.assertEqual(metrics["true_positive"], 1)
                 self.assertEqual(metrics["false_positive"], 0)
                 self.assertEqual(metrics["false_negative"], 0)
-                self.assertEqual(metrics["true_negative"], 1)
+                self.assertEqual(metrics["true_negative"], 19)
                 self.assertEqual(metrics["precision"], 1.0)
                 self.assertEqual(metrics["recall"], 1.0)
                 self.assertEqual(metrics["false_positive_rate"], 0.0)

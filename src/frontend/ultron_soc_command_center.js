@@ -684,4 +684,16 @@ window.ingestUltronEngineeringResult = result => {
     const field = document.getElementById("soc-rule-id");
     if (field) field.value = result.rule_id;
   }
+  if (result && typeof result.name === "string") {
+    const field = document.getElementById("soc-rule-name");
+    if (field) field.value = result.name;
+  }
+  if (result && typeof result.content === "string") {
+    const field = document.getElementById("soc-rule-content");
+    if (field) field.value = result.content;
+  }
+  if (result && typeof result.format === "string") {
+    const field = document.getElementById("soc-rule-format");
+    if (field) field.value = result.format;
+  }
 };

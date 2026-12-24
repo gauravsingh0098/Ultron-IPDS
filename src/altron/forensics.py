@@ -31,6 +31,11 @@ class EvidenceVault:
     def __init__(self, root="evidence"):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        if os.name == "posix":
+            try:
+                os.chmod(self.root, 0o700)
+            except OSError:
+                pass
 
     def _resolve_file(self, raw):
         candidate = Path(str(raw))

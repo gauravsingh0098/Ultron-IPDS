@@ -254,6 +254,9 @@ class DetectionEngineeringRegistry:
         with self._connect() as db:
             count=db.execute("SELECT COUNT(*) FROM detection_candidates").fetchone()[0]
             approved=db.execute("SELECT COUNT(*) FROM detection_candidates WHERE status='approved_for_export_only'").fetchone()[0]
+        from .native_rule_validation import NativeRuleValidator
+        engines = NativeRuleValidator.available_engines()
         return {"candidate_count":count,"approved_for_export_only":approved,"formats":sorted(FORMATS),
-                "native_rule_engines_available":False,"deployment_available":False,
-                "malware_sandbox_execution_available":False,"validation_scope":"offline_fixtures_only"}
+                "native_rule_engines_available":all(engines.values()),"native_engines":engines,
+                "deployment_available":False,"malware_sandbox_execution_available":False,
+                "validation_scope":"offline_fixtures_only"}

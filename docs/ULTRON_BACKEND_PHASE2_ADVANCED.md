@@ -2,10 +2,7 @@
 
 ## Relationship to Phase 1
 
-This phase is stacked on the backend/phase-1-intelligence branch and extends its bounded
-PCAP metadata analysis and read-only host inventory. The Phase 1 draft PR must
-be merged before this PR can be merged into main, or the base must be
-retargeted after Phase 1 is integrated.
+Historical implementation note: this document records the Phase 2 capability snapshot. Current implementation status and remaining integration work are tracked in `ULTRON_SUPREME_SOC_ROADMAP.md` and `PHASE0_BACKEND_AUDIT.md`.
 
 ## Bounded TCP stream reconstruction
 

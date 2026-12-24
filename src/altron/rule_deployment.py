@@ -128,8 +128,9 @@ class RuleDeploymentService:
         if (not isinstance(binary, str) or not Path(binary).is_absolute()
                 or not isinstance(socket_path, str) or not Path(socket_path).is_absolute()):
             raise ValueError("Suricata control binary and socket must be absolute paths.")
-        if not Path(binary).is_file() or not Path(socket_path).exists():
-            raise ValueError("Configured Suricata control binary or socket is unavailable.")
+        if (not Path(binary).is_file() or not os.access(binary, os.X_OK)
+                or not Path(socket_path).is_socket()):
+            raise ValueError("Configured Suricata control binary or Unix socket is unavailable.")
         result = self.runner(
             [binary, "-s", socket_path, "-c", "reload-rules"],
             capture_output=True, text=True, timeout=10, check=False,
@@ -194,7 +195,7 @@ class RuleDeploymentService:
                 reload_result = self._suricata_reload(settings)
         except Exception:
             if backup_path:
-                self._atomic_write(target, Path(backup_path).read_bytes())
+                self._atomic_write(target, self._read_regular_file(Path(backup_path)))
             else:
                 target.unlink(missing_ok=True)
             raise

@@ -146,17 +146,180 @@ class LinuxAuthLogAdapter:
         }
 
 
+class WindowsSecurityEventLogAdapter:
+    """Bounded, read-only parser for Windows Security logon events.
+
+    Uses the built-in Windows Event Log API through optional pywin32. Only
+    Event IDs 4624/4625 are normalized; usernames and host names are
+    pseudonymized and raw event records are never retained.
+    """
+
+    MAX_RECORDS = 500
+    MAX_EVENT_AGE_SECONDS = 900
+    SUCCESS_EVENT_ID = 4624
+    FAILURE_EVENT_ID = 4625
+
+    def __init__(self, event_reader=None, clock=None):
+        self.event_reader = event_reader or self._read_windows_events
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    @classmethod
+    def _read_windows_events(cls):
+        if platform.system().lower() != "windows":
+            raise OSError("Windows Event Log is available only on Windows.")
+        try:
+            import win32evtlog
+        except ImportError as exc:
+            raise OSError("Optional pywin32 package is not installed.") from exc
+
+        handle = win32evtlog.OpenEventLog(None, "Security")
+        records = []
+        flags = win32evtlog.EVENTLOG_BACKWARDS_READ | win32evtlog.EVENTLOG_SEQUENTIAL_READ
+        try:
+            while len(records) < cls.MAX_RECORDS:
+                batch = win32evtlog.ReadEventLog(handle, flags, 0)
+                if not batch:
+                    break
+                remaining = cls.MAX_RECORDS - len(records)
+                records.extend(batch[:remaining])
+                if len(batch) >= remaining:
+                    break
+        finally:
+            win32evtlog.CloseEventLog(handle)
+        return records
+
+    @staticmethod
+    def _timestamp(value):
+        try:
+            if hasattr(value, "isoformat"):
+                parsed = value
+            else:
+                parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.astimezone()
+            return parsed.astimezone(timezone.utc)
+        except (TypeError, ValueError, OverflowError, OSError):
+            return None
+
+    @staticmethod
+    def _field(inserts, index):
+        try:
+            value = inserts[index]
+        except (IndexError, TypeError):
+            return ""
+        return str(value or "").strip()[:256]
+
+    def collect(self, host_id=None):
+        if platform.system().lower() != "windows":
+            return {
+                "available": False, "events": [], "records_read": 0,
+                "reason": "Windows Security Event Log adapter is not applicable on this platform.",
+            }
+        try:
+            records = self.event_reader()
+        except Exception as exc:
+            return {
+                "available": False, "events": [], "records_read": 0,
+                "reason": "Windows Security log could not be read: " + type(exc).__name__,
+            }
+
+        now = self.clock()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+        now = now.astimezone(timezone.utc)
+        host_identity = str(host_id or platform.node()).casefold()
+        pseudonymous_host = "host-" + hashlib.sha256(
+            host_identity.encode("utf-8", "replace")
+        ).hexdigest()[:16]
+        events = []
+        skipped = 0
+
+        for record in list(records or [])[:self.MAX_RECORDS]:
+            try:
+                event_id = int(record.EventID) & 0xFFFF
+                if event_id not in {self.SUCCESS_EVENT_ID, self.FAILURE_EVENT_ID}:
+                    continue
+                inserts = getattr(record, "StringInserts", None) or ()
+                # Event 4624 and 4625 share the target account and logon type
+                # positions, while the source address is at index 18/19.
+                username = self._field(inserts, 5)
+                domain = self._field(inserts, 6)
+                logon_index = 8 if event_id == self.SUCCESS_EVENT_ID else 10
+                address_index = 18 if event_id == self.SUCCESS_EVENT_ID else 19
+                logon_type = self._field(inserts, logon_index)
+                address = self._field(inserts, address_index)
+                if not username or username in {"-", "ANONYMOUS LOGON"}:
+                    skipped += 1
+                    continue
+
+                observed = self._timestamp(getattr(record, "TimeGenerated", None))
+                if observed is None:
+                    skipped += 1
+                    continue
+                age = (now - observed).total_seconds()
+                if age > self.MAX_EVENT_AGE_SECONDS or age < -60:
+                    skipped += 1
+                    continue
+
+                source_ip = None
+                if address and address not in {"-", "127.0.0.1", "::1"}:
+                    try:
+                        source_ip = str(ipaddress.ip_address(address))
+                    except ValueError:
+                        source_ip = None
+
+                try:
+                    logon_type_number = int(logon_type)
+                except (TypeError, ValueError):
+                    logon_type_number = 0
+                remote = logon_type_number in {3, 10}
+                outcome = "success" if event_id == self.SUCCESS_EVENT_ID else "failure"
+                record_number = str(getattr(record, "RecordNumber", "") or "")
+                identity_value = (domain + "\\" + username).casefold()
+                fingerprint = hashlib.sha256(
+                    (record_number + ":" + str(event_id) + ":" + observed.isoformat()).encode("utf-8")
+                ).hexdigest()
+                events.append({
+                    "event_id": "winevent-" + fingerprint[:24],
+                    "event_type": "authentication",
+                    "observed_at": observed.isoformat(),
+                    "host_id": pseudonymous_host,
+                    "source": "windows_security_log",
+                    "source_type": "identity",
+                    "parse_quality": 90,
+                    "identity_ref": "identity-" + hashlib.sha256(
+                        identity_value.encode("utf-8", "replace")
+                    ).hexdigest()[:16],
+                    "source_ip": source_ip,
+                    "outcome": outcome,
+                    "remote": remote,
+                    "action": "remote_logon" if remote else "login",
+                })
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                skipped += 1
+
+        return {
+            "available": True,
+            "events": events,
+            "records_read": min(len(records or []), self.MAX_RECORDS),
+            "events_parsed": len(events),
+            "events_skipped": skipped,
+            "source": "windows_security_log",
+        }
+
+
 class EndpointTelemetryAdapter:
     MAX_PROCESS_EVENTS = 250
     MAX_SOCKET_EVENTS = 250
 
     def __init__(self, endpoint_intel, brain, host_name=None, platform_name=None,
-                 auth_log=None):
+                 auth_log=None, windows_auth_log=None):
         self.endpoint_intel = endpoint_intel
         self.brain = brain
         self.host_name = host_name or platform.node
         self.platform_name = platform_name or platform.system
         self.auth_log = auth_log or LinuxAuthLogAdapter()
+        self.windows_auth_log = windows_auth_log or WindowsSecurityEventLogAdapter()
 
     def analyze_ipds_alert(self, packet, alert):
         """Forward one existing IPDS alert's network metadata into shared detections."""
@@ -187,7 +350,11 @@ class EndpointTelemetryAdapter:
             "socket_limit": self.MAX_SOCKET_EVENTS,
             "process_names_only": True,
             "socket_metadata_only": True,
-            "authentication_mode": "read_only_linux_auth_log_if_available" if platform_id == "linux" else "provider_feed_required",
+            "authentication_mode": (
+                "read_only_linux_auth_log_if_available" if platform_id == "linux" else
+                "read_only_windows_security_log_if_available" if platform_id == "windows" else
+                "provider_feed_required"
+            ),
             "response_authority": False,
         }
 
@@ -224,10 +391,15 @@ class EndpointTelemetryAdapter:
                 except (ValueError, TypeError, KeyError) as exc:
                     errors.append({"source": "process", "reason": str(exc)[:160]})
 
-        auth_scan = self.auth_log.collect(host_id=host_id) if platform_id == "linux" else {
-            "available": False, "events": [], "lines_read": 0,
-            "reason": "No native Windows Security Event Log adapter is configured.",
-        }
+        if platform_id == "linux":
+            auth_scan = self.auth_log.collect(host_id=host_id)
+        elif platform_id == "windows":
+            auth_scan = self.windows_auth_log.collect(host_id=host_id)
+        else:
+            auth_scan = {
+                "available": False, "events": [], "records_read": 0,
+                "reason": "No native authentication log adapter is configured for this platform.",
+            }
         auth_events = 0
         for event in auth_scan.get("events", [])[:self.MAX_PROCESS_EVENTS]:
             try:
@@ -287,6 +459,7 @@ class EndpointTelemetryAdapter:
             "authentication_scan": {
                 "available": bool(auth_scan.get("available")),
                 "lines_read": int(auth_scan.get("lines_read", 0) or 0),
+                "records_read": int(auth_scan.get("records_read", 0) or 0),
                 "events_parsed": int(auth_scan.get("events_parsed", 0) or 0),
                 "events_skipped_outside_window": int(
                     auth_scan.get("events_skipped_outside_window", 0) or 0),
@@ -306,7 +479,7 @@ class EndpointTelemetryAdapter:
             "limitations": [
                 "Process and socket snapshots are point-in-time metadata, not continuous EDR telemetry.",
                 "Linux authentication logs are parsed only when a standard log file is readable; log rotation and retention affect coverage.",
-                "Windows Security Event Log and external identity-provider adapters are not configured.",
+                "Windows Security Event Log collection requires Windows and readable Security log permissions; external identity-provider adapters are not configured.",
                 "Socket inventory does not provide reliable byte direction or transfer volume.",
                 "A process parent relationship is a behavioural signal, not proof of malicious execution.",
             ],

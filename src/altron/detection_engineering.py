@@ -255,8 +255,10 @@ class DetectionEngineeringRegistry:
             count=db.execute("SELECT COUNT(*) FROM detection_candidates").fetchone()[0]
             approved=db.execute("SELECT COUNT(*) FROM detection_candidates WHERE status='approved_for_export_only'").fetchone()[0]
         from .native_rule_validation import NativeRuleValidator
+        from .malware_sandbox import MalwareSandbox
         engines = NativeRuleValidator.available_engines()
+        sandbox = MalwareSandbox.status()
         return {"candidate_count":count,"approved_for_export_only":approved,"formats":sorted(FORMATS),
                 "native_rule_engines_available":all(engines.values()),"native_engines":engines,
                 "deployment_available":False,"malware_sandbox_execution_available":False,
-                "validation_scope":"offline_fixtures_only"}
+                "malware_sandbox":sandbox,"validation_scope":"offline_fixtures_only"}

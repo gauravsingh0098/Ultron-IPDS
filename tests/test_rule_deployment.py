@@ -150,12 +150,67 @@ class RuleDeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symbolic link"):
             self.service.deploy_candidate(approved["rule_id"], "deployer")
 
+    def _ai_validated_candidate(self):
+        item = self.registry.create_candidate("AI deployment candidate", "sigma", SIGMA)
+        native = {
+            "valid": True, "available": True, "engine": "sigma", "validator": "native",
+            "native_engine_executed": True, "deployment_performed": False,
+            "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native):
+            checked = self.registry.validate_candidate_native(item["rule_id"], "tester")
+        self.registry.record_ai_draft_metadata(item["rule_id"], "ai-test", {
+            "provider": "local_ollama", "model": "test-model",
+            "rationale": "Test-only AI provenance.", "mitre_techniques": [],
+        })
+        return checked
+
+    def test_opt_in_auto_deploy_publishes_only_ai_candidate_after_native_validation(self):
+        candidate = self._ai_validated_candidate()
+        self.settings["rule_auto_deploy_enabled"] = True
+        result = self.service.auto_deploy_candidate(candidate["rule_id"])
+        self.assertEqual(result["status"], "deployed")
+        target = (Path(self.settings["rule_deployment_root"]) / "sigma"
+                  / (candidate["rule_id"] + ".yml"))
+        self.assertEqual(target.read_text(encoding="utf-8"), SIGMA.strip())
+
+    def test_auto_deploy_requires_explicit_policy_and_ai_provenance(self):
+        candidate = self._ai_validated_candidate()
+        with self.assertRaisesRegex(RuntimeError, "disabled"):
+            self.service.auto_deploy_candidate(candidate["rule_id"])
+        self.settings["rule_auto_deploy_enabled"] = True
+        manual = self.registry.create_candidate("Manual candidate", "sigma", SIGMA)
+        native = {
+            "valid": True, "available": True, "engine": "sigma", "validator": "native",
+            "native_engine_executed": True, "deployment_performed": False,
+            "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native):
+            self.registry.validate_candidate_native(manual["rule_id"], "tester")
+        with self.assertRaisesRegex(ValueError, "AI-generated"):
+            self.service.auto_deploy_candidate(manual["rule_id"])
+
+    def test_auto_deploy_does_not_apply_ai_provenance_to_a_revised_version(self):
+        candidate = self._ai_validated_candidate()
+        self.registry.revise_candidate(candidate["rule_id"], SIGMA.replace("Deployment test", "Revised"), "operator")
+        native = {
+            "valid": True, "available": True, "engine": "sigma", "validator": "native",
+            "native_engine_executed": True, "deployment_performed": False,
+            "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native):
+            self.registry.validate_candidate_native(candidate["rule_id"], "tester")
+        self.settings["rule_auto_deploy_enabled"] = True
+        with self.assertRaisesRegex(ValueError, "AI-generated"):
+            self.service.auto_deploy_candidate(candidate["rule_id"])
+
     def test_status_reports_approval_and_validation_gates(self):
         status = self.service.status()
         self.assertTrue(status["approval_required"])
         self.assertTrue(status["native_validation_required"])
         self.assertTrue(status["deployment_enabled"])
         self.assertFalse(status["suricata_runtime_reload_enabled"])
+        self.assertFalse(status["auto_deploy_enabled"])
 
 
 if __name__ == "__main__":

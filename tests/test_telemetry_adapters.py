@@ -112,7 +112,7 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
         self.assertEqual(len(auth_events), 1)
         self.assertEqual(auth_events[0]["source"], "windows_security_log")
         self.assertEqual(result["authentication_scan"]["events_analyzed"], 1)
-        self.assertFalse(result.get("response_authority", True))
+        self.assertEqual(result["authority"], "advisory_only")
 
     def test_ipds_alert_bridge_forwards_only_network_metadata(self):
         brain = FakeBrain()

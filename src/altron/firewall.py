@@ -44,16 +44,19 @@ class IPBlocker:
     def _linux_rules(cls, ip: str):
         address = ipaddress.ip_address(ip)
         binary = "ip6tables" if address.version == 6 else "iptables"
+        # A comment marker makes rule ownership explicit. Never remove a
+        # generic DROP rule that may have been created by an administrator.
+        owner = ["-m", "comment", "--comment", "AI-IPDS-ULTRON"]
         return (
             (
-                [binary, "-C", "INPUT", "-s", ip, "-j", "DROP"],
-                [binary, "-I", "INPUT", "1", "-s", ip, "-j", "DROP"],
-                [binary, "-D", "INPUT", "-s", ip, "-j", "DROP"],
+                [binary, "-C", "INPUT", "-s", ip, *owner, "-j", "DROP"],
+                [binary, "-I", "INPUT", "1", "-s", ip, *owner, "-j", "DROP"],
+                [binary, "-D", "INPUT", "-s", ip, *owner, "-j", "DROP"],
             ),
             (
-                [binary, "-C", "OUTPUT", "-d", ip, "-j", "DROP"],
-                [binary, "-I", "OUTPUT", "1", "-d", ip, "-j", "DROP"],
-                [binary, "-D", "OUTPUT", "-d", ip, "-j", "DROP"],
+                [binary, "-C", "OUTPUT", "-d", ip, *owner, "-j", "DROP"],
+                [binary, "-I", "OUTPUT", "1", "-d", ip, *owner, "-j", "DROP"],
+                [binary, "-D", "OUTPUT", "-d", ip, *owner, "-j", "DROP"],
             ),
         )
 

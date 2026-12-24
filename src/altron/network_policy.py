@@ -47,3 +47,19 @@ def is_protected_address(
         ):
             return True
     return False
+
+
+def is_public_unicast_address(value: str) -> bool:
+    """Return True only for globally routable unicast IP addresses."""
+    try:
+        address = ipaddress.ip_address(str(value).strip())
+    except ValueError:
+        return False
+    return (
+        address.is_global
+        and not address.is_multicast
+        and not address.is_unspecified
+        and not address.is_loopback
+        and not address.is_link_local
+        and not address.is_reserved
+    )

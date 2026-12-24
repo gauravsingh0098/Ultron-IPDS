@@ -161,6 +161,7 @@ class EndpointEventStore:
                 "pid": pid,
                 "created_at": created_at[:64],
                 "name": str(item.get("name") or "unknown")[:120],
+                "parent_name": str(item.get("parent_name") or "")[:120],
                 "status": str(item.get("status") or "unknown")[:32],
             }
 
@@ -226,6 +227,7 @@ class EndpointEventStore:
                     events.append(self._append_event(
                         db, observed_at, "process_started", str(item["pid"]),
                         {"pid": item["pid"], "name": item["name"],
+                         "parent_name": item.get("parent_name", ""),
                          "created_at": item["created_at"]},
                     ))
                 for key in ended_keys:
@@ -662,6 +664,20 @@ class EndpointIntelligence:
                 "truncated", "inaccessible_processes", "memory"
             )},
             "process_history": result,
+            "process_observations": [
+                {
+                    "event_id": "process-" + hashlib.sha256(
+                        (str(item.get("pid")) + ":" + str(item.get("created_at"))).encode("utf-8")
+                    ).hexdigest()[:24],
+                    "process_name": str(item.get("name") or "unknown")[:120],
+                    "parent_process": str(item.get("parent_name") or "")[:120],
+                    "status": str(item.get("status") or "unknown")[:32],
+                    "observed_at": str(snapshot.get("collected_at") or _utc_now())[:64],
+                    "created_at": str(item.get("created_at") or "")[:64],
+                }
+                for item in (snapshot.get("processes") or [])[:250]
+                if isinstance(item, dict) and item.get("pid") and item.get("created_at")
+            ],
             "analysis_only": True,
             "privacy": "No command lines, usernames, environment variables, executable paths or file contents are collected.",
         }

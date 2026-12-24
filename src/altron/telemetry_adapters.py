@@ -1,0 +1,310 @@
+"""Read-only, bounded adapters connecting existing host telemetry to ULTRON.
+
+No process execution, packet payload collection, raw log persistence, file-content
+ingestion or response actions are performed. Collection is operator-triggered.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import platform
+import re
+import stat
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+
+class LinuxAuthLogAdapter:
+    """Incremental parser for standard Linux authentication logs."""
+
+    DEFAULT_PATHS = ("/var/log/auth.log", "/var/log/secure")
+    MAX_READ_BYTES = 262144
+    MAX_LINES = 500
+    MAX_EVENT_AGE_SECONDS = 900
+    FAILED = re.compile(
+        r"^([A-Z][a-z]{2} +[0-9]{1,2} +[0-9]{2}:[0-9]{2}:[0-9]{2}).*Failed password for (?:invalid user )?([^ ]+) from ([0-9a-fA-F:.]+) port [0-9]+"
+    )
+    ACCEPTED = re.compile(
+        r"^([A-Z][a-z]{2} +[0-9]{1,2} +[0-9]{2}:[0-9]{2}:[0-9]{2}).*Accepted (?:password|publickey|keyboard-interactive/pam) for ([^ ]+) from ([0-9a-fA-F:.]+) port [0-9]+"
+    )
+
+    def __init__(self, paths=None):
+        self.paths = tuple(str(item) for item in (paths or self.DEFAULT_PATHS))
+        self._cursors = {}
+
+    @staticmethod
+    def _observed_at(value):
+        try:
+            current = datetime.now().astimezone()
+            parsed = datetime.strptime(value, "%b %d %H:%M:%S")
+            parsed = parsed.replace(year=current.year, tzinfo=current.tzinfo)
+            if parsed > current + timedelta(days=1):
+                parsed = parsed.replace(year=current.year - 1)
+            return parsed.astimezone(timezone.utc).isoformat()
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    def collect(self, host_id=None):
+        if platform.system().lower() != "linux":
+            return {"available": False, "events": [], "lines_read": 0,
+                    "reason": "Linux authentication log adapter is not applicable on this platform."}
+        selected = None
+        for raw_path in self.paths[:4]:
+            path = Path(raw_path)
+            try:
+                if path.is_symlink() or not path.is_file():
+                    continue
+                selected = path
+                break
+            except OSError:
+                continue
+        if selected is None:
+            return {"available": False, "events": [], "lines_read": 0,
+                    "reason": "No readable standard Linux authentication log was found."}
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(str(selected), flags)
+            with os.fdopen(fd, "rb") as handle:
+                info = os.fstat(handle.fileno())
+                if not stat.S_ISREG(info.st_mode):
+                    return {"available": False, "events": [], "lines_read": 0,
+                            "reason": "Authentication source is not a regular file."}
+                key = str(selected)
+                cursor = self._cursors.get(key)
+                incremental = bool(cursor and cursor[0] == info.st_ino and cursor[1] <= info.st_size)
+                if incremental:
+                    start = cursor[1]
+                else:
+                    start = max(0, info.st_size - self.MAX_READ_BYTES)
+                handle.seek(start)
+                data = handle.read(self.MAX_READ_BYTES)
+                newline = data.rfind(bytes([10]))
+                if newline < 0:
+                    self._cursors[key] = (info.st_ino, start)
+                    return {"available": True, "events": [], "lines_read": 0,
+                            "truncated": info.st_size - start > self.MAX_READ_BYTES,
+                            "reason": "No complete authentication log lines were available."}
+                complete = data[:newline + 1]
+                consumed = newline + 1
+                if start and not incremental:
+                    first_newline = complete.find(bytes([10]))
+                    complete = complete[first_newline + 1:] if first_newline >= 0 else b""
+                self._cursors[key] = (info.st_ino, start + consumed)
+        except (OSError, ValueError) as exc:
+            return {"available": False, "events": [], "lines_read": 0,
+                    "reason": str(exc)[:160]}
+
+        lines = complete.splitlines()[-self.MAX_LINES:]
+        events = []
+        skipped_stale = 0
+        current_utc = datetime.now(timezone.utc)
+        for index, raw_line in enumerate(lines):
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            match = self.FAILED.search(line)
+            outcome = "failure"
+            if match is None:
+                match = self.ACCEPTED.search(line)
+                outcome = "success"
+            if match is None:
+                continue
+            stamp, identity, address = match.groups()
+            observed_at = self._observed_at(stamp)
+            if not observed_at:
+                skipped_stale += 1
+                continue
+            observed_dt = datetime.fromisoformat(observed_at)
+            age_seconds = (current_utc - observed_dt).total_seconds()
+            if age_seconds > self.MAX_EVENT_AGE_SECONDS or age_seconds < -60:
+                skipped_stale += 1
+                continue
+            fingerprint = hashlib.sha256(str(info.st_ino).encode("ascii") + b":" + str(start).encode("ascii") + b":" + str(index).encode("ascii") + b":" + raw_line).hexdigest()
+            events.append({
+                "event_id": "authlog-" + fingerprint[:24],
+                "event_type": "authentication",
+                "observed_at": observed_at,
+                "host_id": host_id or platform.node(),
+                "source": "linux_auth_log",
+                "source_type": "identity",
+                "parse_quality": 85,
+                "identity_ref": "identity-" + hashlib.sha256(identity.casefold().encode("utf-8", "replace")).hexdigest()[:16],
+                "source_ip": address[:64],
+                "outcome": outcome,
+                "remote": True,
+                "action": "remote_logon" if outcome == "success" else "login",
+            })
+        return {
+            "available": True, "events": events, "lines_read": len(lines),
+            "events_parsed": len(events),
+            "events_skipped_outside_window": skipped_stale,
+            "truncated": len(data) >= self.MAX_READ_BYTES,
+            "source": "linux_auth_log",
+        }
+
+
+class EndpointTelemetryAdapter:
+    MAX_PROCESS_EVENTS = 250
+    MAX_SOCKET_EVENTS = 250
+
+    def __init__(self, endpoint_intel, brain, host_name=None, platform_name=None,
+                 auth_log=None):
+        self.endpoint_intel = endpoint_intel
+        self.brain = brain
+        self.host_name = host_name or platform.node
+        self.platform_name = platform_name or platform.system
+        self.auth_log = auth_log or LinuxAuthLogAdapter()
+
+    def analyze_ipds_alert(self, packet, alert):
+        """Forward one existing IPDS alert's network metadata into shared detections."""
+        if not isinstance(packet, dict) or not isinstance(alert, dict):
+            raise ValueError("IPDS packet and alert metadata must be objects.")
+        event = {
+            "event_id": "ipds-" + uuid.uuid4().hex,
+            "event_type": "network",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "host_id": self.host_name(),
+            "source": "ipds_network",
+            "source_type": "network",
+            "parse_quality": 95,
+            "source_ip": packet.get("src"),
+            "destination_ip": packet.get("dst"),
+            "destination_port": packet.get("dport"),
+            "protocol": packet.get("proto", "unknown"),
+        }
+        return self.brain.analyze_telemetry_event(event)
+
+    def status(self) -> dict:
+        platform_id = str(self.platform_name()).lower()[:24]
+        return {
+            "available": True,
+            "mode": "operator_triggered_read_only",
+            "platform": platform_id,
+            "process_limit": self.MAX_PROCESS_EVENTS,
+            "socket_limit": self.MAX_SOCKET_EVENTS,
+            "process_names_only": True,
+            "socket_metadata_only": True,
+            "authentication_mode": "read_only_linux_auth_log_if_available" if platform_id == "linux" else "provider_feed_required",
+            "response_authority": False,
+        }
+
+    def collect(self) -> dict:
+        platform_id = str(self.platform_name()).lower()
+        source = ("windows_endpoint" if platform_id == "windows" else
+                  "linux_endpoint" if platform_id == "linux" else "unknown")
+        host_id = str(self.host_name() or "unknown")[:128]
+        process_scan = self.endpoint_intel.scan_processes(self.MAX_PROCESS_EVENTS)
+        process_events = 0
+        findings = []
+        linked_incidents = []
+        errors = []
+
+        if process_scan.get("snapshot", {}).get("available"):
+            for item in process_scan.get("process_observations", [])[:self.MAX_PROCESS_EVENTS]:
+                event = {
+                    "event_id": item["event_id"],
+                    "event_type": "process",
+                    "observed_at": item.get("observed_at") or item.get("created_at"),
+                    "host_id": host_id,
+                    "source": source,
+                    "source_type": "endpoint",
+                    "parse_quality": 90,
+                    "process_name": item.get("process_name"),
+                    "parent_process": item.get("parent_process"),
+                    "action": "process_observed",
+                }
+                try:
+                    result = self.brain.analyze_telemetry_event(event)
+                    process_events += int(bool(result.get("accepted")))
+                    findings.extend(result.get("findings", []))
+                    linked_incidents.extend(result.get("linked_incidents", []))
+                except (ValueError, TypeError, KeyError) as exc:
+                    errors.append({"source": "process", "reason": str(exc)[:160]})
+
+        auth_scan = self.auth_log.collect(host_id=host_id) if platform_id == "linux" else {
+            "available": False, "events": [], "lines_read": 0,
+            "reason": "No native Windows Security Event Log adapter is configured.",
+        }
+        auth_events = 0
+        for event in auth_scan.get("events", [])[:self.MAX_PROCESS_EVENTS]:
+            try:
+                result = self.brain.analyze_telemetry_event(event)
+                auth_events += int(bool(result.get("accepted")))
+                findings.extend(result.get("findings", []))
+                linked_incidents.extend(result.get("linked_incidents", []))
+            except (ValueError, TypeError, KeyError) as exc:
+                errors.append({"source": "authentication", "reason": str(exc)[:160]})
+
+        network_scan = self.endpoint_intel.network_snapshot(self.MAX_SOCKET_EVENTS)
+        network_events = 0
+        if network_scan.get("available"):
+            for item in network_scan.get("connections", [])[:self.MAX_SOCKET_EVENTS]:
+                remote_ip = item.get("remote_address")
+                remote_port = item.get("remote_port")
+                if not remote_ip or not remote_port:
+                    continue
+                identity = "|".join(str(item.get(key) or "") for key in (
+                    "local_address", "local_port", "remote_address", "remote_port",
+                    "type", "status", "pid",
+                ))
+                event_id = "socket-" + hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
+                event = {
+                    "event_id": event_id,
+                    "event_type": "network",
+                    "observed_at": network_scan.get("collected_at"),
+                    "host_id": host_id,
+                    "source": source,
+                    "source_type": "endpoint",
+                    "parse_quality": 85,
+                    "source_ip": item.get("local_address"),
+                    "destination_ip": remote_ip,
+                    "destination_port": remote_port,
+                    "protocol": item.get("type", "unknown"),
+                }
+                try:
+                    result = self.brain.analyze_telemetry_event(event)
+                    network_events += int(bool(result.get("accepted")))
+                    findings.extend(result.get("findings", []))
+                    linked_incidents.extend(result.get("linked_incidents", []))
+                except (ValueError, TypeError, KeyError) as exc:
+                    errors.append({"source": "network", "reason": str(exc)[:160]})
+
+        unique_findings = {item["finding_id"]: item for item in findings}
+        unique_incidents = {item["incident_id"]: item for item in linked_incidents}
+        return {
+            "status": "collected",
+            "mode": "operator_triggered_read_only",
+            "platform": platform_id[:24],
+            "process_scan": {
+                "available": bool(process_scan.get("snapshot", {}).get("available")),
+                "state": process_scan.get("process_history", {}).get("state", "unavailable"),
+                "observations": len(process_scan.get("process_observations", [])),
+                "events_analyzed": process_events,
+            },
+            "authentication_scan": {
+                "available": bool(auth_scan.get("available")),
+                "lines_read": int(auth_scan.get("lines_read", 0) or 0),
+                "events_parsed": int(auth_scan.get("events_parsed", 0) or 0),
+                "events_skipped_outside_window": int(
+                    auth_scan.get("events_skipped_outside_window", 0) or 0),
+                "events_analyzed": auth_events,
+                "reason": str(auth_scan.get("reason") or "")[:160],
+            },
+            "network_scan": {
+                "available": bool(network_scan.get("available")),
+                "connections_observed": int(network_scan.get("total_connections", 0) or 0),
+                "truncated": bool(network_scan.get("truncated", False)),
+                "events_analyzed": network_events,
+                "reason": str(network_scan.get("reason") or "")[:160],
+            },
+            "findings": list(unique_findings.values())[:50],
+            "linked_incidents": list(unique_incidents.values())[:50],
+            "errors": errors[:20],
+            "limitations": [
+                "Process and socket snapshots are point-in-time metadata, not continuous EDR telemetry.",
+                "Linux authentication logs are parsed only when a standard log file is readable; log rotation and retention affect coverage.",
+                "Windows Security Event Log and external identity-provider adapters are not configured.",
+                "Socket inventory does not provide reliable byte direction or transfer volume.",
+                "A process parent relationship is a behavioural signal, not proof of malicious execution.",
+            ],
+            "authority": "advisory_only",
+        }

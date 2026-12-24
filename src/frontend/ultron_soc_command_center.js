@@ -161,15 +161,20 @@
       '  <section id="soc-detection" class="soc-detection-panel" aria-label="Behavioural detection intelligence">',
       '    <div class="soc-panel soc-detection-workflow">',
       '      <div class="soc-panel-head"><h2>TELEMETRY &amp; BEHAVIOURAL DETECTION</h2><small>EXPLAINABLE · ADVISORY ONLY</small></div>',
-      '      <p>Submit a normalized metadata event from an authorized source adapter. This intake is not a live collector. Do not include usernames, file paths, command lines, packet payloads, credentials or file contents.</p>',
+      '      <p>Collect read-only endpoint metadata, scan explicitly configured integrity roots, or submit normalized identity/cloud/provider events. Do not include usernames, command lines, raw file paths, packet payloads, credentials or file contents.</p>',
       '      <div class="soc-detection-grid">',
       '        <section><h3>NORMALIZED EVENT INTAKE</h3>',
       '          <label>Event JSON<textarea id="soc-detection-event" rows="14" spellcheck="false">{ "event_id": "sample-auth-1", "event_type": "authentication", "host_id": "host-a", "source_ip": "203.0.113.10", "identity_ref": "opaque-identity-reference", "outcome": "failure" }</textarea></label>',
       '          <button type="button" id="soc-detection-submit">Analyze event</button>',
       '        </section>',
       '        <section><h3>SUPPORTED DETECTION FAMILIES</h3>',
-      '          <ul><li>Identity password-spray patterns</li><li>Remote administration and lateral-movement signals</li><li>Ransomware-like file-operation bursts (metadata only)</li><li>Large egress to a new destination and host baseline deviations</li><li>Office-to-script process chains</li><li>Sensitive cloud audit actions</li></ul>',
-      '          <p>Detectors use bounded in-memory windows and conservative thresholds. Restart clears their behavioral baseline. A finding is not proof of compromise and never authorizes a response.</p>',
+      '          <ul><li>Identity password-spray patterns</li><li>Remote administration and lateral-movement signals</li><li>Ransomware-like file-operation bursts (metadata only)</li><li>Large egress to a new destination and host baseline deviations</li><li>Office-to-script process chains</li><li>Sensitive cloud audit actions</li><li>Insider sensitive-data access bursts</li><li>Vulnerability exposure prioritization</li><li>Security-posture regressions</li></ul>',
+      '          <button type="button" id="soc-endpoint-collect">Collect endpoint telemetry</button>',
+      '          <label>Configured integrity paths (one relative path per line)<textarea id="soc-integrity-paths" rows="3" placeholder="etc/important.conf"></textarea></label>',
+      '          <button type="button" id="soc-integrity-scan">Scan configured integrity paths</button>',
+      '          <pre id="soc-endpoint-result" aria-live="polite">Endpoint telemetry has not been collected in this session.</pre>',
+      '          <pre id="soc-integrity-result" aria-live="polite">File-integrity scans require enabled, explicitly allowlisted roots.</pre>',
+      '          <p>Collection is operator-triggered and read-only. Linux auth-log coverage is best-effort; Windows Security Event Log and external provider connectors require separate configuration. Restart clears behavioural baselines. Findings never authorize response.</p>',
       '          <pre id="soc-detection-status">Waiting for backend status…</pre>',
       '        </section>',
       '      </div>',
@@ -205,7 +210,10 @@
     });
     const detectionStatus = byId("soc-detection-status");
     if (detectionStatus && status.detection_intelligence) {
-      detectionStatus.textContent = JSON.stringify(status.detection_intelligence, null, 2);
+      detectionStatus.textContent = JSON.stringify({
+        detection: status.detection_intelligence,
+        endpoint_telemetry: status.endpoint_telemetry || {available:false}
+      }, null, 2);
     }
     const specialistNode = byId("soc-specialist-roles");
     if (specialistNode) {
@@ -319,6 +327,21 @@
   }
 
   function bindDetectionWorkspace() {
+    byId("soc-endpoint-collect")?.addEventListener("click", () => {
+      const output = byId("soc-endpoint-result");
+      if (output) output.textContent = "Collecting bounded read-only endpoint metadata…";
+      send({action:"collect_endpoint_telemetry"});
+    });
+    byId("soc-integrity-scan")?.addEventListener("click", () => {
+      const output = byId("soc-integrity-result");
+      const paths = (byId("soc-integrity-paths")?.value || "").split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+      if (!paths.length || paths.length > 50) {
+        if (output) output.textContent = "Enter between 1 and 50 relative paths under configured integrity roots.";
+        return;
+      }
+      if (output) output.textContent = "Running the explicitly requested integrity scan…";
+      send({action:"scan_endpoint_integrity",paths});
+    });
     byId("soc-detection-submit")?.addEventListener("click", () => {
       const output = byId("soc-detection-result");
       let event;
@@ -328,16 +351,21 @@
         if (output) output.textContent = "Invalid JSON: " + error.message;
         return;
       }
-      if (!event || typeof event !== "object" || Array.isArray(event)) {
-        if (output) output.textContent = "Event must be a JSON object.";
+      if (Array.isArray(event)) {
+        if (!event.length || event.length > 100) {
+          if (output) output.textContent = "Batch must contain between 1 and 100 events.";
+          return;
+        }
+        if (output) output.textContent = "Submitting normalized event batch…";
+        send({action:"ingest_detection_batch",events:event});
+        return;
+      }
+      if (!event || typeof event !== "object") {
+        if (output) output.textContent = "Event must be a JSON object or an array of events.";
         return;
       }
       if (output) output.textContent = "Submitting normalized event for analysis…";
-      if (typeof window.altronSendCommand === "function") {
-        window.altronSendCommand({action:"analyze_detection_event",event});
-      } else if (output) {
-        output.textContent = "ULTRON command bridge is not ready.";
-      }
+      send({action:"analyze_detection_event",event});
     });
   }
 
@@ -467,5 +495,13 @@ window.ingestUltronInvestigationWorkspace = result => {
 
 window.ingestUltronDetectionResult = result => {
   const host = document.getElementById("soc-detection-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+window.ingestUltronEndpointTelemetryResult = result => {
+  const host = document.getElementById("soc-endpoint-result");
+  if (host) host.textContent = JSON.stringify(result, null, 2);
+};
+window.ingestUltronIntegrityResult = result => {
+  const host = document.getElementById("soc-integrity-result");
   if (host) host.textContent = JSON.stringify(result, null, 2);
 };

@@ -74,6 +74,28 @@ class EndpointProcessHistoryTests(unittest.TestCase):
             ]))
             self.assertEqual(malformed["state"], "incomplete")
 
+    def test_endpoint_scan_exposes_sanitized_process_observations_for_detection(self):
+        class FakeHost:
+            def collect_snapshot(self, limit=100):
+                return {
+                    "available": True, "platform": "linux",
+                    "collected_at": "2026-12-24T10:00:00Z",
+                    "processes": [{
+                        "pid": 42, "name": "powershell.exe",
+                        "parent_name": "winword.exe", "status": "running",
+                        "created_at": "2026-12-24T09:59:00Z",
+                    }],
+                }
+        with tempfile.TemporaryDirectory() as directory:
+            store = EndpointEventStore(str(Path(directory) / "endpoint.sqlite3"))
+            result = EndpointIntelligence(FakeHost(), store).scan_processes()
+        observation = result["process_observations"][0]
+        self.assertEqual(observation["process_name"], "powershell.exe")
+        self.assertEqual(observation["parent_process"], "winword.exe")
+        self.assertTrue(observation["event_id"].startswith("process-"))
+        self.assertNotIn("pid", observation)
+        self.assertNotIn("executable_path", str(result))
+
     def test_pid_reuse_is_distinguished_by_creation_time(self):
         with tempfile.TemporaryDirectory() as directory:
             store = EndpointEventStore(str(Path(directory) / "endpoint.sqlite3"))

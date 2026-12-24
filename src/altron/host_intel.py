@@ -91,14 +91,22 @@ class HostTelemetryCollector:
         except Exception:
             total = None
 
-        for process in psutil.process_iter(attrs=["pid", "name", "status", "create_time"]):
+        for process in psutil.process_iter(attrs=["pid", "name", "status", "create_time", "ppid"]):
             if len(processes) >= limit:
                 break
             try:
                 info = process.info
+                parent_name = ""
+                parent_pid = int(info.get("ppid") or 0)
+                if parent_pid > 0:
+                    try:
+                        parent_name = str(psutil.Process(parent_pid).name() or "")[:120]
+                    except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess, OSError):
+                        parent_name = ""
                 processes.append({
                     "pid": int(info.get("pid") or 0),
                     "name": str(info.get("name") or "unknown")[:120],
+                    "parent_name": parent_name,
                     "status": str(info.get("status") or "unknown")[:32],
                     "created_at": (
                         datetime.fromtimestamp(float(info["create_time"]), timezone.utc).isoformat()

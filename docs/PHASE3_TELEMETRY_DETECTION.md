@@ -1,6 +1,6 @@
 # Phase 3 — Telemetry and detection intelligence
 
-**Status: foundational slice validated; Phase 3 remains in progress.**
+**Status: expanded implementation delivered; Phase 3 remains in progress pending provider-specific adapters and deployment validation.**
 
 ## Delivered vertical slice
 
@@ -30,14 +30,31 @@ Findings carry stable rule identifiers, severity, confidence, event references, 
 
 - Only allowlisted event fields are retained. Event IDs, identity references and host labels are pseudonymized before entering the detector window.
 - No usernames, command lines, file paths, file contents, packet payloads, secrets or raw cloud records are accepted into the normalized event.
-- Event history, host baselines and lateral-movement candidates are bounded and process-local. Restart clears the baseline; findings disclose this limitation.
-- Thresholds are conservative starting points, not calibrated production thresholds. Real-world false-positive/false-negative rates have not been measured.
-- The dashboard intake accepts normalized events from an authorized adapter or operator. It is not itself a live authentication, EDR, cloud or filesystem collector.
+- Event history, host baselines, posture trends and lateral-movement candidates are bounded and process-local. Restart clears these behavioural baselines; findings disclose this limitation.
+- Event source, source type, source timestamp and parser-quality score are preserved. Source coverage reports not-seen/stale sources; missing telemetry is not interpreted as clean.
+- Host, asset and identity references are pseudonymized before detector retention. Linux auth-log usernames are hashed before the normalized event is emitted.
+- Data-access analytics use only pseudonymous actor, resource classification, access type and aggregate byte/record counts. They do not collect document names or content.
+- Vulnerability prioritization combines validated CVE syntax, CVSS, asset criticality, internet exposure and a known-exploited flag. The source scanner and patch applicability must still be validated.
+- Thresholds are conservative starting points, not calibrated production thresholds. The evaluator reports TP/FP/FN/TN, precision, recall and false-positive rate only against explicitly labelled deterministic fixtures. Real-world false-positive/false-negative rates have not been measured.
+- The dashboard supports single-event and bounded batch intake for already-normalized identity, cloud, vulnerability and posture records. The app now also has an operator-triggered endpoint collector that reuses the existing psutil process/socket inventory, and a bounded incremental Linux auth-log parser for standard `/var/log/auth.log` or `/var/log/secure` sources. Existing IPDS packet alerts feed destination/source/port/protocol metadata into the same behavioural engine. Configured file-integrity roots can be scanned explicitly from the dashboard; only aggregate change counts enter the detector.
+
+These are not continuous EDR agents. The Linux auth parser is file-based, incrementally tracks file offsets, skips entries older than 15 minutes to avoid treating historical backfill as a live burst, and depends on local log availability/rotation. Windows process/socket inventory uses the existing psutil collector, but a native Windows Security Event Log adapter is not yet configured. External identity-provider and cloud-provider API connectors are also not included because no provider/account scope has been selected. Provider records can enter through the normalized batch contract.
 - Missing or stale telemetry is not evidence that an attack did not occur.
 - Findings are advisory only. No finding authorizes firewall, process, identity, cloud or recovery actions.
 
 ## Verification
 
-Tests cover event schema validation, field allowlisting, pseudonymization, duplicate handling, password-spray detection, lateral-movement correlation, ransomware-like metadata bursts, egress anomalies, process-chain detection, cloud audit signals and incident/evidence linking. GitHub Actions run [51581310651](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51581310651) passed **196 tests**, Python compilation and dashboard JavaScript syntax checks. This validates the delivered code slice only.
+Tests cover event schema validation, field allowlisting, pseudonymization, duplicate handling, password-spray detection, source-matched lateral-movement correlation, ransomware-like metadata bursts, egress anomalies, process-chain detection, cloud audit signals, insider sensitive-data access bursts, vulnerability prioritization, posture regressions, source provenance, endpoint adapter normalization, incremental Linux auth-log parsing, labelled fixture confusion metrics and incident/evidence linking. GitHub Actions run [51581310651](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51581310651) passed **196 tests**, Python compilation and dashboard JavaScript syntax checks. This validates the delivered code slice only.
 
 Still outstanding for the complete Phase 3 roadmap: live Windows/Linux EDR, authentication, filesystem and cloud audit adapters; insider bulk-read/access analytics; vulnerability prioritization; security-posture trend indicators; broader zero-day behaviour coverage; measured false-positive/false-negative rates; and real platform/source validation. The current dashboard intake is a normalized-event interface, not a live collector. Do not treat Phase 3 as production complete.
+
+
+## Normalized event contract extensions
+
+All events retain `event_id`, `event_type`, `observed_at`, pseudonymized `host_id`, `source`, `source_type` and integer `parse_quality` (0–100). Batch ingestion is limited to 100 events per request.
+
+- `data_access`: `identity_ref`, `access_type`, `resource_class`, `bytes_read`, `record_count`. Findings require repeated or high-volume access to sensitive/restricted resources.
+- `vulnerability`: `cve`, `cvss`, `asset_ref`, `asset_criticality`, `internet_exposed`, `known_exploited`. Prioritization is explainable and advisory.
+- `posture`: `asset_ref`, `asset_criticality`, `posture_score`, `failed_controls`. Regressions are trend indicators, not predictions.
+
+The fixture evaluator returns TP/FP/FN/TN, precision, recall and false-positive rate per rule. Its output is explicitly labelled `labelled_fixture_scenarios_only`.

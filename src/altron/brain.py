@@ -288,15 +288,22 @@ class AltronBrain:
         linked_incidents = []
         for finding in result.get("findings", [])[:10]:
             evidence_refs = []
-            for event_id in finding.get("event_ids", [])[:20]:
+            event_refs = finding.get("event_refs", [])
+            if not event_refs:
+                event_refs = [{"event_id": event_id,
+                               "observed_at": result["event"]["observed_at"],
+                               "source": result["event"].get("source", "unknown")}
+                              for event_id in finding.get("event_ids", [])[:20]]
+            for event_ref in event_refs[:20]:
+                event_id = event_ref.get("event_id", "")
                 reference_id = "event-" + uuid.uuid5(
                     uuid.NAMESPACE_URL, str(event_id)
                 ).hex
                 evidence_refs.append({
                     "id": reference_id,
                     "kind": "normalized_event",
-                    "source": "detection_intelligence",
-                    "collected_at": result["event"]["observed_at"],
+                    "source": str(event_ref.get("source") or "detection_intelligence")[:48],
+                    "collected_at": str(event_ref.get("observed_at") or result["event"]["observed_at"])[:64],
                     "description": "Metadata-only normalized telemetry event reference.",
                 })
             severity = finding.get("severity", "MEDIUM")
@@ -323,6 +330,34 @@ class AltronBrain:
             "authority": "advisory_only_no_response",
         })
         return result
+
+    def analyze_telemetry_batch(self, events):
+        """Analyze a bounded batch from an authorized identity/cloud/provider adapter."""
+        if not isinstance(events, list) or not events:
+            raise ValueError("Provide a non-empty telemetry event list.")
+        if len(events) > 100:
+            raise ValueError("A telemetry batch is limited to 100 events.")
+        results = []
+        accepted = 0
+        findings = 0
+        rejected = 0
+        for index, event in enumerate(events):
+            try:
+                result = self.analyze_telemetry_event(event)
+                accepted += int(bool(result.get("accepted")))
+                findings += len(result.get("findings", []))
+                results.append({"index": index, "result": result})
+            except (ValueError, TypeError, KeyError) as exc:
+                rejected += 1
+                results.append({"index": index, "error": str(exc)[:200]})
+        return {
+            "accepted": accepted,
+            "rejected": rejected,
+            "findings": findings,
+            "results": results,
+            "authority": "advisory_only",
+            "source_coverage": self.detection_intelligence.status().get("source_coverage", []),
+        }
 
     def record_action(self, incident_id, action, status, actor="operator", details=None):
         action = str(action).upper()

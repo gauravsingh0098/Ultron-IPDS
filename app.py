@@ -66,6 +66,7 @@ from altron.pcap import PcapAnalyzer
 from altron.host_intel import HostTelemetryCollector
 from altron.threat_intel_providers import VirusTotalProvider
 from altron.endpoint_intel import EndpointEventStore, FileIntegrityMonitor, EndpointIntelligence
+from altron.telemetry_adapters import EndpointTelemetryAdapter
 from altron.telemetry_sanitization import payload_metadata, payload_storage_marker, safe_http_path
 
 from PyQt6.QtWidgets import (
@@ -1228,6 +1229,8 @@ class IPDSWindow(QMainWindow):
             self.altron_endpoint_store, "config/ultron_integrity_roots.json")
         self.altron_endpoint_intel = EndpointIntelligence(
             self.altron_host_intel, self.altron_endpoint_store, self.altron_integrity_monitor)
+        self.altron_endpoint_adapter = EndpointTelemetryAdapter(
+            self.altron_endpoint_intel, self.altron_brain)
         self.altron_threat_provider = VirusTotalProvider()
         self.altron_redteam_scope = RedTeamScope(self.altron_policy.get().get("redteam_scope", []))
         self.altron_redteam = PassiveWebAssessment(self.altron_redteam_scope)
@@ -1765,6 +1768,13 @@ class IPDSWindow(QMainWindow):
         for a in alerts:
             self.metrics.on_alert(a, src_ip=p.get("src",""))
             self.db.save_alert(p, a)
+
+            # Share existing IPDS network alerts with the advisory behavioural detector.
+            try:
+                self.altron_endpoint_adapter.analyze_ipds_alert(p, a)
+            except (ValueError, TypeError, KeyError) as telemetry_exc:
+                log.debug("[ULTRON] Network telemetry normalization skipped: %s",
+                          str(telemetry_exc)[:160])
 
             # ULTRON receives the same real detection event as a structured incident.
             try:
@@ -2312,7 +2322,8 @@ class IPDSWindow(QMainWindow):
                            "threat_intel": "local IOC store",
                            "pending_approvals": len(self.altron_approvals.list_pending()),
                            "agent_mode": "bounded specialist multi-agent reasoning",
-                           "agent_orchestration": self.altron_agent.status()})
+                           "agent_orchestration": self.altron_agent.status(),
+                           "endpoint_telemetry": self.altron_endpoint_adapter.status()})
             payload = json.dumps(status, ensure_ascii=True)
             self._js("if(window.ingestAltronStatus)window.ingestAltronStatus(" + payload + ");")
         except Exception as exc:
@@ -2366,6 +2377,49 @@ class IPDSWindow(QMainWindow):
                 result = self.altron_brain.analyze_telemetry_event(command.get("event"))
                 payload = json.dumps(result, ensure_ascii=True)
                 self._js("if(window.ingestUltronDetectionResult)window.ingestUltronDetectionResult(" + payload + ");")
+            elif action == "ingest_detection_batch":
+                result = self.altron_brain.analyze_telemetry_batch(command.get("events"))
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronDetectionResult)window.ingestUltronDetectionResult(" + payload + ");")
+            elif action == "collect_endpoint_telemetry":
+                result = self.altron_endpoint_adapter.collect()
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronEndpointTelemetryResult)window.ingestUltronEndpointTelemetryResult(" + payload + ");")
+            elif action == "scan_endpoint_integrity":
+                paths = command.get("paths")
+                if isinstance(paths, str):
+                    paths = [item.strip() for item in paths.splitlines() if item.strip()]
+                if not isinstance(paths, list) or not paths:
+                    raise ValueError("Provide relative paths beneath configured integrity roots.")
+                scan = self.altron_endpoint_intel.scan_files(paths[:50])
+                analysis = None
+                changes = scan.get("changes", []) if isinstance(scan, dict) else []
+                if changes:
+                    event_ids = sorted(str(item.get("event_id", "")) for item in changes)
+                    operation = "delete" if all(item.get("event_type") == "file_deleted" for item in changes) else (
+                        "write" if any(item.get("event_type") == "file_modified" for item in changes) else "create")
+                    analysis = self.altron_brain.analyze_telemetry_event({
+                        "event_id": "integrity-" + hashlib.sha256("|".join(event_ids).encode("utf-8")).hexdigest()[:24],
+                        "event_type": "file", "observed_at": changes[-1].get("observed_at"),
+                        "host_id": platform.node(), "source": "file_integrity",
+                        "source_type": "file_integrity", "parse_quality": 95,
+                        "operation": operation, "file_count": len(changes),
+                    })
+                result = {
+                    "available": bool(scan.get("available")),
+                    "enabled": bool(scan.get("enabled")),
+                    "scanned_files": int(scan.get("scanned_files", 0) or 0),
+                    "changes_detected": len(changes),
+                    "complete": bool(scan.get("complete", False)),
+                    "truncated": bool(scan.get("truncated", False)),
+                    "rejected_count": len(scan.get("rejected", [])),
+                    "bytes_hashed": int(scan.get("bytes_hashed", 0) or 0),
+                    "analysis": analysis,
+                    "note": str(scan.get("note") or scan.get("reason") or "No integrity findings.")[:240],
+                    "raw_paths_or_hashes_returned": False,
+                }
+                payload = json.dumps(result, ensure_ascii=True)
+                self._js("if(window.ingestUltronIntegrityResult)window.ingestUltronIntegrityResult(" + payload + ");")
             elif action == "task":
                 if not self.altron_policy.get()["enabled"]:
                     raise ValueError("Enable ULTRON before submitting brain tasks.")

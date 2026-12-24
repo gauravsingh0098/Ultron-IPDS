@@ -1,6 +1,6 @@
 import unittest
 
-from altron.telemetry_sanitization import payload_metadata, payload_storage_marker
+from altron.telemetry_sanitization import payload_metadata, payload_storage_marker, safe_http_path
 
 
 class PayloadSanitizationTests(unittest.TestCase):
@@ -27,6 +27,13 @@ class PayloadSanitizationTests(unittest.TestCase):
         self.assertIn(metadata["payload_sha256"], marker)
         for secret in ("super-secret-token", "private-session", "hunter2", "Authorization"):
             self.assertNotIn(secret, marker)
+
+    def test_http_path_drops_query_and_fragment_secrets(self):
+        self.assertEqual(
+            safe_http_path("/login?token=private#fragment"),
+            "/login",
+        )
+        self.assertEqual(len(safe_http_path("/" + "a" * 3000)), 2048)
 
     def test_bytes_payload_uses_exact_byte_length(self):
         payload = b"\x00\xffsensitive"

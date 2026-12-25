@@ -192,11 +192,14 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                 if not isinstance(actual, str) or not isinstance(value, str):
                     return False
                 try:
-                    return ipaddress.ip_address(actual) in ipaddress.ip_network(value, strict=False)
+                    network = ipaddress.ip_network(value, strict=False)
                 except ValueError as exc:
-                    if "/" in value:
-                        raise SemanticValidationError("Invalid Sigma CIDR value.") from exc
+                    raise SemanticValidationError("Invalid Sigma CIDR value.") from exc
+                try:
+                    address = ipaddress.ip_address(actual)
+                except ValueError:
                     return False
+                return address in network
             if operator in {"gt", "gte", "lt", "lte"}:
                 if (isinstance(actual, bool) or not isinstance(actual, (int, float))
                         or isinstance(value, bool) or not isinstance(value, (int, float))):

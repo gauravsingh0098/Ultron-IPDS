@@ -480,18 +480,20 @@ body[data-page="ai"] th { background: #170307; }
   <h2 class="section-title" id="forensics">Investigation and forensics</h2>
   <div class="grid">
     <article class="glass panel span-5">
-      <header><h3>Forensic timeline</h3></header>
-      <p class="hint">No forensic timeline has been supplied by the backend yet. Evidence and timeline data will appear here when available.</p>
+      <header><h3>Investigation timeline</h3></header>
+      <p class="hint">This SOC view currently receives detection timestamps only. A persisted forensic event timeline is not exposed by the dashboard bridge.</p>
     </article>
     <article class="glass panel span-7">
-      <header><h3>Endpoint process tree</h3></header>
-      <p class="hint">Endpoint process-tree collection is not configured. No process data is being fabricated.</p><h4>Evidence locker</h4><p class="hint">Evidence manifests are stored by the backend; a dashboard evidence-list endpoint is not currently exposed.</p>
+      <header><h3>Endpoint process intelligence</h3></header>
+      <p class="hint">Use ULTRON → Endpoint Intelligence for the connected telemetry and file-integrity workflows. A process-tree history is not currently supplied to this SOC page.</p>
+      <h4>Evidence locker</h4><p class="hint">Evidence references and case artifacts are available in ULTRON investigation workflows. A standalone evidence manifest list is not exposed in this SOC page yet.</p>
     </article>
     <article class="glass panel span-12">
-      <header><h3>Log search</h3>
-        <input id="logSearch" type="search" placeholder="Filter by host, IP or word" aria-label="Filter logs">
+      <header><h3>Observed detection log</h3>
+        <input id="logSearch" type="search" placeholder="Filter by host, IP or event text" aria-label="Filter observed detection logs">
       </header>
-      <pre id="logs" class="logs"></pre>
+      <p class="hint" id="logSummary" role="status" aria-live="polite">Showing recent detection events received during this session.</p>
+      <div class="scroll tall"><table><thead><tr><th>Time</th><th>Host / source</th><th>Observed event</th></tr></thead><tbody id="logs"></tbody></table></div>
     </article>
   </div>
 
@@ -516,7 +518,7 @@ body[data-page="ai"] th { background: #170307; }
       <ul id="blocked" class="blocked"></ul>
     </article>
     <article class="glass panel span-12">
-      <header><h3>Audit trail</h3><span class="hint">Every action by you or the AI</span></header>
+      <header><h3>Session activity log</h3><span class="hint">Actions observed in this dashboard session</span></header>
       <ul id="audit" class="audit"></ul>
     </article>
   </div>
@@ -1116,7 +1118,13 @@ window.Dashboard = (() => {
   function funnel(){$('funnel').innerHTML=`<div><b>${S.alerts.length}</b><span>Captured detections</span></div><p class="hint">Investigation, closure and triage totals are not exposed as verified metrics.</p>`;}
   function hostMap(){$('hostMap').innerHTML='<p class="hint">No endpoint inventory is configured. Local CPU/RAM metrics are shown in the host detail panel.</p>';}
   function hostDetail(){ $('hostName').textContent='Local sensor host'; const d=S.sysmon;$('hostDetail').innerHTML=`<dl class="facts"><dt>CPU</dt><dd>${d.cpu_pct==null?'Unavailable':Math.round(d.cpu_pct)+'%'}</dd><dt>RAM</dt><dd>${d.ram_pct==null?'Unavailable':Math.round(d.ram_pct)+'%'}</dd><dt>Logical cores</dt><dd>${d.cpu_cores??'Unavailable'}</dd><dt>CPU frequency</dt><dd>${d.cpu_freq_ghz??'Unavailable'} GHz</dd><dt>GPU</dt><dd>${d.gpu_name||'Not detected / not configured'}</dd></dl>`; }
-  function logs(){const q=$('logSearch').value.toLowerCase();const rows=S.logs.filter(x=>!q||`${x.host} ${x.line}`.toLowerCase().includes(q));$('logs').textContent=rows.map(x=>`${x.t} ${x.host} ${x.line}`).join('\n')||'No log events received.';}
+  function logs(){
+    const q=$('logSearch').value.trim().toLowerCase();
+    const rows=S.logs.filter(x=>!q||`${x.t} ${x.host} ${x.line}`.toLowerCase().includes(q)).slice(0,200);
+    $('logs').innerHTML=rows.map(x=>`<tr><td><time>${esc(x.t||'Time unavailable')}</time></td><td><code>${esc(x.host||'Source unavailable')}</code></td><td>${esc(x.line||'Event details unavailable')}</td></tr>`).join('')||`<tr><td colspan="3">${S.logs.length?'No events match this search.':'No detection events received during this session.'}</td></tr>`;
+    const summary=$('logSummary');
+    if(summary) summary.textContent=`Showing ${rows.length} of ${S.logs.length} session detection events${q?' matching “'+q+'”':''}. This is not a persisted system-wide log archive.`;
+  }
   function iocs(){$('iocs').innerHTML='<tr><td colspan="3">IOC enrichment is not currently exposed to this dashboard.</td></tr>';}
   function blocked(){$('blocked').innerHTML=S.blocked.map(b=>`<li><div><code>${esc(b.ip)}</code><small>${esc(b.reason)} · ${esc(b.who)}</small></div><button class="btn small" data-unblock="${esc(b.ip)}">Unblock</button></li>`).join('')||'<li>No blocked IPs reported by the backend.</li>';}
   function auditList(){$('audit').innerHTML=S.audit.map(a=>`<li><time>${esc(a.t)}</time><b>${esc(a.who)}</b><span>${esc(a.what)}</span></li>`).join('')||'<li>Backend audit events will appear here when exposed.</li>';}

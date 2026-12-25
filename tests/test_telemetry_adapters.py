@@ -83,6 +83,7 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
                 return {
                     "available": True, "records_read": 2, "events_parsed": 2,
                     "events_skipped": 0,
+                    "channels": {"Security": "available", "System": "available"},
                     "events": [
                         {
                             "event_id": "winevent-test",
@@ -132,6 +133,7 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
         self.assertEqual(process_events[0]["action"], "service_created")
         self.assertEqual(result["authentication_scan"]["events_analyzed"], 2)
         self.assertEqual(result["authentication_scan"]["process_events_analyzed"], 1)
+        self.assertEqual(result["authentication_scan"]["channels"]["System"], "available")
         self.assertEqual(result["authority"], "advisory_only")
 
     def test_ipds_alert_bridge_forwards_only_network_metadata(self):

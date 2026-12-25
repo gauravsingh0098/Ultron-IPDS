@@ -55,9 +55,16 @@ class LinuxAuditLogAdapterTests(unittest.TestCase):
         self.assertEqual(process["action"], "process_start")
         self.assertEqual(file_event["operation"], "delete")
         self.assertEqual(file_event["file_count"], 1)
-        self.assertNotIn("private", str(result["events"]))
-        self.assertNotIn("1000", str(result["events"]))
-        self.assertNotIn("123", str(result["events"]))
+        serialized_events = str(result["events"])
+        self.assertNotIn("private", serialized_events)
+        self.assertNotIn("/usr/bin/python3", serialized_events)
+        self.assertNotIn("/usr/bin/rm", serialized_events)
+        self.assertNotIn("/tmp/private report.txt", serialized_events)
+        event_fields = {key for item in result["events"] for key in item}
+        self.assertFalse(
+            {"uid", "auid", "inode", "file_path", "executable", "command_line"}
+            & event_fields
+        )
         self.assertFalse(result["raw_records_retained"])
 
     def test_incremental_cursor_does_not_reprocess_previous_records(self):

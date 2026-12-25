@@ -723,7 +723,7 @@ class EndpointTelemetryAdapter:
             "socket_metadata_only": True,
             "authentication_mode": (
                 "read_only_linux_auth_log_if_available" if platform_id == "linux" else
-                "read_only_windows_security_log_if_available" if platform_id == "windows" else
+                "read_only_windows_security_and_system_event_logs_if_available" if platform_id == "windows" else
                 "provider_feed_required"
             ),
             "audit_mode": "read_only_linux_auditd_log_if_available" if platform_id == "linux" else "not_applicable",
@@ -887,7 +887,7 @@ class EndpointTelemetryAdapter:
             "limitations": [
                 "Process and socket snapshots are point-in-time metadata, not continuous EDR telemetry.",
                 "Linux authentication and auditd logs are parsed only when the standard files are readable; audit rules, log rotation and retention affect coverage.",
-                "Linux auditd collection reads existing kernel audit records but does not install rules or start the audit service; Windows Security Event Log collection requires Windows and readable Security log permissions.",
+                "Linux auditd collection reads existing kernel audit records but does not install rules or start the audit service; Windows Security/System Event Log collection requires Windows and readable channel permissions.",
                 "Socket inventory does not provide reliable byte direction or transfer volume.",
                 "A process parent relationship is a behavioural signal, not proof of malicious execution.",
             ],

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -142,3 +143,156 @@ class AWSCloudTrailConnector:
             "analysis": analysis, "authority": "advisory_only",
             "response_actions_performed": False,
         }
+
+
+class AWSCloudTrailPollingWorker:
+    """Opt-in in-process CloudTrail poller with bounded windows and clean shutdown.
+
+    The worker is inert until start() is called. It keeps only an in-memory
+    watermark and summary metadata; credentials and raw CloudTrail records are
+    never persisted. Collection remains advisory and read-only.
+    """
+
+    MIN_INTERVAL_SECONDS = 60
+    MAX_INTERVAL_SECONDS = 3600
+    MAX_INITIAL_LOOKBACK_MINUTES = 1440
+    MAX_OVERLAP_SECONDS = 600
+
+    def __init__(self, connector: AWSCloudTrailConnector, brain: Any, *,
+                 interval_seconds: int = 300, initial_lookback_minutes: int = 15,
+                 overlap_seconds: int = 120, clock=None):
+        if not isinstance(connector, AWSCloudTrailConnector):
+            raise TypeError("connector must be an AWSCloudTrailConnector.")
+        if not callable(getattr(brain, "analyze_telemetry_batch", None)):
+            raise TypeError("brain must provide analyze_telemetry_batch().")
+        if (isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int)
+                or not self.MIN_INTERVAL_SECONDS <= interval_seconds <= self.MAX_INTERVAL_SECONDS):
+            raise ValueError("interval_seconds must be between 60 and 3600.")
+        if (isinstance(initial_lookback_minutes, bool)
+                or not isinstance(initial_lookback_minutes, int)
+                or not 1 <= initial_lookback_minutes <= self.MAX_INITIAL_LOOKBACK_MINUTES):
+            raise ValueError("initial_lookback_minutes must be between 1 and 1440.")
+        if (isinstance(overlap_seconds, bool) or not isinstance(overlap_seconds, int)
+                or not 0 <= overlap_seconds <= self.MAX_OVERLAP_SECONDS):
+            raise ValueError("overlap_seconds must be between 0 and 600.")
+        self.connector = connector
+        self.brain = brain
+        self.interval_seconds = interval_seconds
+        self.initial_lookback_minutes = initial_lookback_minutes
+        self.overlap_seconds = overlap_seconds
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self._lock = threading.RLock()
+        self._collect_lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._last_successful_end = None
+        self._collections = 0
+        self._failures = 0
+        self._last_attempt_at = ""
+        self._last_success_at = ""
+        self._last_error_type = ""
+        self._last_summary = {}
+
+    def collect_once(self) -> dict:
+        """Collect one bounded window; advances the watermark only on success."""
+        with self._collect_lock:
+            now = self.clock()
+            if not isinstance(now, datetime) or now.tzinfo is None:
+                raise ValueError("Polling clock must return a timezone-aware datetime.")
+            end = now.astimezone(timezone.utc) - timedelta(minutes=1)
+            with self._lock:
+                previous_end = self._last_successful_end
+            if previous_end is None:
+                start = end - timedelta(minutes=self.initial_lookback_minutes)
+            else:
+                start = previous_end - timedelta(seconds=self.overlap_seconds)
+            if start >= end:
+                raise ValueError("Polling clock has not advanced beyond the last collection window.")
+            result = self.connector.analyze(
+                self.brain, start_time=start, end_time=end
+            )
+            collection = result.get("collection", {})
+            analysis = result.get("analysis", {})
+            summary = {
+                "provider": "aws_cloudtrail",
+                "pages_read": int(collection.get("pages_read", 0)),
+                "accepted": int(collection.get("accepted", 0)),
+                "rejected": int(collection.get("rejected", 0)),
+                "findings": int(analysis.get("findings", 0)),
+                "truncated": collection.get("truncated") is True,
+                "authority": "advisory_only",
+                "response_actions_performed": False,
+            }
+            with self._lock:
+                self._last_successful_end = end
+                self._collections += 1
+                self._last_success_at = datetime.now(timezone.utc).isoformat()
+                self._last_attempt_at = self._last_success_at
+                self._last_error_type = ""
+                self._last_summary = summary
+            return result
+
+    def _run(self):
+        while not self._stop_event.is_set():
+            try:
+                self.collect_once()
+            except Exception as exc:
+                with self._lock:
+                    self._failures += 1
+                    self._last_attempt_at = datetime.now(timezone.utc).isoformat()
+                    self._last_error_type = type(exc).__name__
+                    self._last_summary = {
+                        "status": "collection_error",
+                        "authority": "advisory_only",
+                        "response_actions_performed": False,
+                    }
+            if self._stop_event.wait(self.interval_seconds):
+                break
+
+    def start(self) -> dict:
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return self.status()
+            self._stop_event = threading.Event()
+            self._thread = threading.Thread(
+                target=self._run, name="ultron-aws-cloudtrail", daemon=True
+            )
+            self._thread.start()
+        return self.status()
+
+    def stop(self, timeout_seconds: int = 10) -> dict:
+        if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int)
+                or not 0 <= timeout_seconds <= 30):
+            raise ValueError("timeout_seconds must be between 0 and 30.")
+        with self._lock:
+            thread = self._thread
+            if thread is None:
+                return self.status()
+            self._stop_event.set()
+        if thread is not threading.current_thread():
+            thread.join(timeout_seconds)
+        result = self.status()
+        result["stop_timed_out"] = bool(thread.is_alive())
+        return result
+
+    def status(self) -> dict:
+        with self._lock:
+            running = bool(self._thread and self._thread.is_alive())
+            return {
+                "running": running,
+                "enabled": running,
+                "mode": "opt_in_read_only_cloudtrail_polling",
+                "interval_seconds": self.interval_seconds,
+                "initial_lookback_minutes": self.initial_lookback_minutes,
+                "overlap_seconds": self.overlap_seconds,
+                "collections": self._collections,
+                "failures": self._failures,
+                "last_attempt_at": self._last_attempt_at,
+                "last_success_at": self._last_success_at,
+                "last_error_type": self._last_error_type,
+                "last_summary": dict(self._last_summary),
+                "authority": "advisory_only",
+                "response_actions_available": False,
+                "credentials_persisted": False,
+                "raw_records_persisted": False,
+            }

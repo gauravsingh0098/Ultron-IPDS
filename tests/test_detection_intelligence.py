@@ -139,7 +139,7 @@ class DetectionIntelligenceTests(unittest.TestCase):
     def test_windows_service_creation_is_a_reviewable_persistence_signal(self):
         result = self.engine.analyze(self.event(
             "service-created", "process", process_name="service",
-            action="service_created", source="windows_security_log",
+            action="service_created", source="windows_system_log",
             source_type="endpoint"))
         finding = next(item for item in result["findings"]
                        if item["rule_id"] == "ULTRON.PERSISTENCE.SERVICE_CREATED")

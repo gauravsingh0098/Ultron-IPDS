@@ -876,6 +876,7 @@ class EndpointTelemetryAdapter:
                     auth_scan.get("events_skipped_outside_window", 0) or 0),
                 "events_analyzed": auth_events,
                 "process_events_analyzed": auth_process_events,
+                "channels": auth_scan.get("channels", {}),
                 "reason": str(auth_scan.get("reason") or "")[:160],
             },
             "audit_scan": {

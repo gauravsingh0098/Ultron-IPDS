@@ -83,7 +83,7 @@ Implemented:
 - Restricted Sigma semantic evaluator with multiple selectors, boolean
   `and/or/not`, parentheses, `1/N/all of selector*` and `1/all of them`
   quantifiers, scalar/list matching, flat and nested dotted JSON fields, CIDR,
-  exists, numeric comparisons and the safe `windash` modifier, plus
+  exists, numeric comparisons, `cased` matching and the safe `windash` modifier, plus
   duplicate-YAML-key rejection.
   Unsupported syntax is rejected, not approximated.
 - YARA and Suricata semantic fixture scans require the explicit disposable

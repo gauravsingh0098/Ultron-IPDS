@@ -85,8 +85,9 @@ Install the optional runtime dependency with `pip install "boto3>=1.34"`.
 The backend also provides `AWSCloudTrailPollingWorker` and the explicit
 operator command `python scripts/run_aws_cloudtrail.py`. The worker is inert
 until started, polls bounded windows, overlaps the previous successful window
-to account for event delivery delay, and advances its in-memory watermark only
-after a successful collection. It stops cleanly and reports bounded status
+to account for event delivery delay, uses stable CloudTrail event identities
+for overlap deduplication, and advances its in-memory watermark only after a
+successful collection. It stops cleanly and reports bounded status
 metadata without exposing credentials or raw provider records.
 
 Examples:

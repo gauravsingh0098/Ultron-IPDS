@@ -37,7 +37,7 @@ class LabSimulationPlannerTests(unittest.TestCase):
         self.clock_value[0] += timedelta(minutes=2)
         report = self.planner.run_offline_regression_gate(plan)
         self.assertTrue(report["passed"])
-        self.assertEqual(report["scenario_count"], 20)
+        self.assertEqual(report["scenario_count"], 22)
         self.assertFalse(report["live_target_contacted"])
         self.assertFalse(report["network_actions_performed"])
 

@@ -73,6 +73,7 @@ class SuricataEVEAdapterTests(unittest.TestCase):
             eve_alert(timestamp="2026-12-25T07:00:00"),
             eve_alert(alert={"signature_id": 1.5, "severity": 1}),
             eve_alert(alert={"signature_id": 1, "severity": 4}),
+            eve_alert(alert={"signature_id": 123}),
             eve_alert(dest_port=65536),
         ]
         result = SuricataEVEAdapter.parse("\n".join(map(json.dumps, bad_records)))

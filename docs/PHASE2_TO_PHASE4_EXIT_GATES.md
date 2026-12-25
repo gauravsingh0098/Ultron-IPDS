@@ -100,8 +100,9 @@ Implemented:
 
 **Remaining Phase 4 gates:**
 
-1. Owner-submitted Sigma, YARA and Suricata workflow_dispatch candidates and
-   manual report/artifact retrieval verification.
+1. Owner-submitted representative Sigma, YARA and Suricata candidates.
+   The harmless synthetic self-test candidates passed and all three artifacts
+   were downloaded and inspected; this does not replace owner-rule validation.
 2. Continue extending the restricted Sigma subset (now including nested dotted
    JSON fields, `cased` and `windash`) and validate representative operational
    rules. The offline Suricata EVE parser is implemented; verify field coverage

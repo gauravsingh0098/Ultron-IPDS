@@ -295,6 +295,7 @@ class DetectionEngineeringRegistry:
             and report.get("candidate_sha256") == item["content_sha256"]
             and report.get("candidate_version") == item["version"]
             and report.get("validation_level") == "semantic_fixture"
+            and bool(re.fullmatch(r"[0-9a-f]{64}", str(report.get("fixture_sha256", ""))))
             and report.get("available") is True
             and report.get("valid") is True
         )
@@ -346,6 +347,7 @@ class DetectionEngineeringRegistry:
                         or semantic_report.get("candidate_sha256") != item["content_sha256"]
                         or semantic_report.get("candidate_version") != item["version"]
                         or semantic_report.get("validation_level") != "semantic_fixture"
+                        or not re.fullmatch(r"[0-9a-f]{64}", str(semantic_report.get("fixture_sha256", "")))
                         or semantic_report.get("available") is not True
                         or semantic_report.get("valid") is not True):
                     raise ValueError("Passing semantic positive/negative fixtures are required before deployment approval.")

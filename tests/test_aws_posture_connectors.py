@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from src.altron.aws_posture_connectors import (
     AWSSecurityHubConnector,
     AWSConfigPostureConnector,
+    AWSInspectorConnector,
 )
 
 
@@ -13,6 +14,17 @@ class FakeSecurityHub:
         self.calls = []
 
     def get_findings(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.responses.pop(0)
+
+
+
+class FakeInspector:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def list_findings(self, **kwargs):
         self.calls.append(kwargs)
         return self.responses.pop(0)
 
@@ -107,6 +119,108 @@ class AWSSecurityHubConnectorTests(unittest.TestCase):
         self.assertEqual(len(brain.events), 1)
         self.assertNotIn("events", result["collection"])
 
+
+
+
+class AWSInspectorConnectorTests(unittest.TestCase):
+    def setUp(self):
+        self.end = datetime.now(timezone.utc) - timedelta(minutes=1)
+        self.start = self.end - timedelta(hours=1)
+
+    def test_maps_inspector_package_vulnerability_and_exploit_evidence(self):
+        resource = "arn:aws:ec2:ap-south-1:123456789012:instance/i-private"
+        client = FakeInspector([{
+            "findings": [{
+                "findingArn": "arn:aws:inspector2:ap-south-1:123456789012:finding/" + "a" * 32,
+                "updatedAt": self.end,
+                "lastObservedAt": self.end,
+                "exploitAvailable": "YES",
+                "exploitabilityDetails": {"lastKnownExploitAt": self.end.timestamp()},
+                "packageVulnerabilityDetails": {
+                    "vulnerabilityId": "CVE-2025-12345",
+                    "cvss": [{"baseScore": 8.9, "version": "3.1"}],
+                },
+                "resources": [{"id": resource, "type": "AWS_EC2_INSTANCE"}],
+                "awsAccountId": "123456789012",
+            }]
+        }])
+        result = AWSInspectorConnector(client).collect(
+            start_time=self.start, end_time=self.end
+        )
+        self.assertEqual(result["provider"], "aws_inspector2")
+        self.assertEqual(result["accepted"], 1)
+        event = result["events"][0]
+        self.assertEqual(event["cve"], "CVE-2025-12345")
+        self.assertEqual(event["cvss"], 8.9)
+        self.assertTrue(event["known_exploited"])
+        self.assertFalse(event["internet_exposed"])
+        self.assertNotIn("123456789012", str(event))
+        self.assertEqual(client.calls[0]["maxResults"], 100)
+        self.assertEqual(
+            client.calls[0]["filterCriteria"]["findingType"][0]["value"],
+            "PACKAGE_VULNERABILITY",
+        )
+        self.assertFalse(result["raw_records_retained"])
+        self.assertFalse(result["response_actions_performed"])
+
+    def test_exploit_available_alone_is_not_reported_as_known_exploited(self):
+        client = FakeInspector([{
+            "findings": [{
+                "findingArn": "arn:aws:inspector2:region:account:finding/" + "b" * 32,
+                "updatedAt": self.end,
+                "exploitAvailable": "YES",
+                "packageVulnerabilityDetails": {
+                    "vulnerabilityId": "CVE-2024-1234",
+                    "cvss": [],
+                },
+                "resources": [{"id": "resource-2"}],
+            }]
+        }])
+        result = AWSInspectorConnector(client).collect(
+            start_time=self.start, end_time=self.end
+        )
+        self.assertFalse(result["events"][0]["known_exploited"])
+
+    def test_inspector_and_security_hub_share_vulnerability_event_identity(self):
+        resource = "arn:aws:ec2:ap-south-1:123456789012:instance/i-shared"
+        security = AWSSecurityHubConnector(FakeSecurityHub([{
+            "Findings": [{
+                "Id": "security-hub-finding",
+                "UpdatedAt": self.end.isoformat(),
+                "Resources": [{"Id": resource}],
+                "Vulnerabilities": [{
+                    "VulnerabilityId": "CVE-2024-1234",
+                    "Cvss": {"BaseScore": 7.5},
+                }],
+            }]
+        }])).collect(start_time=self.start, end_time=self.end)
+        inspector = AWSInspectorConnector(FakeInspector([{
+            "findings": [{
+                "findingArn": "inspector-finding",
+                "updatedAt": self.end,
+                "packageVulnerabilityDetails": {
+                    "vulnerabilityId": "CVE-2024-1234",
+                    "cvss": [{"baseScore": 7.5}],
+                },
+                "resources": [{"id": resource}],
+            }]
+        }])).collect(start_time=self.start, end_time=self.end)
+        self.assertEqual(
+            security["events"][0]["event_id"],
+            inspector["events"][0]["event_id"],
+        )
+
+    def test_inspector_pagination_is_bounded(self):
+        client = FakeInspector([
+            {"findings": [], "nextToken": "next-1"},
+            {"findings": [], "nextToken": "next-2"},
+        ])
+        result = AWSInspectorConnector(client, max_pages=2).collect(
+            start_time=self.start, end_time=self.end
+        )
+        self.assertEqual(result["pages_read"], 2)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(client.calls[1]["nextToken"], "next-1")
 
 class AWSConfigPostureConnectorTests(unittest.TestCase):
     def test_maps_rule_compliance_summary_to_posture_event(self):

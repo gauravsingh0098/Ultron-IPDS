@@ -378,7 +378,7 @@ def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any
         "negative_hits": negative_hits,
         "false_negatives": len(positive_events) - positive_hits,
         "false_positives": negative_hits,
-        "supported_subset": "named selector mappings; and/or/not with parentheses; 1/all/N of selector*, 1/all of them; scalar/list values; equals/endswith/startswith/contains with optional all modifier",
+        "supported_subset": "named selector mappings; and/or/not with parentheses; 1/all/N of selector* and them; flat or dotted JSON field paths; scalar/list values; equals/endswith/startswith/contains with optional all/cased/windash modifiers; cidr; numeric gt/gte/lt/lte; exists",
         "live_targets_contacted": False,
         "deployment_performed": False,
         "malware_sample_executed": False,

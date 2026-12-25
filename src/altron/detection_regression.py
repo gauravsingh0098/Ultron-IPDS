@@ -9,8 +9,8 @@ from .detection_intelligence import DetectionIntelligence
 
 SUITE_ID = "ultron-behaviour-regression-v1"
 
-# These are ATT&CK coverage suggestions, not validated technique attribution.
-# Review against the current ATT&CK catalogue before operational reporting.
+# Only mappings marked analyst_reviewed have an explicit ATT&CK source and rationale.
+# Suggested mappings remain unverified and must not be presented as confirmed coverage.
 COVERAGE = {
     "ULTRON.IDENTITY.PASSWORD_SPRAY": {
         "domain": "Credential Access",
@@ -47,8 +47,8 @@ COVERAGE = {
     },
     "ULTRON.PROCESS.OFFICE_SPAWNED_SCRIPT": {
         "domain": "Execution",
-        "techniques": ["T1059.001"],
-        "mapping_status": "suggested_unverified",
+        "techniques": ["T1059"],
+        "mapping_status": "analyst_reviewed",
         "technique_names": ["Command and Scripting Interpreter"],
         "mapping_rationale": "Office-to-interpreter process relationships align broadly with command/scripting execution, but the detector groups multiple interpreters and does not support a single sub-technique attribution.",
         "source_url": "https://attack.mitre.org/techniques/T1059/",

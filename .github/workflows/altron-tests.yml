@@ -24,7 +24,7 @@ jobs:
       - name: Install locked application and backend dependencies
         run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
       - name: Compile Python modules
-        run: python -m compileall -q app.py src tests
+        run: python -m compileall -q app.py src scripts tests
       - name: Check dashboard JavaScript syntax
         run: |
           for file in src/frontend/altron_dashboard.js src/frontend/ultron_frontend.js src/frontend/sentinel_controls.js src/frontend/sentinel_soc.js src/frontend/ultron_soc_command_center.js; do

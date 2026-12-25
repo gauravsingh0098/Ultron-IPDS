@@ -126,6 +126,51 @@ class SigmaSemanticTests(unittest.TestCase):
         self.assertEqual(report["positive_hits"], 2)
         self.assertEqual(report["negative_hits"], 0)
 
+
+    def test_sigma_selector_quantifiers_all_of_and_n_of(self):
+        rule = SIGMA.replace(
+            "  selection:\\n    Image|endswith: powershell.exe\\n  condition: selection",
+            "  selection_one:\\n    Image|endswith: powershell.exe\\n"
+            "  selection_two:\\n    User: SYSTEM\\n"
+            "  condition: all of selection*",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"Image": "powershell.exe", "User": "SYSTEM"}],
+            [
+                {"Image": "powershell.exe", "User": "analyst"},
+                {"Image": "notepad.exe", "User": "SYSTEM"},
+            ],
+        )
+        self.assertTrue(report["valid"], report)
+        rule = rule.replace("all of selection*", "2 of selection*")
+        report = validate_sigma_semantics(
+            rule,
+            [{"Image": "powershell.exe", "User": "SYSTEM"}],
+            [{"Image": "powershell.exe", "User": "analyst"}],
+        )
+        self.assertTrue(report["valid"], report)
+
+    def test_sigma_quantifier_them_and_invalid_threshold(self):
+        rule = SIGMA.replace(
+            "  selection:\\n    Image|endswith: powershell.exe\\n  condition: selection",
+            "  selection:\\n    Image|endswith: powershell.exe\\n"
+            "  filter_system:\\n    User: SYSTEM\\n"
+            "  condition: 1 of them",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"Image": "powershell.exe", "User": "analyst"}],
+            [{"Image": "notepad.exe", "User": "analyst"}],
+        )
+        self.assertTrue(report["valid"], report)
+        with self.assertRaisesRegex(SemanticValidationError, "outside its match set"):
+            validate_sigma_semantics(
+                rule.replace("1 of them", "3 of them"),
+                [{"Image": "powershell.exe", "User": "analyst"}],
+                [{"Image": "notepad.exe", "User": "analyst"}],
+            )
+
     def test_duplicate_yaml_mapping_keys_are_rejected(self):
         rule = SIGMA.replace(
             "    Image|endswith: powershell.exe",

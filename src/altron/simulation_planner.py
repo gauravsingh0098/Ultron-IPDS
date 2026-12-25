@@ -210,11 +210,11 @@ class LabSimulationPlanner:
         metrics = report.get("rule_metrics", {})
         passed = (
             len(metrics) == len(COVERAGE)
-            and report.get("scenario_count") == 22
+            and report.get("scenario_count") == 24
             and report.get("scope") == "labelled_fixture_scenarios_only"
             and all(
                 item.get("true_positive") == 1
-                and item.get("true_negative") == 21
+                and item.get("true_negative") == 23
                 and item.get("false_positive") == 0
                 and item.get("false_negative") == 0
                 for item in metrics.values()

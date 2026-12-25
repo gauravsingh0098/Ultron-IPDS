@@ -57,6 +57,20 @@ Still outstanding for the complete Phase 3 roadmap: native event-driven EDR sens
 
 This is not a kernel-level EDR agent, independent event-tracing sensor or tamper-protection mechanism. Auditd/Windows Event Log coverage depends on existing OS audit policy and permissions. Snapshot polling can miss short-lived processes/connections, and host permissions/log rotation affect coverage. The standalone Linux systemd unit below runs the same bounded polling worker outside the desktop process; it does not install audit rules, elevate privileges or create firewall rules. Treat it as OS-managed polling, not production EDR certification.
 
+## Optional Linux kernel audit process telemetry
+
+`deploy/auditd/50-ultron-exec.rules` supplies opt-in Linux Audit rules for successful and failed process-execution syscalls (`execve` and `execveat`) on supported 64-bit and 32-bit ABIs. The kernel/auditd produces the records; ULTRON's existing incremental audit-log adapter consumes only bounded process metadata and discards command arguments, user IDs, executable paths and raw records. This is an OS audit source, not a custom eBPF driver or a complete EDR agent.
+
+After reviewing expected audit volume and local retention policy, an administrator may install the rule file and load it with:
+
+```bash
+sudo install -m 0640 deploy/auditd/50-ultron-exec.rules /etc/audit/rules.d/50-ultron-exec.rules
+sudo augenrules --load
+sudo auditctl -l | grep ultron_exec
+```
+
+If the local kernel does not support the 32-bit ABI rule, remove only that rule from the installed file before loading. To roll back, remove `/etc/audit/rules.d/50-ultron-exec.rules` and run `sudo augenrules --load`. Do not disable existing audit rules or change the global audit failure mode for ULTRON. The collector still requires read access to `/var/log/audit/audit.log`; grant that access only through the host's approved audit-log permission policy.
+
 ## Standalone Linux endpoint service
 
 `scripts/run_endpoint_telemetry.py` runs the existing endpoint adapter without importing PyQt. It supports a single `--once` collection for diagnostics and a long-running mode with a bounded 5–300 second interval. It stores endpoint and incident state under a dedicated private state directory (default `logs/endpoint-service`); the service-specific policy is created with the existing safe defaults (`enabled=false`, `automation_level=assisted`). Status output contains counters only, not identities, process arguments, paths or raw events.

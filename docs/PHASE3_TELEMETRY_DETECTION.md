@@ -53,9 +53,9 @@ Still outstanding for the complete Phase 3 roadmap: native event-driven EDR sens
 
 ## Opt-in endpoint polling worker
 
-`EndpointTelemetryWorker` adds explicitly started in-process polling of the existing bounded process/socket snapshots and the platform authentication-log adapter. It is disabled by default, uses a 30-second app default (configurable within 5–300 seconds), serializes collection against manual snapshots, reports bounded status/error summaries, and is stopped during application shutdown. The Qt bridge exposes start, stop and status actions; no dashboard files were changed. It remains read-only and advisory.
+`EndpointTelemetryWorker` adds explicitly started in-process polling of the existing bounded process/socket snapshots, platform authentication-log adapter, and optional Linux auditd log adapter. It is disabled by default, uses a 30-second app default (configurable within 5–300 seconds), serializes collection against manual snapshots, reports bounded status/error summaries, and is stopped during application shutdown. The Qt bridge exposes start, stop and status actions; no dashboard files were changed. It remains read-only and advisory.
 
-This is not kernel-level EDR, event tracing, tamper protection, persistence across application restarts, or a system service. Snapshot polling can miss short-lived processes/connections, and host permissions/log rotation affect coverage. Treat it as continuous in-app polling only, not production EDR certification.
+This is not a kernel-level EDR agent, independent event-tracing sensor, tamper-protection mechanism, persistence layer or system service. Auditd/Windows Event Log coverage depends on existing OS audit policy and permissions. Snapshot polling can miss short-lived processes/connections, and host permissions/log rotation affect coverage. Treat it as continuous in-app polling only, not production EDR certification.
 
 ## Offline identity and cloud audit export ingestion
 

@@ -96,8 +96,6 @@ def main(argv=None) -> int:
         }), file=sys.stderr)
         return 2
     finally:
-        if brain is not None:
-            brain.close()
         policy_directory.cleanup()
 
 

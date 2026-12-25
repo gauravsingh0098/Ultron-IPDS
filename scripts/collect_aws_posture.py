@@ -1,4 +1,4 @@
-"""One-shot, read-only AWS Security Hub and Config posture collection."""
+"""One-shot, read-only AWS Security Hub, Inspector2 and Config collection."""
 from __future__ import annotations
 
 import argparse

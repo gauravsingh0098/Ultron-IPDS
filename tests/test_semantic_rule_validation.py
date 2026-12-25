@@ -129,9 +129,9 @@ class SigmaSemanticTests(unittest.TestCase):
 
     def test_sigma_selector_quantifiers_all_of_and_n_of(self):
         rule = SIGMA.replace(
-            "  selection:\\n    Image|endswith: powershell.exe\\n  condition: selection",
-            "  selection_one:\\n    Image|endswith: powershell.exe\\n"
-            "  selection_two:\\n    User: SYSTEM\\n"
+            "  selection:\n    Image|endswith: powershell.exe\n  condition: selection",
+            "  selection_one:\n    Image|endswith: powershell.exe\n"
+            "  selection_two:\n    User: SYSTEM\n"
             "  condition: all of selection*",
         )
         report = validate_sigma_semantics(
@@ -153,9 +153,9 @@ class SigmaSemanticTests(unittest.TestCase):
 
     def test_sigma_quantifier_them_and_invalid_threshold(self):
         rule = SIGMA.replace(
-            "  selection:\\n    Image|endswith: powershell.exe\\n  condition: selection",
-            "  selection:\\n    Image|endswith: powershell.exe\\n"
-            "  filter_system:\\n    User: SYSTEM\\n"
+            "  selection:\n    Image|endswith: powershell.exe\n  condition: selection",
+            "  selection:\n    Image|endswith: powershell.exe\n"
+            "  filter_system:\n    User: SYSTEM\n"
             "  condition: 1 of them",
         )
         report = validate_sigma_semantics(

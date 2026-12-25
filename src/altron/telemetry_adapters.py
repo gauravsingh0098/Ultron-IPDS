@@ -461,6 +461,7 @@ class WindowsSecurityEventLogAdapter:
             raise OSError("Optional pywin32 package is not installed.") from exc
 
         records = []
+        channels = {}
         flags = win32evtlog.EVENTLOG_BACKWARDS_READ | win32evtlog.EVENTLOG_SEQUENTIAL_READ
 
         def read_channel(channel, limit, required):
@@ -476,8 +477,10 @@ class WindowsSecurityEventLogAdapter:
                     collected.extend(batch[:remaining])
                     if len(batch) >= remaining:
                         break
+                channels[channel] = "available"
                 return collected
             except Exception:
+                channels[channel] = "unavailable_or_denied"
                 if required:
                     raise
                 return []
@@ -489,8 +492,9 @@ class WindowsSecurityEventLogAdapter:
         # events without allowing either channel to exceed the global limit.
         records.extend(read_channel("Security", cls.MAX_RECORDS - 50, required=True))
         if len(records) < cls.MAX_RECORDS:
-            records.extend(read_channel("System", cls.MAX_RECORDS - len(records), required=False))
-        return records[:cls.MAX_RECORDS]
+            read_channel_limit = cls.MAX_RECORDS - len(records)
+            records.extend(read_channel("System", read_channel_limit, required=False))
+        return {"records": records[:cls.MAX_RECORDS], "channels": channels}
 
     @staticmethod
     def _timestamp(value):
@@ -520,11 +524,20 @@ class WindowsSecurityEventLogAdapter:
                 "reason": "Windows Security Event Log adapter is not applicable on this platform.",
             }
         try:
-            records = self.event_reader()
+            reader_result = self.event_reader()
+            if isinstance(reader_result, dict) and isinstance(reader_result.get("records"), list):
+                records = reader_result["records"]
+                channels = reader_result.get("channels", {})
+                if not isinstance(channels, dict):
+                    channels = {}
+            else:
+                records = reader_result
+                channels = {}
         except Exception as exc:
             return {
                 "available": False, "events": [], "records_read": 0,
-                "reason": "Windows Security log could not be read: " + type(exc).__name__,
+                "channels": {"Security": "unavailable_or_denied", "System": "not_attempted"},
+                "reason": "Windows Event Log could not be read: " + type(exc).__name__,
             }
 
         now = self.clock()
@@ -674,6 +687,7 @@ class WindowsSecurityEventLogAdapter:
             "events_parsed": len(events),
             "events_skipped": skipped,
             "source": "windows_security_log",
+            "channels": channels or {"Security": "unknown", "System": "unknown"},
         }
 
 

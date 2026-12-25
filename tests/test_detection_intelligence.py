@@ -147,6 +147,20 @@ class DetectionIntelligenceTests(unittest.TestCase):
         self.assertTrue(finding["requires_analyst_validation"])
         self.assertIn("not retained", finding["rationale"])
 
+    def test_windows_security_and_system_sources_have_separate_freshness(self):
+        self.engine.analyze(self.event(
+            "win-auth-source", "authentication", outcome="success",
+            source="windows_security_log", source_type="identity"))
+        self.engine.analyze(self.event(
+            "win-system-source", "process", process_name="service",
+            action="service_created", source="windows_system_log",
+            source_type="endpoint"))
+        coverage = {
+            item["source"]: item for item in self.engine.status()["source_coverage"]
+        }
+        self.assertEqual(coverage["windows_security_log"]["events"], 1)
+        self.assertEqual(coverage["windows_system_log"]["events"], 1)
+
     def test_insider_sensitive_data_access_burst_uses_pseudonymous_identity(self):
         result = None
         for index in range(10):

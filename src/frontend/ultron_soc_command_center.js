@@ -702,6 +702,15 @@
   function assembleCommandCenter() {
     const page = byId("page-ai");
     if (!page || byId(ROOT_ID)) return;
+    const topRight = document.querySelector(".topbar .top-right");
+    const masterToggle = byId("ultronToggle");
+    const workspaceSwitch = byId("pageSwitch");
+    if (topRight && masterToggle && workspaceSwitch) {
+      masterToggle.classList.add("switch", "ultron-power-toggle");
+      masterToggle.setAttribute("aria-label", "Enable or disable ULTRON");
+      masterToggle.title = "Enable or disable the ULTRON defence control plane";
+      if (masterToggle.parentElement !== topRight) topRight.insertBefore(masterToggle, workspaceSwitch);
+    }
     window.altronSendCommand = command => {
       if (!command || typeof command !== "object" || typeof command.action !== "string") return false;
       window._altron_pending_command = JSON.stringify(command);

@@ -121,10 +121,15 @@ class SuricataEVEAdapter:
                 rejected += 1
                 continue
 
-            protocol = str(record.get("app_proto") or record.get("proto") or "unknown").lower()
-            if protocol == "tls":
+            app_protocol = str(record.get("app_proto") or "").lower()
+            transport_protocol = str(record.get("proto") or "").lower()
+            if app_protocol == "tls":
                 protocol = "https"
-            if protocol not in {"tcp", "udp", "icmp", "http", "https"}:
+            elif app_protocol in {"http", "https"}:
+                protocol = app_protocol
+            elif transport_protocol in {"tcp", "udp", "icmp"}:
+                protocol = transport_protocol
+            else:
                 protocol = "unknown"
 
             fingerprint = "|".join((

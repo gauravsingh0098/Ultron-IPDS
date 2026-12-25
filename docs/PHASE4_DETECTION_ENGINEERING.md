@@ -133,10 +133,11 @@ customer evidence.
 
 The current Sigma semantic evaluator supports multiple named selector mappings,
 boolean `and`, `or`, and `not` with parentheses, `1/N/all of selector*`
-and `1/all of them` quantifiers, scalar/list comparisons, case-insensitive
-string matching, and `endswith`, `startswith`, `contains`, `cidr`, `exists`, numeric
-`gt/gte/lt/lte`, and optional `all` value matching. Wildcards, field references, condition
-quantifiers, modifiers outside this subset, YAML aliases/tags/merge keys and
+and `1/all of them` quantifiers, scalar/list comparisons, flat and nested dotted
+JSON field paths (literal dotted keys take precedence), case-insensitive string
+matching, and `endswith`, `startswith`, `contains`, `cidr`, `exists`, numeric
+`gt/gte/lt/lte`, and optional `all` value matching. Wildcards, field references,
+condition quantifiers, modifiers outside this subset, YAML aliases/tags/merge keys and
 duplicate YAML mapping keys are rejected rather than approximated.
 
 ## Native validation boundary

@@ -117,7 +117,7 @@ class SigmaSemanticTests(unittest.TestCase):
     def test_sigma_windash_rejects_unsupported_all_combination(self):
         rule = SIGMA.replace(
             "Image|endswith: powershell.exe",
-            "CommandLine|windash|contains|all: [-enc, -nop]",
+            "CommandLine|windash|all: [-enc, -nop]",
         )
         with self.assertRaises(SemanticValidationError):
             validate_sigma_semantics(

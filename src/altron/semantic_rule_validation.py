@@ -153,6 +153,21 @@ def _sigma_condition(rule: dict[str, Any]) -> tuple[Any, dict[str, dict[str, Any
     return tree, selectors
 
 
+def _sigma_field_value(event: dict[str, Any], field: str) -> tuple[bool, Any]:
+    """Resolve a Sigma field from a flat key or a bounded dotted JSON path."""
+    if field in event:
+        return True, event[field]
+    parts = field.split(".")
+    if len(parts) < 2 or any(not part for part in parts):
+        return False, None
+    current: Any = event
+    for part in parts:
+        if not isinstance(current, dict) or part not in current:
+            return False, None
+        current = current[part]
+    return True, current
+
+
 def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
     for expression, expected in selection.items():
         if not isinstance(expression, str) or not expression or len(expression) > 128:
@@ -177,10 +192,13 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         if operator == "exists":
             if require_all or not isinstance(expected, bool):
                 raise SemanticValidationError("Sigma exists modifier requires one boolean value.")
-            if (field in event) is not expected:
+            present, _actual = _sigma_field_value(event, field)
+            if present is not expected:
                 return False
             continue
-        actual = event.get(field)
+        present, actual = _sigma_field_value(event, field)
+        if not present:
+            return False
         values = expected if isinstance(expected, list) else [expected]
         if not values or len(values) > 32:
             raise SemanticValidationError("Sigma value list is empty or too large.")

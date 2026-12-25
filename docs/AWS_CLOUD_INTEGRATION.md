@@ -1,4 +1,4 @@
-# AWS CloudTrail API integration
+# AWS cloud integrations
 
 ## Scope
 
@@ -24,9 +24,11 @@ Install boto3 and use its standard credential provider chain:
 - Never put access keys, secret keys, session tokens or credential files in
   the repository, application config, logs or issue reports.
 
-The connector accepts a region and optional profile name, but deliberately
-does not accept explicit key/secret parameters. AWS permissions should be
-restricted to `cloudtrail:LookupEvents` for the intended account/region.
+The connectors accept a region and optional profile name, but deliberately
+do not accept explicit key/secret parameters. Restrict the IAM policy to the
+read operations actually enabled for the account/region:
+`cloudtrail:LookupEvents`, `securityhub:GetFindings`,
+`inspector2:ListFindings` and `config:GetComplianceSummaryByConfigRule`.
 CloudTrail event history is regional and has AWS service retention limits.
 
 ## Security Hub findings
@@ -41,7 +43,7 @@ separate trusted enrichment source is implemented.
 
 ## Amazon Inspector2 vulnerability findings
 
-`AWSInspectorConnector` calls read-only `ListFindings` for
+`AWSInspectorConnector` calls the read-only [Inspector2 ListFindings API](https://docs.aws.amazon.com/inspector/v2/APIReference/API_ListFindings.html) for
 `PACKAGE_VULNERABILITY` findings with a bounded `updatedAt` window. It reads
 at most five pages of 100 findings, maps CVE and CVSS base-score metadata, and
 uses `exploitabilityDetails.lastKnownExploitAt` as the evidence for a
@@ -66,6 +68,7 @@ inventory.
 - Read-only `LookupEvents`; no AWS write APIs are called.
 - CloudTrail: at most five pages of 50 source events per call.
 - Security Hub: at most five pages of 100 findings and 500 normalized events.
+- Inspector2: at most five pages of 100 findings and 500 normalized events.
 - AWS Config: one regional compliance-summary call per collection.
 - Hard cap of 2,000 decoded records; at most one lookup attribute.
 - Time windows must be timezone-aware and no longer than 90 days.
@@ -120,8 +123,8 @@ its status output. No response actions are available from this collector.
 
 ## One-shot posture collection
 
-Run the Security Hub and Config adapters together for an explicitly selected
-region:
+Run the Security Hub, Inspector2 and Config adapters together for an explicitly
+selected region:
 
 ```bash
 python scripts/collect_aws_posture.py --region ap-south-1 --profile security-readonly
@@ -137,6 +140,6 @@ ULTRON configuration. No service is enabled or polled automatically.
 Unit tests use fake CloudTrail, Security Hub, Inspector2 and Config clients
 with synthetic responses; they make no AWS network calls and require no account. Live account/region permissions,
 CloudTrail event availability, credential-chain behaviour and AWS throttling
-must be verified by the operator in an authorized AWS account. This connector
-is not an AWS posture scanner and does not prove that CloudTrail is enabled or
-complete in every region.
+must be verified by the operator in an authorized AWS account. The CloudTrail adapter does not prove that CloudTrail is enabled or complete in
+every region; the Inspector2 adapter only reports findings already generated
+by Inspector and does not enable or configure the scanner.

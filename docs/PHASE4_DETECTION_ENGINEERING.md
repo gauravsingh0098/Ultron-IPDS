@@ -61,7 +61,7 @@ AI-generated rules are never deployed directly from model output. By default, de
 
 ## Remaining Phase 4 gates
 
-1. The reusable candidate workflow now has an automated harmless YARA self-test on relevant pushes. The operator-facing workflow_dispatch path still needs owner-submitted representative Sigma, YARA and Suricata candidates and manual artifact-download verification.
+1. The reusable candidate workflow now has automated harmless Sigma, YARA and Suricata self-tests on relevant pushes. The operator-facing workflow_dispatch path still needs owner-submitted representative Sigma, YARA and Suricata candidates and manual artifact-download verification.
 2. Expand the current restricted Sigma evaluator beyond named selector mappings and boolean `and/or/not` conditions; validate representative production rules and edge cases, and independently verify Suricata EVE alert collection across supported engine configurations.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.

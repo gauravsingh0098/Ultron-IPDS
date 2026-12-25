@@ -8,10 +8,10 @@ already supported by `ProviderAuditExportAdapter` (console login failures/
 successes, selected IAM privilege changes and selected S3 access-policy
 changes). Unknown event names are ignored.
 
-Security Hub CVE-backed findings and AWS Config rule-compliance summaries are
-also supported as separate read-only adapters. They normalize into the existing
-vulnerability and posture event contracts. Live vulnerability scanner
-integrations and multi-region orchestration are not included.
+Security Hub CVE-backed findings, Amazon Inspector2 package-vulnerability
+findings and AWS Config rule-compliance summaries are supported as separate
+read-only adapters. They normalize into the existing vulnerability and posture
+event contracts. Multi-region orchestration is not included.
 
 ## Authentication
 
@@ -38,6 +38,18 @@ pseudonymizes the resource reference and omits account/resource identifiers.
 CVSS BaseScore is retained when valid. The adapter deliberately does not infer
 internet exposure or known-exploited status; those fields remain false until a
 separate trusted enrichment source is implemented.
+
+## Amazon Inspector2 vulnerability findings
+
+`AWSInspectorConnector` calls read-only `ListFindings` for
+`PACKAGE_VULNERABILITY` findings with a bounded `updatedAt` window. It reads
+at most five pages of 100 findings, maps CVE and CVSS base-score metadata, and
+uses `exploitabilityDetails.lastKnownExploitAt` as the evidence for a
+known-exploited flag. The separate `exploitAvailable` flag is not treated as
+proof that an exploit is known in the wild. Resource identifiers and finding
+ARNs are pseudonymized; raw provider records and account IDs are not retained.
+Inspector and Security Hub findings share a stable resource-plus-CVE event
+identity when both sources report the same asset/CVE pair.
 
 ## AWS Config posture
 
@@ -115,15 +127,15 @@ region:
 python scripts/collect_aws_posture.py --region ap-south-1 --profile security-readonly
 ```
 
-Use `--skip-security-hub` or `--skip-config` when only one source is enabled.
+Use `--skip-security-hub`, `--skip-inspector` or `--skip-config` when only selected sources are enabled.
 The command sends normalized metadata to the existing brain and prints bounded
 summaries only. It uses a temporary policy file and does not change the user's
 ULTRON configuration. No service is enabled or polled automatically.
 
 ## Verification and limitations
 
-Unit tests use fake CloudTrail, Security Hub and Config clients with synthetic
-responses; they make no AWS network calls and require no account. Live account/region permissions,
+Unit tests use fake CloudTrail, Security Hub, Inspector2 and Config clients
+with synthetic responses; they make no AWS network calls and require no account. Live account/region permissions,
 CloudTrail event availability, credential-chain behaviour and AWS throttling
 must be verified by the operator in an authorized AWS account. This connector
 is not an AWS posture scanner and does not prove that CloudTrail is enabled or

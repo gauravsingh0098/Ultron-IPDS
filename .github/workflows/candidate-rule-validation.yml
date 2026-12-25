@@ -127,7 +127,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: ultron-candidate-validation-${{ github.run_id }}
+          name: ultron-candidate-validation-${{ github.run_id }}-${{ inputs.rule_format }}
           path: validation-report.json
           if-no-files-found: warn
           retention-days: 7

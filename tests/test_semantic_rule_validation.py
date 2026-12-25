@@ -205,7 +205,7 @@ class SigmaSemanticTests(unittest.TestCase):
                 invalid_cidr, [{"SourceIp": "10.0.0.1"}], [{"SourceIp": "11.0.0.1"}]
             )
         invalid_exists = SIGMA.replace(
-            "Image|endswith: powershell.exe", "Image|exists: yes"
+            "Image|endswith: powershell.exe", 'Image|exists: "yes"'
         )
         with self.assertRaisesRegex(SemanticValidationError, "exists modifier"):
             validate_sigma_semantics(

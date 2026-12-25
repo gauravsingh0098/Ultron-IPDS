@@ -38,8 +38,8 @@ Implemented:
   Linux authentication-log parsing, read-only Linux auditd process/file event
   parsing, and Windows Security Event Log authentication/process-creation
   adapter tests.
-- Offline SARIF vulnerability import and labelled positive/negative detection
-  regression fixtures.
+- Offline SARIF vulnerability import, bounded alert-only Suricata EVE JSONL
+  import, and labelled positive/negative detection regression fixtures.
 - AWS-only read-only API adapters:
   - CloudTrail lookup with an opt-in bounded polling worker.
   - Security Hub CVE-backed findings ingestion.
@@ -101,7 +101,8 @@ Implemented:
 1. Owner-submitted Sigma, YARA and Suricata workflow_dispatch candidates and
    manual report/artifact retrieval verification.
 2. Expand the restricted Sigma subset and validate representative operational
-   rules. Independently verify Suricata EVE integration on supported engine
+   rules. The offline Suricata EVE parser is implemented; verify field coverage
+   and event semantics against real EVE exports from supported engine
    configurations.
 3. Review and digest-pin the malware analysis image, then assess isolation and
    escape resistance on a dedicated disposable VM/host. The sandbox is not

@@ -126,6 +126,17 @@ class SigmaSemanticTests(unittest.TestCase):
                 [{"CommandLine": "powershell.exe -nop"}],
             )
 
+        exists_rule = SIGMA.replace(
+            "Image|endswith: powershell.exe",
+            "CommandLine|windash|exists: true",
+        )
+        with self.assertRaises(SemanticValidationError):
+            validate_sigma_semantics(
+                exists_rule,
+                [{"CommandLine": "powershell.exe"}],
+                [{"CommandLine": "cmd.exe"}],
+            )
+
     def test_sigma_exists_modifier_resolves_nested_fields(self):
         rule = SIGMA.replace(
             "Image|endswith: powershell.exe",

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from .detection_intelligence import DetectionIntelligence
 
-SUITE_ID = "ultron-behaviour-regression-v2"
+SUITE_ID = "ultron-behaviour-regression-v3"
 
 # Only mappings marked analyst_reviewed have an explicit ATT&CK source and rationale.
 # Suggested mappings remain unverified and must not be presented as confirmed coverage.
@@ -78,6 +78,11 @@ COVERAGE = {
         "domain": "Network Monitoring",
         "techniques": [],
         "mapping_status": "no_specific_mapping_assigned",
+    },
+    "ULTRON.PERSISTENCE.SERVICE_CREATED": {
+        "domain": "Persistence",
+        "techniques": ["T1543.003"],
+        "mapping_status": "suggested_unverified",
     },
 }
 
@@ -333,6 +338,25 @@ def build_standard_regression_scenarios() -> list[dict]:
                    source_ip="203.0.113.71", destination_ip="198.51.100.71",
                    destination_port=443, protocol="https",
                    source="ipds_network", source_type="network"),
+        ],
+    })
+
+    scenarios.append({
+        "name": "service_created_positive",
+        "expected_rules": ["ULTRON.PERSISTENCE.SERVICE_CREATED"],
+        "events": [
+            _event("service-created-pos", "process", process_name="service",
+                   action="service_created", source="windows_security_log",
+                   source_type="endpoint"),
+        ],
+    })
+    scenarios.append({
+        "name": "service_created_negative",
+        "expected_rules": [],
+        "events": [
+            _event("service-created-neg", "process", process_name="powershell.exe",
+                   action="process_start", source="windows_security_log",
+                   source_type="endpoint"),
         ],
     })
     return scenarios

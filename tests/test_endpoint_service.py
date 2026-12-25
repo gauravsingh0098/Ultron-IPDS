@@ -51,6 +51,16 @@ class EndpointServiceRunnerTests(unittest.TestCase):
         self.assertNotIn("secret", str(result))
         self.assertFalse(result["response_actions_performed"])
 
+    def test_safe_summary_handles_missing_or_malformed_collections(self):
+        result = safe_summary({
+            "findings": None,
+            "linked_incidents": "not-a-list",
+            "errors": {},
+        })
+        self.assertEqual(result["findings"], 0)
+        self.assertEqual(result["linked_incidents"], 0)
+        self.assertEqual(result["errors"], 0)
+
     def test_runtime_builds_private_state_and_disabled_default_policy(self):
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory) / "runtime"

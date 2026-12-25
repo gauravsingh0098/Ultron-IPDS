@@ -53,10 +53,11 @@ Implemented:
 
 1. Live AWS account, IAM permission, region, service availability, throttling
    and credential-chain verification. No live AWS account/API call was used.
-2. Broader native Linux/Windows EDR sensors and an OS-managed service lifecycle.
-   The Linux auditd and Windows 4688 readers consume existing OS audit records;
-   they do not install audit rules, enable Windows process auditing or run as
-   managed OS services.
+2. Broader native Linux/Windows EDR sensors and a Windows Service Control
+   Manager host. An opt-in Linux auditd exec ruleset and hardened systemd
+   collector template are now provided, but neither is installed or enabled
+   automatically. Windows 4688 collection still depends on existing audit
+   policy and is not hosted as a Windows service.
 3. Authorized live verification of Inspector2 and the other AWS sources. Any
    additional vulnerability-scanner or identity-provider APIs remain out of
    scope unless separately approved (AWS only was selected for cloud API work).

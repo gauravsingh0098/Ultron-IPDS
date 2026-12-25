@@ -26,6 +26,7 @@ class LabSimulationPlannerTests(unittest.TestCase):
             scheduled_at=self.now + timedelta(minutes=2),
             duration_minutes=10,
         )
+        self.assertEqual(plan["suite_id"], "ultron-behaviour-regression-v2")
         self.assertEqual(plan["execution_mode"], "offline_fixture_only")
         self.assertFalse(plan["execution_supported"])
         self.assertFalse(plan["live_target_contacted"])

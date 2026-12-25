@@ -8,6 +8,7 @@ on:
       - ".github/workflows/candidate-rule-selftest.yml"
       - "scripts/validate_rule_candidate.py"
       - "src/altron/native_rule_validation.py"
+      - "src/altron/native_rule_validation.py"
       - "tests/test_candidate_validation_cli.py"
 
 permissions:
@@ -26,3 +27,32 @@ jobs:
           condition:
             $marker
         }
+
+  harmless-sigma-candidate:
+    name: Exercise candidate workflow with a harmless Sigma rule
+    uses: ./.github/workflows/candidate-rule-validation.yml
+    with:
+      rule_format: sigma
+      rule_content: |
+        title: ULTRON Candidate Workflow Self Test
+        id: 6c6b9e36-3e0e-4a9a-a93b-34c6e5f51c40
+        status: test
+        description: Harmless synthetic parser self-test rule.
+        logsource:
+          product: windows
+          category: process_creation
+        detection:
+          selection:
+            Image|endswith: powershell.exe
+          condition: selection
+        falsepositives:
+          - Synthetic test only
+        level: low
+
+  harmless-suricata-candidate:
+    name: Exercise candidate workflow with a harmless Suricata rule
+    uses: ./.github/workflows/candidate-rule-validation.yml
+    with:
+      rule_format: suricata
+      rule_content: |
+        alert tcp any any -> any 443 (msg:"ULTRON harmless candidate workflow self test"; flow:to_server; sid:990009999; rev:1;)

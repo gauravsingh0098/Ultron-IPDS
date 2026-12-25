@@ -5,6 +5,7 @@ from src.altron.aws_posture_connectors import (
     AWSSecurityHubConnector,
     AWSConfigPostureConnector,
     AWSInspectorConnector,
+    merge_aws_vulnerability_events,
 )
 
 
@@ -121,6 +122,36 @@ class AWSSecurityHubConnectorTests(unittest.TestCase):
 
 
 
+
+
+    def test_merges_duplicate_provider_observations_without_losing_exploit_signal(self):
+        events = [
+            {
+                "event_id": "shared-vulnerability",
+                "event_type": "vulnerability",
+                "cvss": 7.2,
+                "known_exploited": False,
+                "internet_exposed": False,
+                "observed_at": "2026-12-24T10:00:00+00:00",
+                "parse_quality": 90,
+            },
+            {
+                "event_id": "shared-vulnerability",
+                "event_type": "vulnerability",
+                "cvss": 8.1,
+                "known_exploited": True,
+                "internet_exposed": False,
+                "observed_at": "2026-12-24T11:00:00+00:00",
+                "parse_quality": 95,
+            },
+            {"event_id": "posture-1", "event_type": "posture", "posture_score": 90},
+        ]
+        merged = merge_aws_vulnerability_events(events)
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0]["cvss"], 8.1)
+        self.assertTrue(merged[0]["known_exploited"])
+        self.assertEqual(merged[0]["observed_at"], "2026-12-24T11:00:00+00:00")
+        self.assertEqual(merged[1]["event_type"], "posture")
 
 class AWSInspectorConnectorTests(unittest.TestCase):
     def setUp(self):

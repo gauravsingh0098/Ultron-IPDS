@@ -81,7 +81,7 @@ Implemented:
   rejection. Unsupported syntax is rejected, not approximated.
 - YARA and Suricata semantic fixture scans require the explicit disposable
   worker assertion. Native rule validation is isolated in ephemeral CI.
-- Automated harmless YARA self-test exercises the reusable candidate workflow.
+- Automated harmless Sigma, YARA and Suricata self-tests exercise the reusable candidate workflow.
   Operator-facing workflow_dispatch submissions remain a separate manual
   verification.
 - Offline lab planning with explicit expiring scopes, private/loopback/ULA and

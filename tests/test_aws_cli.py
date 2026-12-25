@@ -58,6 +58,7 @@ class FakeInspector:
         return {
             "pages_read": 1, "accepted": 1, "rejected": 0, "truncated": False,
             "finding_type": "PACKAGE_VULNERABILITY",
+            "known_exploited_source": "exploitabilityDetails.lastKnownExploitAt",
             "events": [{"event_id": "event-3", "event_type": "vulnerability"}],
         }
 

@@ -447,11 +447,12 @@ body[data-page="ai"] th { background: #170307; }
   <div class="grid">
     <article class="glass panel span-9">
       <header><h3>Incident queue</h3>
-        <div class="chips" id="sevFilter">
-          <button class="on" data-sev="all">All</button><button data-sev="critical">Critical</button><button data-sev="high">High</button><button data-sev="medium">Medium</button><button data-sev="low">Low</button>
+        <div class="chips" id="sevFilter" role="group" aria-label="Filter detection records by severity">
+          <button class="on" type="button" data-sev="all" aria-pressed="true">All</button><button type="button" data-sev="critical" aria-pressed="false">Critical</button><button type="button" data-sev="high" aria-pressed="false">High</button><button type="button" data-sev="medium" aria-pressed="false">Medium</button><button type="button" data-sev="low" aria-pressed="false">Low</button>
         </div>
       </header>
-      <div class="scroll tall"><table><thead><tr><th>ID</th><th>Severity</th><th>Incident</th><th>Host</th><th>Owner</th><th>SLA left</th><th></th></tr></thead><tbody id="incidents"></tbody></table></div>
+      <p class="hint" id="incidents-summary" role="status" aria-live="polite">Detection records received from the local sensor. Incident ownership and SLA tracking are not configured.</p>
+      <div class="scroll tall"><table><thead><tr><th>ID</th><th>Severity</th><th>Detection</th><th>Host / source</th><th>Status</th><th>Category</th></tr></thead><tbody id="incidents"></tbody></table></div>
     </article>
     <article class="glass panel span-3">
       <header><h3>Triage funnel</h3></header>
@@ -1087,6 +1088,7 @@ window.Dashboard = (() => {
   const S=SOC.state, $=id=>document.getElementById(id), esc=SOC.esc;
   const active=()=>document.body.dataset.page==='dashboard';
   const severity=a=>String(a.severity||a.sev||'medium').toLowerCase();
+  let severityFilter='all';
   function kpis(){
     const open=S.incidents.filter(x=>x.status!=='resolved').length;
     const rows=[['Captured detections',S.alerts.length,'Observed by this sensor'],['Open detection records',open,'Not an incident SLA count'],['Blocked IPs',S.blocked.length,'Confirmed firewall state'],['Tracked IPs',(S.geo.ip_table||S.geo.ips||[]).length,'IP tracker records'],['CPU',S.sysmon.cpu_pct==null?'Unavailable':`${Math.round(S.sysmon.cpu_pct)}%`,'Local host only'],['RAM',S.sysmon.ram_pct==null?'Unavailable':`${Math.round(S.sysmon.ram_pct)}%`,'Local host only']];
@@ -1104,7 +1106,13 @@ window.Dashboard = (() => {
   function talkers(){const rows=Object.entries(S.talkers).sort((a,b)=>b[1]-a[1]).slice(0,12);$('talkers').innerHTML=rows.map(([ip,n])=>`<tr><td>${esc(ip)}</td><td>${esc(ip)}</td><td class="num">${n}</td></tr>`).join('')||'<tr><td colspan="3">No observed talkers.</td></tr>';}
   function hourly(){const box=$('hourly'),w=box.clientWidth,h=box.clientHeight;if(!w)return;const totals=S.hourly.map(x=>Object.values(x).reduce((a,b)=>a+b,0));const max=Math.max(1,...totals);const bars=totals.map((v,i)=>{const bw=(w-32)/24-2, bh=(h-28)*v/max;return `<rect x="${28+i*(w-32)/24}" y="${h-18-bh}" width="${bw}" height="${bh}" fill="#e85b73"/>`;}).join('');box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${bars}<text x="28" y="${h-3}">00:00</text><text x="${w-4}" y="${h-3}" text-anchor="end">Now</text></svg>`;}
   function heat(){const entries=Object.entries(S.heat).filter(x=>x[1]>0);$('heat').innerHTML=entries.map(([k,v])=>`<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')||'<p class="hint">No detection categories received.</p>';}
-  function incidents(){const rows=S.incidents.slice(0,100);$('incidents').innerHTML=rows.map(i=>`<tr><td><code>${esc(i.id)}</code></td><td><span class="sev ${severity(i)}">${esc(severity(i))}</span></td><td>${esc(i.title)}</td><td>${esc(i.host||i.source_ip||'—')}</td><td>${esc(i.owner||'IPDS')}</td><td>Not configured</td><td>Detection record</td></tr>`).join('')||'<tr><td colspan="7">No detection records received.</td></tr>';}
+  function incidents(){
+    const all=S.incidents.slice(0,100);
+    const rows=severityFilter==='all'?all:all.filter(item=>severity(item)===severityFilter);
+    $('incidents').innerHTML=rows.map(i=>`<tr><td><code>${esc(i.id??'ID unavailable')}</code></td><td><span class="sev ${esc(severity(i))}">${esc(severity(i))}</span></td><td>${esc(i.title||i.signature||i.category||'Detection record')}</td><td>${esc(i.host||i.source_ip||i.src_ip||'Not supplied')}</td><td>${esc(i.status||'Not supplied')}</td><td>${esc(i.category||i.type||i.signature||'Not supplied')}</td></tr>`).join('')||`<tr><td colspan="6">${all.length?'No records match this severity filter.':'No detection records received from the backend.'}</td></tr>`;
+    const summary=$('incidents-summary');
+    if(summary) summary.textContent=`Showing ${rows.length} of ${all.length} received detection records · ${severityFilter==='all'?'all severities':severityFilter+' severity'} · incident ownership and SLA tracking are not configured.`;
+  }
   function funnel(){$('funnel').innerHTML=`<div><b>${S.alerts.length}</b><span>Captured detections</span></div><p class="hint">Investigation, closure and triage totals are not exposed as verified metrics.</p>`;}
   function hostMap(){$('hostMap').innerHTML='<p class="hint">No endpoint inventory is configured. Local CPU/RAM metrics are shown in the host detail panel.</p>';}
   function hostDetail(){ $('hostName').textContent='Local sensor host'; const d=S.sysmon;$('hostDetail').innerHTML=`<dl class="facts"><dt>CPU</dt><dd>${d.cpu_pct==null?'Unavailable':Math.round(d.cpu_pct)+'%'}</dd><dt>RAM</dt><dd>${d.ram_pct==null?'Unavailable':Math.round(d.ram_pct)+'%'}</dd><dt>Logical cores</dt><dd>${d.cpu_cores??'Unavailable'}</dd><dt>CPU frequency</dt><dd>${d.cpu_freq_ghz??'Unavailable'} GHz</dd><dt>GPU</dt><dd>${d.gpu_name||'Not detected / not configured'}</dd></dl>`; }
@@ -1119,7 +1127,17 @@ window.Dashboard = (() => {
     const refresh=()=>active()&&renderAll();
     ['tick','incidents','flows','geo','sysmon','blocked','audit','profiles','correlations'].forEach(n=>SOC.on(n,refresh));
     $('logSearch').addEventListener('input',logs);
-    $('sevFilter').addEventListener('click',e=>{const b=e.target.closest('[data-sev]');if(!b)return;document.querySelectorAll('#sevFilter button').forEach(x=>x.classList.toggle('on',x===b));});
+    $('sevFilter').addEventListener('click',e=>{
+      const b=e.target.closest('[data-sev]');
+      if(!b)return;
+      severityFilter=b.dataset.sev||'all';
+      document.querySelectorAll('#sevFilter button').forEach(x=>{
+        const selected=x===b;
+        x.classList.toggle('on',selected);
+        x.setAttribute('aria-pressed',String(selected));
+      });
+      incidents();
+    });
     $('page-dashboard').addEventListener('click',e=>{const b=e.target.closest('[data-unblock]');if(b){SOC.unblockIP(b.dataset.unblock);$('blockMsg').textContent='Unblock request sent to backend; waiting for confirmation.';}});
     $('blockForm').addEventListener('submit',e=>{e.preventDefault();const ip=$('blockInput').value.trim();if(!/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(ip)){$('blockMsg').textContent='Enter a valid IPv4 address.';return;}SOC.blockIP(ip);$('blockMsg').textContent='Block request sent to firewall backend; waiting for confirmation.';$('blockInput').value='';});
     addEventListener('resize',()=>active()&&renderAll());renderAll();

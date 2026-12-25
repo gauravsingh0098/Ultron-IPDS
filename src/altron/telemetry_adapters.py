@@ -564,13 +564,14 @@ class EndpointTelemetryAdapter:
     MAX_SOCKET_EVENTS = 250
 
     def __init__(self, endpoint_intel, brain, host_name=None, platform_name=None,
-                 auth_log=None, windows_auth_log=None):
+                 auth_log=None, windows_auth_log=None, audit_log=None):
         self.endpoint_intel = endpoint_intel
         self.brain = brain
         self.host_name = host_name or platform.node
         self.platform_name = platform_name or platform.system
         self.auth_log = auth_log or LinuxAuthLogAdapter()
         self.windows_auth_log = windows_auth_log or WindowsSecurityEventLogAdapter()
+        self.audit_log = audit_log or LinuxAuditLogAdapter()
         self._collect_lock = threading.RLock()
 
     def analyze_ipds_alert(self, packet, alert):
@@ -607,6 +608,7 @@ class EndpointTelemetryAdapter:
                 "read_only_windows_security_log_if_available" if platform_id == "windows" else
                 "provider_feed_required"
             ),
+            "audit_mode": "read_only_linux_auditd_log_if_available" if platform_id == "linux" else "not_applicable",
             "response_authority": False,
         }
 
@@ -661,6 +663,27 @@ class EndpointTelemetryAdapter:
                 linked_incidents.extend(result.get("linked_incidents", []))
             except (ValueError, TypeError, KeyError) as exc:
                 errors.append({"source": "authentication", "reason": str(exc)[:160]})
+
+        if platform_id == "linux":
+            audit_scan = self.audit_log.collect(host_id=host_id)
+        else:
+            audit_scan = {
+                "available": False, "events": [], "records_read": 0,
+                "reason": "Linux auditd source is not applicable on this platform.",
+            }
+        audit_process_events = 0
+        audit_file_events = 0
+        for event in audit_scan.get("events", [])[:500]:
+            try:
+                result = self.brain.analyze_telemetry_event(event)
+                if event.get("event_type") == "process":
+                    audit_process_events += int(bool(result.get("accepted")))
+                elif event.get("event_type") == "file":
+                    audit_file_events += int(bool(result.get("accepted")))
+                findings.extend(result.get("findings", []))
+                linked_incidents.extend(result.get("linked_incidents", []))
+            except (ValueError, TypeError, KeyError) as exc:
+                errors.append({"source": "linux_audit_log", "reason": str(exc)[:160]})
 
         network_scan = self.endpoint_intel.network_snapshot(self.MAX_SOCKET_EVENTS)
         network_events = 0
@@ -718,6 +741,16 @@ class EndpointTelemetryAdapter:
                 "events_analyzed": auth_events,
                 "reason": str(auth_scan.get("reason") or "")[:160],
             },
+            "audit_scan": {
+                "available": bool(audit_scan.get("available")),
+                "records_read": int(audit_scan.get("records_read", 0) or 0),
+                "events_parsed": int(audit_scan.get("events_parsed", 0) or 0),
+                "process_events_analyzed": audit_process_events,
+                "file_events_analyzed": audit_file_events,
+                "pending_groups": int(audit_scan.get("pending_groups", 0) or 0),
+                "truncated": bool(audit_scan.get("truncated", False)),
+                "reason": str(audit_scan.get("reason") or "")[:160],
+            },
             "network_scan": {
                 "available": bool(network_scan.get("available")),
                 "connections_observed": int(network_scan.get("total_connections", 0) or 0),
@@ -730,8 +763,8 @@ class EndpointTelemetryAdapter:
             "errors": errors[:20],
             "limitations": [
                 "Process and socket snapshots are point-in-time metadata, not continuous EDR telemetry.",
-                "Linux authentication logs are parsed only when a standard log file is readable; log rotation and retention affect coverage.",
-                "Windows Security Event Log collection requires Windows and readable Security log permissions; AWS/Entra audit sources currently support offline JSON exports, not live provider API connectors.",
+                "Linux authentication and auditd logs are parsed only when the standard files are readable; audit rules, log rotation and retention affect coverage.",
+                "Linux auditd collection reads existing kernel audit records but does not install rules or start the audit service; Windows Security Event Log collection requires Windows and readable Security log permissions.",
                 "Socket inventory does not provide reliable byte direction or transfer volume.",
                 "A process parent relationship is a behavioural signal, not proof of malicious execution.",
             ],

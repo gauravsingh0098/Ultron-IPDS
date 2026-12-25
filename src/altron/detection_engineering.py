@@ -175,12 +175,25 @@ class DetectionEngineeringRegistry:
         result["content_sha256"] = hashlib.sha256(result["content"].encode()).hexdigest()
         return result
     def validate_candidate(self, rule_id, actor="operator"):
-        item = self.get_candidate(rule_id); report = _lint(item["format"],item["content"])
+        item = self.get_candidate(rule_id)
+        reviewer = _required(actor, "actor", 80)
+        report = _lint(item["format"], item["content"])
+        report["candidate_sha256"] = item["content_sha256"]
         status = "structurally_validated" if report["valid"] else "draft"
         with self._lock, self._connect() as db:
-            db.execute("UPDATE detection_candidates SET status=?,validation_json=?,updated_at=?,reviewed_by='',review_rationale='' WHERE rule_id=?",
-                       (status,json.dumps(report,sort_keys=True),_utc(),rule_id))
-            self._audit(db,rule_id,"candidate_validated",item["version"],_required(actor,"actor",80),report)
+            current = db.execute(
+                "SELECT version FROM detection_candidates WHERE rule_id=?", (rule_id,)
+            ).fetchone()
+            if current is None or current["version"] != item["version"]:
+                raise ValueError("Candidate changed during validation; reload and retry.")
+            db.execute(
+                """UPDATE detection_candidates SET status=?,validation_json=?,updated_at=?,
+                   reviewed_by='',review_rationale='' WHERE rule_id=?""",
+                (status, json.dumps(report, sort_keys=True), _utc(), rule_id),
+            )
+            self._audit(
+                db, rule_id, "candidate_validated", item["version"], reviewer, report
+            )
         return self.get_candidate(rule_id)
     def review_candidate(self, rule_id, decision, reviewer, rationale):
         decision = str(decision or "").strip().lower()
@@ -194,10 +207,30 @@ class DetectionEngineeringRegistry:
         status = ("approved_for_export_only" if decision == "approve_export" else
                   "approved_for_deployment" if decision == "approve_deploy" else "rejected")
         with self._lock, self._connect() as db:
-            db.execute("UPDATE detection_candidates SET status=?,updated_at=?,reviewed_by=?,review_rationale=? WHERE rule_id=?",
-                       (status,_utc(),reviewer,rationale,rule_id))
-            self._audit(db,rule_id,decision,item["version"],reviewer,{"rationale":rationale,"deployment_performed":False,
-                        "deployment_authorized": decision == "approve_deploy"})
+            current = db.execute(
+                "SELECT version,status,validation_json FROM detection_candidates WHERE rule_id=?",
+                (rule_id,),
+            ).fetchone()
+            if current is None or current["version"] != item["version"]:
+                raise ValueError("Candidate changed during review; reload and retry.")
+            current_validation = json.loads(current["validation_json"] or "{}")
+            if (current["status"] != "validated"
+                    or current_validation.get("validation_level") != "native"
+                    or current_validation.get("candidate_sha256") != item["content_sha256"]
+                    or current_validation.get("native_engine_executed") is not True
+                    or current_validation.get("valid") is not True):
+                raise ValueError("Current candidate version does not have matching successful native validation.")
+            db.execute(
+                """UPDATE detection_candidates SET status=?,updated_at=?,reviewed_by=?,
+                   review_rationale=? WHERE rule_id=?""",
+                (status, _utc(), reviewer, rationale, rule_id),
+            )
+            self._audit(
+                db, rule_id, decision, item["version"], reviewer,
+                {"rationale": rationale, "deployment_performed": False,
+                 "deployment_authorized": decision == "approve_deploy",
+                 "candidate_sha256": item["content_sha256"]},
+            )
         return self.get_candidate(rule_id)
     def rollback_candidate(self, rule_id, target_version, reviewer, rationale):
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)
@@ -206,6 +239,11 @@ class DetectionEngineeringRegistry:
         item = self.get_candidate(rule_id)
         if target_version >= item["version"]: raise ValueError("Rollback target must be an earlier version.")
         with self._lock, self._connect() as db:
+            current = db.execute(
+                "SELECT version FROM detection_candidates WHERE rule_id=?", (rule_id,)
+            ).fetchone()
+            if current is None or current["version"] != item["version"]:
+                raise ValueError("Candidate changed during rollback; reload and retry.")
             prior = db.execute("SELECT content FROM detection_candidate_versions WHERE rule_id=? AND version=?",
                                (rule_id,target_version)).fetchone()
             if prior is None: raise ValueError("Requested candidate version does not exist.")

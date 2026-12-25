@@ -96,6 +96,8 @@ class SigmaSemanticTests(unittest.TestCase):
 
 class NativeSemanticTests(unittest.TestCase):
     def test_yara_positive_negative_when_scanner_available(self):
+        if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+            self.skipTest("not running in an explicitly disposable worker")
         if not shutil.which("yara"):
             self.skipTest("YARA scanner is not installed")
         report = validate_yara_semantics(
@@ -104,6 +106,17 @@ class NativeSemanticTests(unittest.TestCase):
         self.assertTrue(report["valid"], report)
         self.assertTrue(report["positive_hit"])
         self.assertFalse(report["negative_hit"])
+
+
+    def test_yara_refuses_semantic_scan_outside_disposable_worker(self):
+        with patch.dict(os.environ, {"ULTRON_NATIVE_VALIDATION_DISPOSABLE": "0"}):
+            report = validate_yara_semantics(
+                YARA, b"ULTRON_SEMANTIC_FIXTURE", b"ordinary benign fixture"
+            )
+        self.assertFalse(report["valid"])
+        self.assertFalse(report["available"])
+        self.assertFalse(report["deployment_performed"])
+        self.assertFalse(report["malware_sample_executed"])
 
     def test_yara_missing_engine_is_unavailable_not_pass(self):
         with patch("altron.semantic_rule_validation.shutil.which", return_value=None):

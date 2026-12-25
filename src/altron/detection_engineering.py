@@ -217,9 +217,12 @@ class DetectionEngineeringRegistry:
         if not isinstance(fixtures, dict):
             raise ValueError("Semantic fixtures must be an object.")
         if item["format"] == "sigma":
+            positive_events = fixtures.get("positive_events")
+            negative_events = fixtures.get("negative_events")
+            if not isinstance(positive_events, list) or not isinstance(negative_events, list):
+                raise ValueError("Sigma semantic fixtures require positive_events and negative_events arrays.")
             report = validate_sigma_semantics(
-                item["content"], fixtures.get("positive_events"),
-                fixtures.get("negative_events"),
+                item["content"], positive_events, negative_events,
             )
         elif item["format"] == "yara":
             report = validate_yara_semantics(

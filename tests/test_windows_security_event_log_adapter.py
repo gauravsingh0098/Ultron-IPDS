@@ -109,6 +109,7 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
         event = result["events"][0]
         self.assertEqual(event["event_type"], "process")
         self.assertEqual(event["action"], "service_created")
+        self.assertEqual(event["source"], "windows_system_log")
         self.assertEqual(event["process_name"], "service")
         self.assertNotIn("SensitiveServiceName", str(result))
         self.assertNotIn("PrivateVendor", str(result))

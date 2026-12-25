@@ -11,5 +11,6 @@ from .host_intel import HostTelemetryCollector
 from .threat_intel_providers import VirusTotalProvider
 from .case_memory import CaseMemoryStore
 from .aws_cloud_connector import AWSCloudTrailConnector, AWSCloudTrailPollingWorker
+from .aws_posture_connectors import AWSSecurityHubConnector, AWSConfigPostureConnector
 
-__all__ = ["AltronBrain", "AltronPolicy", "EvidenceVault", "HoneyPortManager", "IncidentStore", "CorrelationEngine", "CorrelationStore", "is_protected_address", "PcapAnalyzer", "HostTelemetryCollector", "VirusTotalProvider", "CaseMemoryStore", "AWSCloudTrailConnector", "AWSCloudTrailPollingWorker"]
+__all__ = ["AltronBrain", "AltronPolicy", "EvidenceVault", "HoneyPortManager", "IncidentStore", "CorrelationEngine", "CorrelationStore", "is_protected_address", "PcapAnalyzer", "HostTelemetryCollector", "VirusTotalProvider", "CaseMemoryStore", "AWSCloudTrailConnector", "AWSCloudTrailPollingWorker", "AWSSecurityHubConnector", "AWSConfigPostureConnector"]

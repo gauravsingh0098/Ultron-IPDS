@@ -1,7 +1,7 @@
 """Sanitized read-only AWS account and service readiness preflight.
 
 This command performs one minimal read-only call per selected AWS service.
-It never enables services, changes configuration, downloads findings, or
+It never enables services, changes configuration, retains or emits findings, or
 prints account IDs, ARNs, credentials, resource identifiers or provider payloads.
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ def run_readiness_check(session, region: str, *, now=None) -> dict:
         "max_results_per_service_probe": 1,
         "read_only": True,
         "services_enabled_or_modified": False,
-        "findings_downloaded": False,
+        "findings_persisted_or_emitted": False,
         "account_ids_or_arns_emitted": False,
         "credentials_emitted": False,
         "authority": "advisory_only",

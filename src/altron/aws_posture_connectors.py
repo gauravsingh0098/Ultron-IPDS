@@ -392,3 +392,41 @@ class AWSInspectorConnector:
         }
         return {"collection": {k: v for k, v in result.items() if k != "events"},
                 "analysis": analysis, "response_actions_performed": False}
+
+
+def merge_aws_vulnerability_events(events: list[dict]) -> list[dict]:
+    """Merge duplicate resource/CVE observations from Security Hub and Inspector2."""
+    merged = []
+    positions = {}
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        event_id = event.get("event_id")
+        if event.get("event_type") != "vulnerability" or not isinstance(event_id, str) or not event_id:
+            merged.append(dict(event))
+            continue
+        position = positions.get(event_id)
+        if position is None:
+            positions[event_id] = len(merged)
+            merged.append(dict(event))
+            continue
+        current = merged[position]
+        try:
+            current["cvss"] = max(float(current.get("cvss", 0)), float(event.get("cvss", 0)))
+        except (TypeError, ValueError, OverflowError):
+            pass
+        current["known_exploited"] = bool(current.get("known_exploited")) or bool(
+            event.get("known_exploited")
+        )
+        current["internet_exposed"] = bool(current.get("internet_exposed")) or bool(
+            event.get("internet_exposed")
+        )
+        if str(event.get("observed_at", "")) > str(current.get("observed_at", "")):
+            current["observed_at"] = event.get("observed_at")
+        try:
+            current["parse_quality"] = max(
+                int(current.get("parse_quality", 0)), int(event.get("parse_quality", 0))
+            )
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return merged

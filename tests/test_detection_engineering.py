@@ -148,4 +148,42 @@ class DetectionEngineeringTests(unittest.TestCase):
                 item["rule_id"], "approve_export", "reviewer", "hash mismatch"
             )
 
+
+    def test_reviewer_can_reject_an_unvalidated_candidate(self):
+        item = self.registry.create_candidate("Rejectable", "sigma", SIGMA)
+        rejected = self.registry.review_candidate(
+            item["rule_id"], "reject", "reviewer", "Candidate is out of scope"
+        )
+        self.assertEqual(rejected["status"], "rejected")
+        self.assertFalse(rejected["validation"].get("native_engine_executed", False))
+
+    def test_review_rejects_candidate_revised_after_validation_read(self):
+        item = self.registry.create_candidate("Concurrent review", "sigma", SIGMA)
+        native_report = {
+            "valid": True, "available": True, "engine": "sigma",
+            "validator": "native", "native_engine_executed": True,
+            "deployment_performed": False, "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate",
+                   return_value=native_report):
+            self.registry.validate_candidate_native(item["rule_id"], "analyst")
+        original_get = self.registry.get_candidate
+
+        def read_then_revise(rule_id):
+            candidate = original_get(rule_id)
+            if candidate["version"] == 1:
+                self.registry.revise_candidate(
+                    rule_id, candidate["content"].replace("Suspicious", "Changed"), "editor"
+                )
+            return candidate
+
+        with patch.object(self.registry, "get_candidate", side_effect=read_then_revise):
+            with self.assertRaisesRegex(ValueError, "changed during review"):
+                self.registry.review_candidate(
+                    item["rule_id"], "approve_deploy", "reviewer", "review"
+                )
+        current = original_get(item["rule_id"])
+        self.assertEqual(current["version"], 2)
+        self.assertEqual(current["status"], "draft")
+
 if __name__=="__main__": unittest.main()

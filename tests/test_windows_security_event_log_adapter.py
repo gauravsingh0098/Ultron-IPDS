@@ -56,7 +56,7 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
     def test_ignores_non_logon_events_stale_records_and_invalid_addresses(self):
         stale = self.now - timedelta(hours=1)
         records = [
-            event_record(4688, self.inserts(4624), 1, self.now),
+            event_record(4663, self.inserts(4624), 1, self.now),
             event_record(4624, self.inserts(4624), 2, stale),
             event_record(4624, self.inserts(4624, address="not-an-ip"), 3, self.now),
         ]
@@ -67,6 +67,30 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
         self.assertEqual(result["events_parsed"], 1)
         self.assertIsNone(result["events"][0]["source_ip"])
         self.assertEqual(result["events_skipped"], 1)
+
+
+    def test_parses_process_creation_event_without_command_line_or_account_names(self):
+        inserts = ["-"] * 15
+        inserts[1] = "CORP\\alice"
+        inserts[5] = r"C:\\Windows\\System32\\cmd.exe"
+        inserts[8] = "cmd.exe /c echo PRIVATE_COMMAND_ARGUMENT"
+        inserts[13] = r"C:\\Windows\\explorer.exe"
+        record = event_record(4688, inserts, 500, self.now)
+        adapter = WindowsSecurityEventLogAdapter(
+            event_reader=lambda: [record], clock=lambda: self.now,
+        )
+        with patch("altron.telemetry_adapters.platform.system", return_value="Windows"):
+            result = adapter.collect(host_id="private-windows-host")
+        self.assertEqual(result["events_parsed"], 1)
+        event = result["events"][0]
+        self.assertEqual(event["event_type"], "process")
+        self.assertEqual(event["process_name"], "cmd.exe")
+        self.assertEqual(event["parent_process"], "explorer.exe")
+        self.assertEqual(event["action"], "process_start")
+        self.assertEqual(event["source_type"], "endpoint")
+        self.assertNotIn("alice", str(result))
+        self.assertNotIn("PRIVATE_COMMAND_ARGUMENT", str(result))
+        self.assertNotIn("private-windows-host", str(result))
 
     def test_limits_records_and_fails_closed_when_reader_errors(self):
         records = [event_record(4624, self.inserts(4624), index, self.now)

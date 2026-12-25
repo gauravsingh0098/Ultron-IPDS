@@ -181,22 +181,25 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         if len(parts) > 3 or not parts[0]:
             raise SemanticValidationError("Unsupported Sigma field modifier.")
         modifiers = parts[1:]
-        allowed = {"endswith", "startswith", "contains", "cidr", "gt", "gte", "lt", "lte", "exists", "all", "windash"}
+        allowed = {"endswith", "startswith", "contains", "cidr", "gt", "gte", "lt", "lte", "exists", "all", "windash", "cased"}
         if len(set(modifiers)) != len(modifiers) or any(
             modifier not in allowed for modifier in modifiers
         ):
             raise SemanticValidationError("Unsupported Sigma field modifier.")
-        operators = [modifier for modifier in modifiers if modifier not in {"all", "windash"}]
+        operators = [modifier for modifier in modifiers if modifier not in {"all", "windash", "cased"}]
         if len(operators) > 1:
             raise SemanticValidationError("Only one Sigma field modifier is supported.")
         field = parts[0]
         operator = operators[0] if operators else "equals"
         require_all = "all" in modifiers
         require_windash = "windash" in modifiers
+        require_cased = "cased" in modifiers
         if require_windash and (
             require_all or operator in {"exists", "cidr", "gt", "gte", "lt", "lte"}
         ):
             raise SemanticValidationError("Sigma windash cannot be combined with all or non-string modifiers.")
+        if require_cased and operator in {"exists", "cidr", "gt", "gte", "lt", "lte"}:
+            raise SemanticValidationError("Sigma cased requires string matching.")
         if any(ch in field for ch in "*?[]") or field.startswith("|"):
             raise SemanticValidationError("Sigma field wildcards and references are unsupported.")
         if operator == "exists":
@@ -232,7 +235,7 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                 finite_numbers = False
             if not finite_numbers:
                 raise SemanticValidationError("Sigma numeric modifiers require finite numbers.")
-        elif operator in {"endswith", "startswith", "contains"} or require_windash:
+        elif operator in {"endswith", "startswith", "contains"} or require_windash or require_cased:
             if not all(isinstance(value, str) for value in values):
                 raise SemanticValidationError("Sigma string modifiers require string values.")
         if not isinstance(actual, (str, int, float, bool)):
@@ -267,7 +270,10 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                     return actual < value
                 return actual <= value
             if isinstance(comparison_actual, str) and isinstance(comparison_value, str):
-                actual_text, expected_text = comparison_actual.casefold(), comparison_value.casefold()
+                if require_cased:
+                    actual_text, expected_text = comparison_actual, comparison_value
+                else:
+                    actual_text, expected_text = comparison_actual.casefold(), comparison_value.casefold()
                 if operator == "endswith":
                     return actual_text.endswith(expected_text)
                 if operator == "startswith":

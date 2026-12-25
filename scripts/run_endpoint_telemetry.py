@@ -87,34 +87,6 @@ def safe_summary(result: dict) -> dict:
     }
 
 
-def run_service(state_dir: str | Path, interval_seconds: int = 30,
-                stop_event: threading.Event | None = None,
-                adapter=None, brain=None):
-    """Run the collector until stopped; injectable dependencies support tests."""
-    if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int):
-        raise ValueError("interval_seconds must be an integer.")
-    if not 5 <= interval_seconds <= 300:
-        raise ValueError("interval_seconds must be between 5 and 300 seconds.")
-
-    owned_brain = None
-    if adapter is None:
-        owned_brain, _store, adapter = build_endpoint_runtime(state_dir)
-        brain = owned_brain
-    stop_event = stop_event or threading.Event()
-
-    from altron.telemetry_adapters import EndpointTelemetryWorker
-    worker = EndpointTelemetryWorker(adapter, interval_seconds=interval_seconds)
-    try:
-        worker.start()
-        while not stop_event.wait(0.5):
-            pass
-    finally:
-        status = worker.stop(timeout_seconds=10)
-        if owned_brain is not None:
-            owned_brain.close()
-    return status
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Run ULTRON's read-only endpoint telemetry collector."

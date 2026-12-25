@@ -10,6 +10,7 @@ import ipaddress
 import os
 import platform
 import re
+import shlex
 import stat
 import uuid
 import threading
@@ -146,6 +147,254 @@ class LinuxAuthLogAdapter:
             "truncated": len(data) >= self.MAX_READ_BYTES,
             "source": "linux_auth_log",
         }
+
+
+class LinuxAuditLogAdapter:
+    """Incremental, read-only parser for Linux auditd syscall/path records.
+
+    Only process starts and bounded file-operation metadata are emitted. User
+    names, command arguments, file paths, inode values and raw audit records
+    are never retained.
+    """
+
+    DEFAULT_PATHS = ("/var/log/audit/audit.log",)
+    MAX_READ_BYTES = 262144
+    MAX_LINES = 1000
+    MAX_EVENTS = 500
+    MAX_PENDING_GROUPS = 128
+    MAX_EVENT_AGE_SECONDS = 900
+    HEADER = re.compile(
+        r"^type=([A-Z_]+)\s+msg=audit\((\d+(?:\.\d+)?):(\d+)\):\s*(.*)$"
+    )
+    EXEC_SYSCALLS = {
+        "c000003e": {59, 322},
+        "40000003": {11, 358},
+        "c00000b7": {221, 281},
+    }
+    RENAME_SYSCALLS = {38, 82, 264, 276, 316}
+    WRITE_SYSCALLS = {1, 18, 20, 64, 66, 68, 286, 287, 296, 328}
+    DELETE_SYSCALLS = {35, 39, 84, 87, 263}
+    CREATE_SYSCALLS = {34, 83, 85, 258}
+
+    def __init__(self, paths=None, clock=None):
+        self.paths = tuple(str(item) for item in (paths or self.DEFAULT_PATHS))
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self._cursors = {}
+        self._pending = {}
+        self._lock = threading.RLock()
+
+    @classmethod
+    def _parse_record(cls, line):
+        match = cls.HEADER.match(line)
+        if not match:
+            return None
+        record_type, epoch, serial, payload = match.groups()
+        try:
+            tokens = shlex.split(payload, posix=True)
+        except ValueError:
+            return None
+        fields = {}
+        for token in tokens:
+            if "=" in token:
+                key, value = token.split("=", 1)
+                fields[key] = value
+        try:
+            observed = datetime.fromtimestamp(float(epoch), tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+        return record_type, int(serial), observed, fields
+
+    @staticmethod
+    def _host(host_id):
+        identity = str(host_id or platform.node() or "unknown").casefold()
+        return "host-" + hashlib.sha256(identity.encode("utf-8", "replace")).hexdigest()[:16]
+
+    @staticmethod
+    def _basename(value):
+        return str(value or "").replace("\\", "/").rsplit("/", 1)[-1][:100]
+
+    def _flush_group(self, group, host_id, inode, now):
+        syscall = group.get("syscall")
+        if not isinstance(syscall, dict) or str(syscall.get("success", "")).lower() != "yes":
+            return []
+        observed = group.get("observed_at")
+        if not isinstance(observed, datetime):
+            return []
+        age = (now - observed).total_seconds()
+        if age > self.MAX_EVENT_AGE_SECONDS or age < -60:
+            return []
+        serial = int(group.get("serial", 0))
+        syscall_number = -1
+        try:
+            syscall_number = int(str(syscall.get("syscall", "-1")), 0)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        arch = str(syscall.get("arch", "")).lower()
+        fingerprint_base = f"{inode}:{serial}:{observed.isoformat()}"
+        events = []
+        if syscall_number in self.EXEC_SYSCALLS.get(arch, set()):
+            process_name = self._basename(syscall.get("exe") or syscall.get("comm"))
+            if process_name:
+                fingerprint = hashlib.sha256(
+                    (fingerprint_base + ":process").encode("utf-8")
+                ).hexdigest()
+                events.append({
+                    "event_id": "audit-" + fingerprint[:24],
+                    "event_type": "process",
+                    "observed_at": observed.isoformat(),
+                    "host_id": host_id,
+                    "source": "linux_endpoint",
+                    "source_type": "endpoint",
+                    "parse_quality": 90,
+                    "process_name": process_name,
+                    "parent_process": "",
+                    "action": "process_start",
+                })
+
+        paths = group.get("paths", [])[:10]
+        if paths:
+            name_types = {str(item.get("nametype", "")).upper() for item in paths}
+            if syscall_number in self.RENAME_SYSCALLS:
+                operation = "rename"
+            elif "DELETE" in name_types or syscall_number in self.DELETE_SYSCALLS:
+                operation = "delete"
+            elif "CREATE" in name_types or syscall_number in self.CREATE_SYSCALLS:
+                operation = "create"
+            elif syscall_number in self.WRITE_SYSCALLS:
+                operation = "write"
+            else:
+                operation = ""
+            if operation:
+                fingerprint = hashlib.sha256(
+                    (fingerprint_base + ":file:" + operation).encode("utf-8")
+                ).hexdigest()
+                events.append({
+                    "event_id": "audit-" + fingerprint[:24],
+                    "event_type": "file",
+                    "observed_at": observed.isoformat(),
+                    "host_id": host_id,
+                    "source": "file_integrity",
+                    "source_type": "file_integrity",
+                    "parse_quality": 90,
+                    "operation": operation,
+                    "file_count": max(1, len(paths)),
+                })
+        return events
+
+    def collect(self, host_id=None):
+        if platform.system().lower() != "linux":
+            return {
+                "available": False, "events": [], "records_read": 0,
+                "reason": "Linux audit log adapter is not applicable on this platform.",
+            }
+        with self._lock:
+            selected = None
+            for raw_path in self.paths[:4]:
+                path = Path(raw_path)
+                try:
+                    if path.is_symlink() or not path.is_file():
+                        continue
+                    selected = path
+                    break
+                except OSError:
+                    continue
+            if selected is None:
+                return {
+                    "available": False, "events": [], "records_read": 0,
+                    "reason": "No readable auditd log file was found.",
+                }
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            try:
+                fd = os.open(str(selected), flags)
+                with os.fdopen(fd, "rb") as handle:
+                    info = os.fstat(handle.fileno())
+                    if not stat.S_ISREG(info.st_mode):
+                        return {
+                            "available": False, "events": [], "records_read": 0,
+                            "reason": "Audit source is not a regular file.",
+                        }
+                    key = str(selected)
+                    cursor = self._cursors.get(key)
+                    incremental = bool(cursor and cursor[0] == info.st_ino and cursor[1] <= info.st_size)
+                    start = cursor[1] if incremental else max(0, info.st_size - self.MAX_READ_BYTES)
+                    handle.seek(start)
+                    data = handle.read(self.MAX_READ_BYTES)
+                    newline = data.rfind(b"\n")
+                    if newline < 0:
+                        self._cursors[key] = (info.st_ino, start)
+                        return {
+                            "available": True, "events": [], "records_read": 0,
+                            "pending_groups": len(self._pending), "truncated": len(data) >= self.MAX_READ_BYTES,
+                            "reason": "No complete audit records were available.",
+                        }
+                    complete = data[:newline + 1]
+                    consumed = newline + 1
+                    if start and not incremental:
+                        first_newline = complete.find(b"\n")
+                        complete = complete[first_newline + 1:] if first_newline >= 0 else b""
+                    self._cursors[key] = (info.st_ino, start + consumed)
+            except (OSError, ValueError):
+                return {
+                    "available": False, "events": [], "records_read": 0,
+                    "reason": "Audit log could not be read safely.",
+                }
+
+            now = self.clock()
+            if now.tzinfo is None:
+                now = now.replace(tzinfo=timezone.utc)
+            now = now.astimezone(timezone.utc)
+            pseudonymous_host = self._host(host_id)
+            lines = complete.splitlines()
+            truncated = len(data) >= self.MAX_READ_BYTES or len(lines) > self.MAX_LINES
+            lines = lines[-self.MAX_LINES:]
+            events = []
+            skipped = 0
+            for raw_line in lines:
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                parsed = self._parse_record(line)
+                if parsed is None:
+                    skipped += 1
+                    continue
+                record_type, serial, observed, fields = parsed
+                if record_type == "SYSCALL":
+                    for old_serial, old_group in list(self._pending.items()):
+                        if old_serial != serial:
+                            events.extend(self._flush_group(old_group, pseudonymous_host, info.st_ino, now))
+                            self._pending.pop(old_serial, None)
+                    group = self._pending.setdefault(
+                        serial, {"serial": serial, "observed_at": observed, "paths": []}
+                    )
+                    group["syscall"] = fields
+                    group["observed_at"] = observed
+                elif record_type == "PATH":
+                    group = self._pending.get(serial)
+                    if group is not None:
+                        group["paths"].append({
+                            "nametype": str(fields.get("nametype", ""))[:16],
+                        })
+                elif record_type == "EOE":
+                    group = self._pending.pop(serial, None)
+                    if group is not None:
+                        events.extend(self._flush_group(group, pseudonymous_host, info.st_ino, now))
+                if len(self._pending) > self.MAX_PENDING_GROUPS:
+                    oldest_serial = next(iter(self._pending))
+                    oldest = self._pending.pop(oldest_serial)
+                    events.extend(self._flush_group(oldest, pseudonymous_host, info.st_ino, now))
+                if len(events) >= self.MAX_EVENTS:
+                    truncated = True
+                    events = events[:self.MAX_EVENTS]
+                    break
+            return {
+                "available": True,
+                "events": events,
+                "records_read": len(lines),
+                "events_parsed": len(events),
+                "records_skipped": skipped,
+                "pending_groups": len(self._pending),
+                "truncated": truncated,
+                "source": "linux_audit_log",
+                "raw_records_retained": False,
+            }
 
 
 class WindowsSecurityEventLogAdapter:

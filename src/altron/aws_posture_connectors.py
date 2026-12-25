@@ -36,6 +36,11 @@ def _hash(value: str, prefix: str) -> str:
 def _timestamp(value):
     if isinstance(value, datetime):
         parsed = value
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            parsed = datetime.fromtimestamp(value, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return ""
     elif isinstance(value, str) and value.strip():
         try:
             parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
@@ -135,7 +140,7 @@ class AWSSecurityHubConnector:
                         score = 0
                     if not 0 <= score <= 10:
                         score = 0
-                    event_key = finding_id + "|" + observed + "|" + cve
+                    event_key = (resource_id or finding_id) + "|" + cve
                     events.append({
                         "event_id": _hash(event_key, "aws-sh-"),
                         "event_type": "vulnerability",
@@ -254,6 +259,134 @@ class AWSConfigPostureConnector:
 
     def analyze(self, brain) -> dict:
         result = self.collect()
+        analysis = brain.analyze_telemetry_batch(result["events"]) if result["events"] else {
+            "accepted": 0, "findings": 0, "rejected": 0,
+        }
+        return {"collection": {k: v for k, v in result.items() if k != "events"},
+                "analysis": analysis, "response_actions_performed": False}
+
+
+class AWSInspectorConnector:
+    """Read-only Amazon Inspector2 package-vulnerability findings adapter."""
+
+    def __init__(self, client, *, max_pages: int = MAX_PAGES):
+        if not callable(getattr(client, "list_findings", None)):
+            raise TypeError("Inspector2 client must provide list_findings().")
+        if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= MAX_PAGES:
+            raise ValueError("max_pages must be between 1 and 5.")
+        self._client = client
+        self._max_pages = max_pages
+
+    @classmethod
+    def from_default_credentials(cls, *, region_name=None, profile_name=None, max_pages=MAX_PAGES):
+        try:
+            import boto3
+        except ImportError as exc:
+            raise RuntimeError("AWS API collection requires boto3>=1.34.") from exc
+        session = boto3.Session(profile_name=profile_name, region_name=region_name)
+        return cls(_client(session, "inspector2"), max_pages=max_pages)
+
+    def collect(self, *, start_time: datetime, end_time: datetime) -> dict:
+        start, end = AWSCloudTrailConnector._validate_window(start_time, end_time)
+        filters = {
+            "findingType": [{"comparison": "EQUALS", "value": "PACKAGE_VULNERABILITY"}],
+            "updatedAt": [{
+                "startInclusive": int(start.timestamp()),
+                "endInclusive": int(end.timestamp()),
+            }],
+        }
+        events = []
+        pages = 0
+        rejected = 0
+        token = None
+        truncated = False
+        while pages < self._max_pages and len(events) < MAX_FINDINGS:
+            kwargs = {"filterCriteria": filters, "maxResults": MAX_RESULTS_PER_PAGE}
+            if token:
+                kwargs["nextToken"] = token
+            response = self._client.list_findings(**kwargs)
+            pages += 1
+            findings = response.get("findings", [])
+            if not isinstance(findings, list):
+                raise ValueError("Inspector2 returned an invalid findings collection.")
+            for finding in findings[:MAX_RESULTS_PER_PAGE]:
+                if len(events) >= MAX_FINDINGS:
+                    truncated = True
+                    break
+                if not isinstance(finding, dict):
+                    rejected += 1
+                    continue
+                details = finding.get("packageVulnerabilityDetails") or {}
+                if not isinstance(details, dict):
+                    rejected += 1
+                    continue
+                cve = str(details.get("vulnerabilityId") or "").upper()
+                observed = _timestamp(
+                    finding.get("lastObservedAt") or finding.get("updatedAt")
+                    or finding.get("firstObservedAt")
+                )
+                resources = finding.get("resources") or []
+                resource_id = ""
+                if isinstance(resources, list) and resources and isinstance(resources[0], dict):
+                    resource_id = str(resources[0].get("id") or "")[:512]
+                finding_arn = str(finding.get("findingArn") or "")[:512]
+                if not CVE_RE.fullmatch(cve) or not observed or not (resource_id or finding_arn):
+                    rejected += 1
+                    continue
+                cvss_entries = details.get("cvss") or []
+                scores = []
+                if isinstance(cvss_entries, list):
+                    for entry in cvss_entries[:10]:
+                        if not isinstance(entry, dict):
+                            continue
+                        score = entry.get("baseScore")
+                        if isinstance(score, bool):
+                            continue
+                        try:
+                            score = float(score)
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if 0 <= score <= 10:
+                            scores.append(score)
+                exploitability = finding.get("exploitabilityDetails") or {}
+                if not isinstance(exploitability, dict):
+                    exploitability = {}
+                last_known_exploit = exploitability.get("lastKnownExploitAt")
+                events.append({
+                    "event_id": _hash((resource_id or finding_arn) + "|" + cve, "aws-vuln-"),
+                    "event_type": "vulnerability",
+                    "observed_at": observed,
+                    "host_id": _hash(resource_id or finding_arn, "asset-"),
+                    "asset_ref": _hash(resource_id or finding_arn, "asset-"),
+                    "source": "vulnerability_feed",
+                    "source_type": "vulnerability",
+                    "parse_quality": 95,
+                    "cve": cve,
+                    "cvss": max(scores) if scores else 0,
+                    "internet_exposed": False,
+                    "known_exploited": last_known_exploit not in (None, "", 0),
+                })
+            token = response.get("nextToken")
+            if not token:
+                break
+        if token and pages >= self._max_pages:
+            truncated = True
+        return {
+            "provider": "aws_inspector2",
+            "collection_mode": "live_read_only_api",
+            "pages_read": pages,
+            "accepted": len(events),
+            "rejected": rejected,
+            "truncated": truncated,
+            "events": events,
+            "raw_records_retained": False,
+            "authority": "advisory_only",
+            "response_actions_performed": False,
+            "finding_type": "PACKAGE_VULNERABILITY",
+        }
+
+    def analyze(self, brain, **collect_kwargs) -> dict:
+        result = self.collect(**collect_kwargs)
         analysis = brain.analyze_telemetry_batch(result["events"]) if result["events"] else {
             "accepted": 0, "findings": 0, "rejected": 0,
         }

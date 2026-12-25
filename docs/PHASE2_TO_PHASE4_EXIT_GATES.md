@@ -115,9 +115,9 @@ Implemented:
 
 ## Verification evidence
 
-- Linux backend CI run [51746998210](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51743864109) passed 367 tests (five intentional skips), compilation of `app.py`, `src`, `scripts` and `tests`, and dashboard JavaScript syntax checks.
-- Windows backend CI run [51746998163](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51743655767) passed 100 selected cross-platform tests and compilation. It does not exercise privileged Windows firewall changes or read live Security Event Logs.
-- Native rule-validation CI run [51746059118](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51742744026) installs the native engines in an ephemeral runner and executes parser/compiler/fixture checks.
+- Latest verified main commit `3adecb35293d29df7550feb2255e709a8be614bd`: Linux backend CI run [51747622073](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51747622073) passed 367 tests (five intentional skips), compilation of `app.py`, `src`, `scripts` and `tests`, and dashboard JavaScript syntax checks.
+- Windows backend CI run [51747622044](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51747622044) passed 100 selected cross-platform tests across 13 test modules and compilation. It does not exercise privileged Windows firewall changes or read live Security Event Logs.
+- Native rule-validation CI run [51746059118](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51746059118) installs the native engines in an ephemeral runner and executes parser/compiler/fixture checks.
 - Offline behavioural regression run [51742924328](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51742924328) passed.
 - Candidate workflow self-test run [51743864071](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51743864071) validates harmless Sigma, YARA and Suricata rules and uploads one report artifact per format.
 - All live provider, firewall, EDR and malware-isolation claims remain subject

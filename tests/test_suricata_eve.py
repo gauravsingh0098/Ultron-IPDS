@@ -48,6 +48,17 @@ class SuricataEVEAdapterTests(unittest.TestCase):
         self.assertNotIn("Sensitive signature text", json.dumps(result))
         self.assertNotIn("Potentially Bad Traffic", json.dumps(result))
 
+    def test_accepts_icmp_alerts_with_zero_transport_ports(self):
+        result = SuricataEVEAdapter.parse(json.dumps(eve_alert(
+            src_port=0,
+            dest_port=0,
+            proto="ICMP",
+            app_proto="",
+        )))
+        self.assertEqual(result["accepted"], 1)
+        self.assertEqual(result["events"][0]["protocol"], "icmp")
+        self.assertIsNone(result["events"][0]["destination_port"])
+
     def test_unknown_application_protocol_falls_back_to_transport_protocol(self):
         result = SuricataEVEAdapter.parse(json.dumps(eve_alert(app_proto="ssh")))
         self.assertEqual(result["events"][0]["protocol"], "tcp")
@@ -75,6 +86,7 @@ class SuricataEVEAdapterTests(unittest.TestCase):
             eve_alert(alert={"signature_id": 1, "severity": 4}),
             eve_alert(alert={"signature_id": 123}),
             eve_alert(dest_port=65536),
+            eve_alert(dest_port=False),
         ]
         result = SuricataEVEAdapter.parse("\n".join(map(json.dumps, bad_records)))
         self.assertEqual(result["accepted"], 0)

@@ -318,6 +318,8 @@ class LinuxAuditLogAdapter:
                         }
                     key = str(selected)
                     cursor = self._cursors.get(key)
+                    if cursor and cursor[0] != info.st_ino:
+                        self._pending.clear()
                     incremental = bool(cursor and cursor[0] == info.st_ino and cursor[1] <= info.st_size)
                     start = cursor[1] if incremental else max(0, info.st_size - self.MAX_READ_BYTES)
                     handle.seek(start)
@@ -325,10 +327,28 @@ class LinuxAuditLogAdapter:
                     newline = data.rfind(b"\n")
                     if newline < 0:
                         self._cursors[key] = (info.st_ino, start)
+                        now = self.clock()
+                        if now.tzinfo is None:
+                            now = now.replace(tzinfo=timezone.utc)
+                        now = now.astimezone(timezone.utc)
+                        host_ref = self._host(host_id)
+                        expired_events = []
+                        for old_serial, old_group in list(self._pending.items()):
+                            pending_time = old_group.get("observed_at")
+                            if isinstance(pending_time, datetime) and (
+                                now - pending_time
+                            ).total_seconds() > self.MAX_PENDING_AGE_SECONDS:
+                                self._pending.pop(old_serial, None)
+                                expired_events.extend(
+                                    self._flush_group(old_group, host_ref, info.st_ino, now)
+                                )
                         return {
-                            "available": True, "events": [], "records_read": 0,
-                            "pending_groups": len(self._pending), "truncated": len(data) >= self.MAX_READ_BYTES,
+                            "available": True, "events": expired_events,
+                            "records_read": 0, "events_parsed": len(expired_events),
+                            "pending_groups": len(self._pending),
+                            "truncated": len(data) >= self.MAX_READ_BYTES,
                             "reason": "No complete audit records were available.",
+                            "source": "linux_audit_log", "raw_records_retained": False,
                         }
                     complete = data[:newline + 1]
                     consumed = newline + 1

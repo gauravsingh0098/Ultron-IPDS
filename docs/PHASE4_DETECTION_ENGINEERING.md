@@ -146,11 +146,13 @@ Sigma CLI `check`, YARA `yarac`, and Suricata test mode (`-T`) are bounded by a 
 
 The rootless-Podman runner is opt-in only, requires a digest-pinned local image, a disposable-host gate and explicit per-call approval. Network is disabled, filesystems are read-only and resource controls are bounded. Rootless Podman still shares the host kernel; these flags do not prove containment. Only a disposable patched VM/host without credentials, production data, container socket or sensitive mounts is acceptable. CI mocks Podman and does not certify real isolation.
 
-## Verification
+## Earlier verification snapshot (superseded)
 
 GitHub Actions run [51609204341](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51609204341) passed Python compilation, dashboard JavaScript syntax checks and all 268 unit tests (3 intentionally skipped native-engine smoke tests). This verifies unit-level deployment guards and UI syntax; it does not prove a live Suricata/Sigma/YARA installation has loaded a deployed rule or certify malware sandbox isolation.
 
 
-## Verification update — 2026-12-24
+## Verification — 2026-12-25
 
-The isolated candidate workflow is implemented but has not been manually submitted by the owner. That check was explicitly deferred and is not counted as passed. The current full repository CI run [51616092953](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51616092953) passed **294 tests**, compilation and JavaScript syntax checks. The dedicated native-engine workflow has separately passed Sigma, YARA and Suricata syntax/configuration smoke tests on an ephemeral GitHub-hosted runner. The scheduled offline regression workflow [run 51615486095](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51615486095) also completed successfully. Neither result is a candidate semantic-accuracy test or a malware-isolation certification.
+The latest Linux backend run [51743204677](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51743204677) passed **348 tests** (five intentional skips), compilation and dashboard JavaScript syntax checks. Windows backend run [51743204753](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51743204753) passed **72 selected cross-platform tests** and compilation. The expanded native-rule validation workflow [51742744026](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51742744026) passed, and the offline behavioural regression workflow [51742924328](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51742924328) passed. The reusable candidate workflow's harmless YARA self-test [51741992847](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51741992847) passed and uploaded its validation report.
+
+The operator-facing workflow_dispatch path still needs owner-submitted Sigma/YARA/Suricata candidates and manual artifact retrieval verification. No malware samples were executed. YARA/Suricata semantic checks ran only in the disposable CI worker; the Podman sandbox was mocked and has not been assessed on a dedicated VM. These results are code/fixture verification, not real-world detection efficacy or production certification.

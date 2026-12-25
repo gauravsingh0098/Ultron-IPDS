@@ -346,7 +346,7 @@ def build_standard_regression_scenarios() -> list[dict]:
         "expected_rules": ["ULTRON.PERSISTENCE.SERVICE_CREATED"],
         "events": [
             _event("service-created-pos", "process", process_name="service",
-                   action="service_created", source="windows_security_log",
+                   action="service_created", source="windows_system_log",
                    source_type="endpoint"),
         ],
     })

@@ -124,10 +124,44 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
         adapter = WindowsSecurityEventLogAdapter(clock=lambda: self.now)
         with patch("altron.telemetry_adapters.platform.system", return_value="Windows"):
             with patch.dict("sys.modules", {"win32evtlog": FakeWin32EventLog}):
-                records = adapter._read_windows_events()
+                reader_result = adapter._read_windows_events()
         self.assertEqual(opened, ["Security", "System"])
         self.assertEqual(closed, ["Security", "System"])
-        self.assertEqual(records, [system_record])
+        self.assertEqual(reader_result["records"], [system_record])
+        self.assertEqual(reader_result["channels"], {
+            "Security": "available", "System": "available",
+        })
+
+    def test_optional_system_channel_denial_is_reported_without_losing_security_events(self):
+        security_record = event_record(4624, self.inserts(4624), 800, self.now)
+
+        class FakeWin32EventLog:
+            EVENTLOG_BACKWARDS_READ = 1
+            EVENTLOG_SEQUENTIAL_READ = 2
+
+            @staticmethod
+            def OpenEventLog(_server, channel):
+                if channel == "System":
+                    raise PermissionError("private channel detail")
+                return channel
+
+            @staticmethod
+            def ReadEventLog(handle, _flags, _offset):
+                return [security_record] if handle == "Security" else []
+
+            @staticmethod
+            def CloseEventLog(_handle):
+                return None
+
+        adapter = WindowsSecurityEventLogAdapter(clock=lambda: self.now)
+        with patch("altron.telemetry_adapters.platform.system", return_value="Windows"):
+            with patch.dict("sys.modules", {"win32evtlog": FakeWin32EventLog}):
+                result = adapter.collect()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["events_parsed"], 1)
+        self.assertEqual(result["channels"]["Security"], "available")
+        self.assertEqual(result["channels"]["System"], "unavailable_or_denied")
+        self.assertNotIn("private channel detail", str(result))
 
     def test_parses_service_install_event_without_retaining_service_details(self):
         record = event_record(

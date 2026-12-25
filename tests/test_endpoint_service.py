@@ -87,6 +87,43 @@ class EndpointServiceRunnerTests(unittest.TestCase):
             worker.start.assert_called_once()
             worker.stop.assert_called_once_with(timeout_seconds=10)
 
+    def test_once_mode_prints_only_safe_counters_and_closes_brain(self):
+        import contextlib
+        import io
+        import json
+        from scripts import run_endpoint_telemetry
+
+        class FakeBrain:
+            def __init__(self):
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+        class FakeAdapter:
+            def collect(self):
+                return {
+                    "status": "collected",
+                    "platform": "Linux",
+                    "findings": [{"finding_id": "finding-1"}],
+                    "linked_incidents": [],
+                    "errors": [],
+                    "events": [{"identity_ref": "private-identity", "command_line": "secret"}],
+                }
+
+        brain = FakeBrain()
+        output = io.StringIO()
+        with patch.object(run_endpoint_telemetry, "build_endpoint_runtime",
+                          return_value=(brain, object(), FakeAdapter())):
+            with contextlib.redirect_stdout(output):
+                code = run_endpoint_telemetry.main(["--state-dir", "unused", "--once"])
+        self.assertEqual(code, 0)
+        self.assertTrue(brain.closed)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["findings"], 1)
+        self.assertNotIn("private-identity", output.getvalue())
+        self.assertNotIn("secret", output.getvalue())
+
     def test_systemd_template_is_hardened_and_checks_script_existence(self):
         unit_path = Path(__file__).resolve().parents[1] / "deploy" / "systemd" / "ultron-endpoint-telemetry.service"
         unit = unit_path.read_text(encoding="utf-8")

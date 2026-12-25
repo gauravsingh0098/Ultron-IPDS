@@ -12,8 +12,8 @@
 - Static artifact metadata inspection only; no extraction, execution or transmission.
 - AI-assisted candidate drafting through configured local Ollama or NVIDIA NIM. Generated text is untrusted, structurally linted, versioned and audited.
 - Backend command and SOC workbench integration for AI drafting, validation, review, deployment settings and rollback.
-- Opt-in managed-directory deployment for Sigma, YARA and Suricata rule files. Manual deployment requires native engine validation and a distinct reviewer decision (approve_deploy) for the current immutable version.
-- Optional AI auto-deployment after native validation for the current AI-generated candidate version only. This requires both deployment switches to be explicitly enabled and is disabled by default; manual candidates and revised versions without matching AI provenance are excluded.
+- Opt-in managed-directory deployment for Sigma, YARA and Suricata rule files. Manual deployment requires matching native validation, passing semantic positive/negative fixtures and a distinct reviewer decision (approve_deploy) for the current immutable version.
+- Optional AI auto-deployment after native and semantic validation for the current AI-generated candidate version only. This requires both deployment switches to be explicitly enabled and is disabled by default; manual candidates and revised versions without matching AI provenance are excluded.
 - Atomic file publication, SHA-256 verification, retained prior-file backups, managed-root confinement and symlink rejection; rollback refuses to overwrite a target changed outside ULTRON.
 - Optional Suricata reload through a configured local suricatasc binary and Unix control socket using a fixed argument array, bounded timeout and no shell.
 
@@ -35,8 +35,9 @@ immutable candidate version. Structural and native validation reject a
 candidate that changes while validation is running. Reviewer decisions recheck
 the version and validation digest inside the database transaction, preventing
 stale validation results from authorizing a revised candidate. Reviewers may
-reject an unvalidated draft; export/deployment approval still requires matching
-successful native validation. Revisions and rollbacks always create a new
+reject an unvalidated draft; export approval requires matching successful native
+validation, while deployment approval additionally requires a passing semantic
+fixture report for the same candidate version and content hash. Revisions and rollbacks always create a new
 version and clear prior validation.
 
 YARA and Suricata semantic fixture scans require
@@ -46,7 +47,7 @@ not itself an OS sandbox or proof of host isolation.
 
 ## Safety and limitations
 
-AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after both native validation and passing semantic positive/negative fixtures for the exact candidate version. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Semantic fixture checks cover only the explicitly supported Sigma subset and the YARA/Suricata native engines available on the disposable CI worker; they do not yet gate candidate-registry approvals and do not establish broad real-world detection efficacy.
+AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after both native validation and passing semantic positive/negative fixtures for the exact candidate version. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native and semantic validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Semantic fixture checks cover only the explicitly supported Sigma subset and the YARA/Suricata native engines available on the disposable CI worker. Passing fixtures now gate deployment approval and AI auto-deployment for the exact current version; they do not establish broad real-world detection efficacy.
 
 ## Deployment controls
 
@@ -79,7 +80,7 @@ The shared detection engine now has a deterministic regression pack in `src/altr
 - Run **Actions → ULTRON isolated candidate rule validation → Run workflow** on `main`, select Sigma/YARA/Suricata, and paste one candidate up to the 64 KiB UTF-8 validator limit.
 - The workflow checks out trusted validator code, installs native parsers, and runs only syntax/configuration validation on an ephemeral GitHub-hosted Ubuntu runner. It has read-only repository permissions, disables persisted checkout credentials, and does not deploy, scan a target, or execute malware.
 - Download the `ultron-candidate-validation-*` artifact. The JSON report includes the exact candidate SHA-256, byte length, native result and bounded parser output, but not the candidate body. Compare the hash with the candidate in ULTRON before using the result.
-- Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The workflow is manual-only and does not yet write validation results back into ULTRON's local candidate registry; deployment remains blocked until a matching native validation record is present in that registry.
+- Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The workflow is manual-only and does not yet write validation results back into ULTRON's local candidate registry; deployment remains blocked until matching native validation and a passing candidate semantic fixture report are recorded in the registry.
 - A passing result means parser/configuration acceptance only. It is not a semantic detection test, deployment approval, sensor reload, or sandbox certification.
 
 ## Candidate semantic fixture validation

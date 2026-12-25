@@ -14,7 +14,13 @@ class FakeBrain:
 
     def analyze_telemetry_batch(self, events):
         self.events.extend(events)
-        return {"accepted": len(events), "findings": 0, "rejected": 0}
+        return {
+            "accepted": len(events), "findings": 0, "rejected": 0,
+            "results": [
+                {"index": index, "result": {"event_id": event.get("event_id"), "host_id": "pseudonymous-host"}}
+                for index, event in enumerate(events)
+            ],
+        }
 
 
 class FakeCloudTrailWorker:
@@ -92,6 +98,8 @@ class AWSCommandTests(unittest.TestCase):
         self.assertEqual(report["normalized_events_submitted"], 2)
         self.assertFalse(report["response_actions_performed"])
         self.assertNotIn("events", report)
+        self.assertNotIn("results", report["analysis"])
+        self.assertNotIn("event-1", output.getvalue())
 
     def test_posture_command_reports_partial_provider_failure(self):
         output = io.StringIO()

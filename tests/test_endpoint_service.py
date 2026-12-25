@@ -67,26 +67,15 @@ class EndpointServiceRunnerTests(unittest.TestCase):
 
     def test_service_runner_stops_when_signal_event_is_set(self):
         stopped = threading.Event()
-        calls = []
-
-        class FakeAdapter:
-            def collect(self):
-                calls.append(True)
-                stopped.set()
-                return {"status": "collected", "findings": [], "linked_incidents": [], "errors": []}
-
-        class FakeBrain:
-            def close(self):
-                return None
-
+        stopped.set()
         with patch("altron.telemetry_adapters.EndpointTelemetryWorker") as worker_type:
             worker = worker_type.return_value
-            worker.start.return_value = {"running": True}
+            worker.status.return_value = {"running": False}
             worker.stop.return_value = {"running": False, "stop_timed_out": False}
             from scripts.run_endpoint_telemetry import _run_with_existing_runtime
-            self.assertTrue(_run_with_existing_runtime(FakeAdapter(), FakeBrain(), 5, stopped))
+            self.assertTrue(_run_with_existing_runtime(object(), 5, stopped))
             worker.start.assert_called_once()
-            self.assertGreaterEqual(worker.stop.call_count, 1)
+            worker.stop.assert_called_once_with(timeout_seconds=10)
 
     def test_state_directory_rejects_regular_file(self):
         with tempfile.TemporaryDirectory() as directory:

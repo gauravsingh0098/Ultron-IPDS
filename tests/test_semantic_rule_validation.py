@@ -95,6 +95,18 @@ class SigmaSemanticTests(unittest.TestCase):
         )
         self.assertTrue(report["valid"], report)
 
+    def test_sigma_cased_modifier_enforces_case_sensitive_matching(self):
+        rule = SIGMA.replace(
+            "Image|endswith: powershell.exe",
+            "Image|endswith|cased: PowerShell.exe",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"Image": r"C:\\Windows\\System32\\PowerShell.exe"}],
+            [{"Image": r"C:\\Windows\\System32\\powershell.exe"}],
+        )
+        self.assertTrue(report["valid"], report)
+
     def test_sigma_windash_matches_windows_dash_variants(self):
         rule = SIGMA.replace(
             "Image|endswith: powershell.exe",

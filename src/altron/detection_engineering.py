@@ -200,10 +200,12 @@ class DetectionEngineeringRegistry:
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)
         if decision not in {"approve_export","approve_deploy","reject"}: raise ValueError("Decision must be approve_export, approve_deploy or reject.")
         item = self.get_candidate(rule_id)
-        if (item["status"] != "validated" or not item["validation"].get("valid")
+        if decision != "reject" and (
+                item["status"] != "validated" or not item["validation"].get("valid")
                 or item["validation"].get("validation_level") != "native"
-                or not item["validation"].get("native_engine_executed")):
-            raise ValueError("Native engine validation must pass before a candidate can be reviewed.")
+                or item["validation"].get("native_engine_executed") is not True
+                or item["validation"].get("candidate_sha256") != item["content_sha256"]):
+            raise ValueError("Matching successful native engine validation must pass before approval.")
         status = ("approved_for_export_only" if decision == "approve_export" else
                   "approved_for_deployment" if decision == "approve_deploy" else "rejected")
         with self._lock, self._connect() as db:
@@ -214,7 +216,8 @@ class DetectionEngineeringRegistry:
             if current is None or current["version"] != item["version"]:
                 raise ValueError("Candidate changed during review; reload and retry.")
             current_validation = json.loads(current["validation_json"] or "{}")
-            if (current["status"] != "validated"
+            if decision != "reject" and (
+                    current["status"] != "validated"
                     or current_validation.get("validation_level") != "native"
                     or current_validation.get("candidate_sha256") != item["content_sha256"]
                     or current_validation.get("native_engine_executed") is not True

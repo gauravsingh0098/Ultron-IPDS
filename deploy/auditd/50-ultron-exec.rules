@@ -1,0 +1,6 @@
+# ULTRON read-only process-execution telemetry.
+# These rules emit kernel audit records; ULTRON only reads and normalizes the
+# existing audit log. They do not block, modify or execute processes.
+# Install only after reviewing local audit volume and retention policy.
+-a always,exit -F arch=b64 -S execve,execveat -F key=ultron_exec
+-a always,exit -F arch=b32 -S execve,execveat -F key=ultron_exec

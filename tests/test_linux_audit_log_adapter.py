@@ -160,6 +160,23 @@ class LinuxAuditLogAdapterTests(unittest.TestCase):
         self.assertFalse(windows_result["available"])
         self.assertEqual(windows_result["events"], [])
 
+    def test_shipped_auditd_rules_are_narrow_and_non_destructive(self):
+        rules_path = Path(__file__).resolve().parents[1] / "deploy" / "auditd" / "50-ultron-exec.rules"
+        lines = [
+            line.strip() for line in rules_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(line.startswith("-a always,exit "))
+            self.assertIn("-S execve,execveat", line)
+            self.assertIn("-F key=ultron_exec", line)
+            self.assertNotIn("-D", line)
+            self.assertNotIn("-e ", line)
+            self.assertNotIn("never", line)
+        self.assertEqual({line.split("-F arch=", 1)[1].split()[0] for line in lines},
+                         {"b64", "b32"})
+
     def test_stale_audit_records_are_ignored(self):
         stale_epoch = f"{self.now.timestamp() - 3600:.3f}"
         content = (

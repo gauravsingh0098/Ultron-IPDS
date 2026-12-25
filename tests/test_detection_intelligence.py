@@ -136,6 +136,17 @@ class DetectionIntelligenceTests(unittest.TestCase):
         self.assertIn("ULTRON.CLOUD.SENSITIVE_AUDIT_ACTION",
                       [item["rule_id"] for item in cloud["findings"]])
 
+    def test_windows_service_creation_is_a_reviewable_persistence_signal(self):
+        result = self.engine.analyze(self.event(
+            "service-created", "process", process_name="service",
+            action="service_created", source="windows_security_log",
+            source_type="endpoint"))
+        finding = next(item for item in result["findings"]
+                       if item["rule_id"] == "ULTRON.PERSISTENCE.SERVICE_CREATED")
+        self.assertEqual(finding["severity"], "MEDIUM")
+        self.assertTrue(finding["requires_analyst_validation"])
+        self.assertIn("not retained", finding["rationale"])
+
     def test_insider_sensitive_data_access_burst_uses_pseudonymous_identity(self):
         result = None
         for index in range(10):

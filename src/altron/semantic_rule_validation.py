@@ -159,19 +159,25 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         if len(parts) > 3 or not parts[0]:
             raise SemanticValidationError("Unsupported Sigma field modifier.")
         modifiers = parts[1:]
+        allowed = {"endswith", "startswith", "contains", "cidr", "gt", "gte", "lt", "lte", "exists", "all"}
         if len(set(modifiers)) != len(modifiers) or any(
-            modifier not in {"endswith", "startswith", "contains", "all"}
-            for modifier in modifiers
+            modifier not in allowed for modifier in modifiers
         ):
             raise SemanticValidationError("Unsupported Sigma field modifier.")
         operators = [modifier for modifier in modifiers if modifier != "all"]
         if len(operators) > 1:
-            raise SemanticValidationError("Only one Sigma string modifier is supported.")
+            raise SemanticValidationError("Only one Sigma field modifier is supported.")
         field = parts[0]
         operator = operators[0] if operators else "equals"
         require_all = "all" in modifiers
         if any(ch in field for ch in "*?[]") or field.startswith("|"):
             raise SemanticValidationError("Sigma field wildcards and references are unsupported.")
+        if operator == "exists":
+            if require_all or not isinstance(expected, bool):
+                raise SemanticValidationError("Sigma exists modifier requires one boolean value.")
+            if (field in event) is not expected:
+                return False
+            continue
         actual = event.get(field)
         values = expected if isinstance(expected, list) else [expected]
         if not values or len(values) > 32:
@@ -182,6 +188,26 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
             return False
 
         def one(value: Any) -> bool:
+            if operator == "cidr":
+                if not isinstance(actual, str) or not isinstance(value, str):
+                    return False
+                try:
+                    return ipaddress.ip_address(actual) in ipaddress.ip_network(value, strict=False)
+                except ValueError as exc:
+                    if "/" in value:
+                        raise SemanticValidationError("Invalid Sigma CIDR value.") from exc
+                    return False
+            if operator in {"gt", "gte", "lt", "lte"}:
+                if (isinstance(actual, bool) or not isinstance(actual, (int, float))
+                        or isinstance(value, bool) or not isinstance(value, (int, float))):
+                    return False
+                if operator == "gt":
+                    return actual > value
+                if operator == "gte":
+                    return actual >= value
+                if operator == "lt":
+                    return actual < value
+                return actual <= value
             if isinstance(actual, str) and isinstance(value, str):
                 actual_text, expected_text = actual.casefold(), value.casefold()
                 if operator == "endswith":
@@ -190,7 +216,7 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                     return actual_text.startswith(expected_text)
                 if operator == "contains":
                     return expected_text in actual_text
-                return actual_text == expected_text
+                return operator == "equals" and actual_text == expected_text
             return operator == "equals" and type(actual) is type(value) and actual == value
 
         matched = all(one(value) for value in values) if require_all else any(
@@ -199,7 +225,6 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         if not matched:
             return False
     return True
-
 
 def _sigma_evaluate(tree, selectors, event):
     operator = tree[0]

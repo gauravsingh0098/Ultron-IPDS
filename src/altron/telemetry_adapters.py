@@ -688,10 +688,14 @@ class EndpointTelemetryAdapter:
                 "reason": "No native authentication log adapter is configured for this platform.",
             }
         auth_events = 0
+        auth_process_events = 0
         for event in auth_scan.get("events", [])[:self.MAX_PROCESS_EVENTS]:
             try:
                 result = self.brain.analyze_telemetry_event(event)
-                auth_events += int(bool(result.get("accepted")))
+                if event.get("event_type") == "process":
+                    auth_process_events += int(bool(result.get("accepted")))
+                else:
+                    auth_events += int(bool(result.get("accepted")))
                 findings.extend(result.get("findings", []))
                 linked_incidents.extend(result.get("linked_incidents", []))
             except (ValueError, TypeError, KeyError) as exc:
@@ -772,6 +776,7 @@ class EndpointTelemetryAdapter:
                 "events_skipped_outside_window": int(
                     auth_scan.get("events_skipped_outside_window", 0) or 0),
                 "events_analyzed": auth_events,
+                "process_events_analyzed": auth_process_events,
                 "reason": str(auth_scan.get("reason") or "")[:160],
             },
             "audit_scan": {

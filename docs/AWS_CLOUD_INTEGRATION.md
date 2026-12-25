@@ -105,10 +105,24 @@ boot. Its watermark is in-memory and resets on restart; the initial lookback is
 replayed after restart. Keep the worker supervised by an operator and monitor
 its status output. No response actions are available from this collector.
 
+## One-shot posture collection
+
+Run the Security Hub and Config adapters together for an explicitly selected
+region:
+
+```bash
+python scripts/collect_aws_posture.py --region ap-south-1 --profile security-readonly
+```
+
+Use `--skip-security-hub` or `--skip-config` when only one source is enabled.
+The command sends normalized metadata to the existing brain and prints bounded
+summaries only. It uses a temporary policy file and does not change the user's
+ULTRON configuration. No service is enabled or polled automatically.
+
 ## Verification and limitations
 
-Unit tests use a fake CloudTrail client and synthetic event JSON; they make no
-AWS network calls and require no account. Live account/region permissions,
+Unit tests use fake CloudTrail, Security Hub and Config clients with synthetic
+responses; they make no AWS network calls and require no account. Live account/region permissions,
 CloudTrail event availability, credential-chain behaviour and AWS throttling
 must be verified by the operator in an authorized AWS account. This connector
 is not an AWS posture scanner and does not prove that CloudTrail is enabled or

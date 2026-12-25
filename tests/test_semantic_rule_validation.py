@@ -171,6 +171,47 @@ class SigmaSemanticTests(unittest.TestCase):
                 [{"Image": "notepad.exe", "User": "analyst"}],
             )
 
+
+    def test_sigma_cidr_numeric_and_exists_modifiers(self):
+        rule = SIGMA.replace(
+            "  selection:\n    Image|endswith: powershell.exe\n  condition: selection",
+            "  selection:\n"
+            "    SourceIp|cidr: 10.0.0.0/8\n"
+            "    EventCount|gte: 5\n"
+            "    CommandLine|exists: true\n"
+            "  condition: selection",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"SourceIp": "10.20.30.40", "EventCount": 5, "CommandLine": "powershell"}],
+            [{"SourceIp": "11.20.30.40", "EventCount": 5, "CommandLine": "powershell"}],
+        )
+        self.assertTrue(report["valid"], report)
+        rule = SIGMA.replace(
+            "  selection:\n    Image|endswith: powershell.exe\n  condition: selection",
+            "  selection:\n    Image|exists: false\n  condition: selection",
+        )
+        report = validate_sigma_semantics(
+            rule, [{"User": "analyst"}], [{"Image": "notepad.exe"}]
+        )
+        self.assertTrue(report["valid"], report)
+
+    def test_sigma_rejects_invalid_cidr_and_non_boolean_exists(self):
+        invalid_cidr = SIGMA.replace(
+            "Image|endswith: powershell.exe", "SourceIp|cidr: not-a-network"
+        )
+        with self.assertRaisesRegex(SemanticValidationError, "Invalid Sigma CIDR"):
+            validate_sigma_semantics(
+                invalid_cidr, [{"SourceIp": "10.0.0.1"}], [{"SourceIp": "11.0.0.1"}]
+            )
+        invalid_exists = SIGMA.replace(
+            "Image|endswith: powershell.exe", "Image|exists: yes"
+        )
+        with self.assertRaisesRegex(SemanticValidationError, "exists modifier"):
+            validate_sigma_semantics(
+                invalid_exists, [{"Image": "powershell.exe"}], [{"Image": "notepad.exe"}]
+            )
+
     def test_duplicate_yaml_mapping_keys_are_rejected(self):
         rule = SIGMA.replace(
             "    Image|endswith: powershell.exe",

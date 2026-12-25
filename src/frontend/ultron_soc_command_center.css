@@ -271,3 +271,68 @@
 @media(max-width:760px){#page-ai #ultron-soc-root .soc-readiness-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 #page-ai #ultron-soc-root .soc-readiness-state.partial{background:#49351a;color:#f2d18b}
+
+
+/* Consolidated ULTRON capability workspaces */
+#page-ai #ultron-soc-root .soc-honeypot-workflow,
+#page-ai #ultron-soc-root .soc-redteam-workflow {
+  margin-top: 16px;
+  padding: 15px;
+  border: 1px solid rgba(229,56,59,.42);
+  border-radius: 12px;
+  background: linear-gradient(145deg,#1b0c10,#0d080a);
+}
+#page-ai #ultron-soc-root .soc-honeypot-grid,
+#page-ai #ultron-soc-root .soc-redteam-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+#page-ai #ultron-soc-root .soc-honeypot-grid article,
+#page-ai #ultron-soc-root .soc-redteam-grid article {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(229,56,59,.24);
+  border-radius: 9px;
+  background: rgba(10,6,8,.62);
+}
+#page-ai #ultron-soc-root .soc-module-label {
+  color: #ed7774;
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+#page-ai #ultron-soc-root #soc-honeypot-state,
+#page-ai #ultron-soc-root #soc-redteam-scope-count {
+  color: #ff8b91;
+  font: 700 1.35rem 'IBM Plex Mono',monospace;
+}
+#page-ai #ultron-soc-root .soc-honeypot-grid p,
+#page-ai #ultron-soc-root .soc-redteam-grid p {
+  color: #c9b0b2;
+  font-size: .76rem;
+  line-height: 1.55;
+}
+#page-ai #ultron-soc-root #soc-honeypot-state[data-state="active"] { color: #ff7772; text-shadow: 0 0 14px rgba(229,56,59,.35); }
+#page-ai #ultron-soc-root #soc-honeypot-start,
+#page-ai #ultron-soc-root #soc-honeypot-stop {
+  border: 1px solid rgba(229,56,59,.62);
+  border-radius: 7px;
+  padding: 8px 12px;
+  color: #fff;
+  background: linear-gradient(120deg,#762124,#351315);
+  cursor: pointer;
+}
+#page-ai #ultron-soc-root #soc-honeypot-start:disabled,
+#page-ai #ultron-soc-root #soc-honeypot-stop:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+#page-ai #ultron-soc-root #soc-honeypot-message { min-height: 1.3em; color: #e7b7bb; }
+@media(max-width:700px) {
+  #page-ai #ultron-soc-root .soc-honeypot-grid,
+  #page-ai #ultron-soc-root .soc-redteam-grid { grid-template-columns: 1fr; }
+}

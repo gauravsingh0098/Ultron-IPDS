@@ -198,8 +198,10 @@ def _sigma_evaluate(tree, selectors, event):
 
 def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any]],
                              negative_events: list[dict[str, Any]]) -> dict[str, Any]:
-    """Evaluate a deliberately restricted Sigma subset against paired synthetic events."""
+    """Evaluate a restricted Sigma boolean-condition subset against synthetic events."""
     raw = _bounded_rule(rule_text)
+    if not isinstance(positive_events, list) or not isinstance(negative_events, list):
+        raise SemanticValidationError("Positive and negative fixtures must be event arrays.")
     if len(positive_events) > 100 or len(negative_events) > 100:
         raise SemanticValidationError("At most 100 positive and 100 negative events are allowed.")
     if not positive_events or not negative_events:
@@ -207,33 +209,69 @@ def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any
     try:
         import yaml
         from yaml.tokens import AliasToken, AnchorToken, TagToken
-        tokens = list(yaml.scan(raw.decode("utf-8")))
+
+        class UniqueKeyLoader(yaml.SafeLoader):
+            pass
+
+        def construct_unique_mapping(loader, node, deep=False):
+            mapping = {}
+            for key_node, value_node in node.value:
+                key = loader.construct_object(key_node, deep=deep)
+                if key == "<<":
+                    raise SemanticValidationError("YAML merge keys are unsupported.")
+                if key in mapping:
+                    raise SemanticValidationError("Duplicate YAML mapping keys are unsupported.")
+                mapping[key] = loader.construct_object(value_node, deep=deep)
+            return mapping
+
+        UniqueKeyLoader.add_constructor(
+            yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_unique_mapping
+        )
+        text = raw.decode("utf-8")
+        tokens = list(yaml.scan(text))
         if any(isinstance(token, (AliasToken, AnchorToken, TagToken)) for token in tokens):
             raise SemanticValidationError("YAML anchors, aliases and explicit tags are unsupported.")
-        parsed = yaml.safe_load(raw.decode("utf-8"))
+        parsed = yaml.load(text, Loader=UniqueKeyLoader)
     except SemanticValidationError:
         raise
     except Exception as exc:
         raise SemanticValidationError(f"Sigma YAML parsing failed: {type(exc).__name__}.") from exc
     if not isinstance(parsed, dict):
         raise SemanticValidationError("Sigma document must be a mapping.")
-    _, selection = _sigma_condition(parsed)
-    if len(selection) > 32:
-        raise SemanticValidationError("Sigma selection has too many fields.")
-    if any(not isinstance(event, dict) or len(json.dumps(event).encode("utf-8")) > MAX_FIXTURE_BYTES
-           for event in positive_events + negative_events):
-        raise SemanticValidationError("Fixture event is invalid or exceeds 256 KiB.")
-    positive_hits = sum(_sigma_match(selection, event) for event in positive_events)
-    negative_hits = sum(_sigma_match(selection, event) for event in negative_events)
+    condition_tree, selectors = _sigma_condition(parsed)
+    if sum(len(selector) for selector in selectors.values()) > 64:
+        raise SemanticValidationError("Sigma selectors contain too many fields.")
+    try:
+        for event in positive_events + negative_events:
+            if not isinstance(event, dict) or len(
+                json.dumps(event, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+            ) > MAX_FIXTURE_BYTES:
+                raise SemanticValidationError("Fixture event is invalid or exceeds 256 KiB.")
+    except (TypeError, ValueError):
+        raise SemanticValidationError("Fixture event must contain JSON-compatible values.") from None
+    positive_hits = sum(
+        _sigma_evaluate(condition_tree, selectors, event) for event in positive_events
+    )
+    negative_hits = sum(
+        _sigma_evaluate(condition_tree, selectors, event) for event in negative_events
+    )
     passed = positive_hits == len(positive_events) and negative_hits == 0
-    return {"valid": passed, "available": True, "engine": "sigma-restricted-evaluator",
-            "validation_level": "semantic_fixture", "positive_total": len(positive_events),
-            "positive_hits": positive_hits, "negative_total": len(negative_events),
-            "negative_hits": negative_hits, "false_negatives": len(positive_events)-positive_hits,
-            "false_positives": negative_hits, "supported_subset": "one selection mapping; exact condition 'selection'; scalar/list values; endswith/startswith/contains/all modifiers",
-            "live_targets_contacted": False, "deployment_performed": False,
-            "malware_sample_executed": False}
-
+    return {
+        "valid": passed,
+        "available": True,
+        "engine": "sigma-restricted-evaluator",
+        "validation_level": "semantic_fixture",
+        "positive_total": len(positive_events),
+        "positive_hits": positive_hits,
+        "negative_total": len(negative_events),
+        "negative_hits": negative_hits,
+        "false_negatives": len(positive_events) - positive_hits,
+        "false_positives": negative_hits,
+        "supported_subset": "named selector mappings; and/or/not with parentheses; scalar/list values; equals/endswith/startswith/contains with optional all modifier",
+        "live_targets_contacted": False,
+        "deployment_performed": False,
+        "malware_sample_executed": False,
+    }
 
 def validate_yara_semantics(rule_text: str, positive_fixture: bytes,
                             negative_fixture: bytes) -> dict[str, Any]:

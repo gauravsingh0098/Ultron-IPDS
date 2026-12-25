@@ -103,9 +103,9 @@ Suricata `eve.json` JSONL exports. It accepts only `event_type=alert` records,
 limits input to 5 MiB, 10,000 lines, 64 KiB per line and 500 normalized events,
 validates IP addresses, ports, timestamps, signature IDs and severity, and
 deduplicates stable alert identities. It discards packet payloads, signature
-text, URLs, DNS/HTTP metadata and all non-alert EVE records. Only source/dest
-IP/port, protocol, signature ID, severity and timestamp enter the normalized
-event contract. The detector emits an advisory `ULTRON.SURICATA.EVE_ALERT`
+text, URLs, DNS/HTTP metadata and all non-alert EVE records. Only source/destination IPs, destination port, protocol, signature ID, severity
+and timestamp enter the normalized event contract. Source ports are used only
+inside the one-way event fingerprint and are not retained. The detector emits an advisory `ULTRON.SURICATA.EVE_ALERT`
 finding with severity derived from the Suricata severity value.
 
 Use `python scripts/import_suricata_eve.py /path/to/eve.json` to import a local

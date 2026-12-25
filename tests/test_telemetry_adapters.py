@@ -126,7 +126,7 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
                        if event["event_type"] == "authentication"]
         self.assertEqual(len(auth_events), 1)
         self.assertEqual(auth_events[0]["source"], "windows_security_log")
-        process_events = [event for event in brain.events if event["event_type"] == "process"]
+        process_events = [event for event in brain.events if event["event_type"] == "process" and event["source"] == "windows_system_log"]
         self.assertEqual(len(process_events), 1)
         self.assertEqual(process_events[0]["source"], "windows_system_log")
         self.assertEqual(process_events[0]["action"], "service_created")

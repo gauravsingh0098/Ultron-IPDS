@@ -57,6 +57,31 @@ result = connector.collect(
 
 Install the optional runtime dependency with `pip install "boto3>=1.34"`.
 
+## Opt-in polling lifecycle
+
+The backend also provides `AWSCloudTrailPollingWorker` and the explicit
+operator command `python scripts/run_aws_cloudtrail.py`. The worker is inert
+until started, polls bounded windows, overlaps the previous successful window
+to account for event delivery delay, and advances its in-memory watermark only
+after a successful collection. It stops cleanly and reports bounded status
+metadata without exposing credentials or raw provider records.
+
+Examples:
+
+```bash
+# One bounded collection, then exit
+python scripts/run_aws_cloudtrail.py --region ap-south-1 --profile security-readonly --once
+
+# Start opt-in polling; Ctrl+C stops the worker
+python scripts/run_aws_cloudtrail.py --region ap-south-1 --profile security-readonly \
+  --interval-seconds 300 --lookback-minutes 15
+```
+
+The poller is not automatically started by the desktop application or at system
+boot. Its watermark is in-memory and resets on restart; the initial lookback is
+replayed after restart. Keep the worker supervised by an operator and monitor
+its status output. No response actions are available from this collector.
+
 ## Verification and limitations
 
 Unit tests use a fake CloudTrail client and synthetic event JSON; they make no

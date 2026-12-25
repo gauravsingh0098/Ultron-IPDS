@@ -35,7 +35,8 @@ Implemented:
 
 - Normalized, privacy-minimized telemetry and explainable behavioural rules.
 - Source freshness/coverage, endpoint process/socket snapshots, incremental
-  Linux authentication-log parsing and bounded Windows Security Event Log
+  Linux authentication-log parsing, read-only Linux auditd process/file event
+  parsing, and Windows Security Event Log authentication/process-creation
   adapter tests.
 - Offline SARIF vulnerability import and labelled positive/negative detection
   regression fixtures.
@@ -52,8 +53,10 @@ Implemented:
 
 1. Live AWS account, IAM permission, region, service availability, throttling
    and credential-chain verification. No live AWS account/API call was used.
-2. Native event-driven Linux/Windows EDR sensors and an OS-managed service
-   lifecycle beyond the existing opt-in in-process collectors.
+2. Broader native Linux/Windows EDR sensors and an OS-managed service lifecycle.
+   The Linux auditd and Windows 4688 readers consume existing OS audit records;
+   they do not install audit rules, enable Windows process auditing or run as
+   managed OS services.
 3. Authorized live verification of Inspector2 and the other AWS sources. Any
    additional vulnerability-scanner or identity-provider APIs remain out of
    scope unless separately approved (AWS only was selected for cloud API work).

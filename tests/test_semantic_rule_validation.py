@@ -76,6 +76,37 @@ class SigmaSemanticTests(unittest.TestCase):
                                      [{"Image": "powershell.exe"}], [{"Image": "notepad.exe"}])
 
 
+    def test_sigma_supports_nested_json_fields_and_literal_dotted_keys(self):
+        rule = SIGMA.replace(
+            "Image|endswith: powershell.exe",
+            "process.executable|endswith: powershell.exe",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"process": {"executable": r"C:\\Windows\\System32\\powershell.exe"}}],
+            [{"process": {"executable": r"C:\\Windows\\System32\\notepad.exe"}}],
+        )
+        self.assertTrue(report["valid"], report)
+
+        report = validate_sigma_semantics(
+            rule,
+            [{"process.executable": "powershell.exe"}],
+            [{"process.executable": "notepad.exe"}],
+        )
+        self.assertTrue(report["valid"], report)
+
+    def test_sigma_exists_modifier_resolves_nested_fields(self):
+        rule = SIGMA.replace(
+            "Image|endswith: powershell.exe",
+            "process.executable|exists: true",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"process": {"executable": "powershell.exe"}}],
+            [{"process": {"name": "notepad.exe"}}],
+        )
+        self.assertTrue(report["valid"], report)
+
     def test_sigma_all_modifier_requires_every_value(self):
         rule = SIGMA.replace("Image|endswith: powershell.exe", 'CommandLine|contains|all: ["-nop", "-enc"]')
         report = validate_sigma_semantics(

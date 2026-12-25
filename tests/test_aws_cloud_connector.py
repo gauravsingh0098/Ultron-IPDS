@@ -2,7 +2,7 @@ import json
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from src.altron.aws_cloud_connector import AWSCloudTrailConnector
+from src.altron.aws_cloud_connector import AWSCloudTrailConnector, AWSCloudTrailPollingWorker
 
 
 class FakeCloudTrail:
@@ -103,6 +103,83 @@ class AWSCloudTrailConnectorTests(unittest.TestCase):
         self.assertEqual(len(brain.received), 1)
         self.assertEqual(result["analysis"]["accepted"], 1)
         self.assertFalse(result["response_actions_performed"])
+
+
+
+
+class AWSCloudTrailPollingWorkerTests(unittest.TestCase):
+    def test_collect_once_uses_bounded_initial_and_overlapping_windows(self):
+        base = datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc)
+        clock_value = [base]
+        client = FakeCloudTrail([{"Events": []}, {"Events": []}])
+        connector = AWSCloudTrailConnector(client)
+        class Brain:
+            def analyze_telemetry_batch(self, events):
+                return {"accepted": len(events), "findings": 0}
+        worker = AWSCloudTrailPollingWorker(
+            connector, Brain(), interval_seconds=60,
+            initial_lookback_minutes=5, overlap_seconds=60,
+            clock=lambda: clock_value[0],
+        )
+        first = worker.collect_once()
+        self.assertEqual(first["collection"]["pages_read"], 1)
+        self.assertEqual(client.calls[0]["StartTime"], base - timedelta(minutes=6))
+        self.assertEqual(client.calls[0]["EndTime"], base - timedelta(minutes=1))
+        clock_value[0] += timedelta(minutes=10)
+        worker.collect_once()
+        self.assertEqual(
+            client.calls[1]["StartTime"],
+            client.calls[0]["EndTime"] - timedelta(seconds=60),
+        )
+        status = worker.status()
+        self.assertEqual(status["collections"], 2)
+        self.assertFalse(status["credentials_persisted"])
+        self.assertFalse(status["raw_records_persisted"])
+
+    def test_worker_is_opt_in_idempotent_and_stops_cleanly(self):
+        client = FakeCloudTrail([{"Events": []} for _ in range(10)])
+        connector = AWSCloudTrailConnector(client)
+        class Brain:
+            def analyze_telemetry_batch(self, events):
+                return {"accepted": len(events), "findings": 0}
+        worker = AWSCloudTrailPollingWorker(connector, Brain(), interval_seconds=60)
+        self.assertFalse(worker.status()["running"])
+        started = worker.start()
+        self.assertTrue(started["running"])
+        self.assertTrue(worker.start()["running"])
+        import time
+        deadline = time.monotonic() + 3
+        while worker.status()["collections"] < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertGreaterEqual(worker.status()["collections"], 1)
+        stopped = worker.stop(timeout_seconds=5)
+        self.assertFalse(stopped["running"])
+        self.assertFalse(stopped["stop_timed_out"])
+
+    def test_worker_rejects_unbounded_intervals_and_lookbacks(self):
+        connector = AWSCloudTrailConnector(FakeCloudTrail([]))
+        class Brain:
+            def analyze_telemetry_batch(self, events):
+                return {}
+        for kwargs in (
+            {"interval_seconds": 1},
+            {"interval_seconds": 3601},
+            {"initial_lookback_minutes": 1441},
+            {"overlap_seconds": 601},
+        ):
+            with self.assertRaises(ValueError):
+                AWSCloudTrailPollingWorker(connector, Brain(), **kwargs)
+
+    def test_worker_rejects_naive_polling_clock(self):
+        connector = AWSCloudTrailConnector(FakeCloudTrail([]))
+        class Brain:
+            def analyze_telemetry_batch(self, events):
+                return {}
+        worker = AWSCloudTrailPollingWorker(
+            connector, Brain(), clock=lambda: datetime(2026, 12, 25, 10, 0)
+        )
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            worker.collect_once()
 
 
 if __name__ == "__main__":

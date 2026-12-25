@@ -434,11 +434,12 @@ class LinuxAuditLogAdapter:
 
 
 class WindowsSecurityEventLogAdapter:
-    """Bounded, read-only parser for Windows Security logon and process events.
+    """Bounded, read-only parser for Windows logon, process and service events.
 
-    Uses the built-in Windows Event Log API through optional pywin32. Event
-    IDs 4624/4625 and 4688 are normalized; identity fields are pseudonymized
-    and raw event records, command lines and account names are never retained.
+    Uses the built-in Windows Event Log API through optional pywin32. Security
+    event IDs 4624/4625/4688 and System event ID 7045 are normalized; identity
+    fields are pseudonymized and raw records, command lines, service paths and
+    account names are never retained.
     """
 
     MAX_RECORDS = 500
@@ -459,21 +460,37 @@ class WindowsSecurityEventLogAdapter:
         except ImportError as exc:
             raise OSError("Optional pywin32 package is not installed.") from exc
 
-        handle = win32evtlog.OpenEventLog(None, "Security")
         records = []
         flags = win32evtlog.EVENTLOG_BACKWARDS_READ | win32evtlog.EVENTLOG_SEQUENTIAL_READ
-        try:
-            while len(records) < cls.MAX_RECORDS:
-                batch = win32evtlog.ReadEventLog(handle, flags, 0)
-                if not batch:
-                    break
-                remaining = cls.MAX_RECORDS - len(records)
-                records.extend(batch[:remaining])
-                if len(batch) >= remaining:
-                    break
-        finally:
-            win32evtlog.CloseEventLog(handle)
-        return records
+
+        def read_channel(channel, limit, required):
+            handle = None
+            try:
+                handle = win32evtlog.OpenEventLog(None, channel)
+                collected = []
+                while len(collected) < limit:
+                    batch = win32evtlog.ReadEventLog(handle, flags, 0)
+                    if not batch:
+                        break
+                    remaining = limit - len(collected)
+                    collected.extend(batch[:remaining])
+                    if len(batch) >= remaining:
+                        break
+                return collected
+            except Exception:
+                if required:
+                    raise
+                return []
+            finally:
+                if handle is not None:
+                    win32evtlog.CloseEventLog(handle)
+
+        # Reserve bounded capacity for less frequent System service-install
+        # events without allowing either channel to exceed the global limit.
+        records.extend(read_channel("Security", cls.MAX_RECORDS - 50, required=True))
+        if len(records) < cls.MAX_RECORDS:
+            records.extend(read_channel("System", cls.MAX_RECORDS - len(records), required=False))
+        return records[:cls.MAX_RECORDS]
 
     @staticmethod
     def _timestamp(value):
@@ -525,6 +542,38 @@ class WindowsSecurityEventLogAdapter:
             try:
                 event_id = int(record.EventID) & 0xFFFF
                 inserts = getattr(record, "StringInserts", None) or ()
+                if event_id == 7045:
+                    observed = self._timestamp(getattr(record, "TimeGenerated", None))
+                    if observed is None:
+                        skipped += 1
+                        continue
+                    age = (now - observed).total_seconds()
+                    if age > self.MAX_EVENT_AGE_SECONDS or age < -60:
+                        skipped += 1
+                        continue
+                    # System event 7045 contains service name, binary path and
+                    # service account. Do not retain any of those values.
+                    inserts = getattr(record, "StringInserts", None) or ()
+                    if len(inserts) < 2 or not self._field(inserts, 1):
+                        skipped += 1
+                        continue
+                    record_number = str(getattr(record, "RecordNumber", "") or "")
+                    fingerprint = hashlib.sha256(
+                        (record_number + ":7045:" + observed.isoformat()).encode("utf-8")
+                    ).hexdigest()
+                    events.append({
+                        "event_id": "winevent-service-" + fingerprint[:24],
+                        "event_type": "process",
+                        "observed_at": observed.isoformat(),
+                        "host_id": pseudonymous_host,
+                        "source": "windows_security_log",
+                        "source_type": "endpoint",
+                        "parse_quality": 90,
+                        "process_name": "service",
+                        "parent_process": "",
+                        "action": "service_created",
+                    })
+                    continue
                 if event_id == 4688:
                     observed = self._timestamp(getattr(record, "TimeGenerated", None))
                     if observed is None:

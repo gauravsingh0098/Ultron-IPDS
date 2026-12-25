@@ -11,10 +11,10 @@ from altron.detection_regression import (
 class DetectionRegressionSuiteTests(unittest.TestCase):
     def test_suite_has_positive_and_negative_scenario_for_each_rule(self):
         scenarios = build_standard_regression_scenarios()
-        self.assertEqual(len(scenarios), 22)
+        self.assertEqual(len(scenarios), 24)
         by_name = {item["name"]: item for item in scenarios}
         names = set(by_name)
-        self.assertEqual(len(names), 22)
+        self.assertEqual(len(names), 24)
         for rule_id in COVERAGE:
             positives = [
                 scenario for scenario in scenarios
@@ -36,7 +36,7 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
         report = run_standard_regression_suite()
         self.assertEqual(report["suite_id"], SUITE_ID)
         self.assertEqual(report["scope"], "labelled_fixture_scenarios_only")
-        self.assertEqual(report["scenario_count"], 22)
+        self.assertEqual(report["scenario_count"], 24)
         self.assertFalse(report["production_quality_claim"])
         self.assertEqual(len(report["rule_metrics"]), len(COVERAGE))
         for rule_id, metrics in report["rule_metrics"].items():
@@ -44,7 +44,7 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
                 self.assertEqual(metrics["true_positive"], 1)
                 self.assertEqual(metrics["false_positive"], 0)
                 self.assertEqual(metrics["false_negative"], 0)
-                self.assertEqual(metrics["true_negative"], 21)
+                self.assertEqual(metrics["true_negative"], 23)
                 self.assertEqual(metrics["precision"], 1.0)
                 self.assertEqual(metrics["recall"], 1.0)
                 self.assertEqual(metrics["false_positive_rate"], 0.0)

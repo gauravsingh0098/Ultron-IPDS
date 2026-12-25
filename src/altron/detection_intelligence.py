@@ -25,7 +25,7 @@ SUSPICIOUS_CHILDREN = {"powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "
 OFFICE_PARENTS = {"winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe"}
 SOURCE_TYPES = {"endpoint", "network", "identity", "cloud", "file_integrity", "vulnerability", "operator", "unknown"}
 SOURCE_IDS = {"linux_endpoint", "windows_endpoint", "linux_auth_log", "windows_security_log", "ipds_network", "identity_provider",
-              "cloud_audit", "file_integrity", "vulnerability_feed", "operator", "unknown"}
+              "cloud_audit", "file_integrity", "vulnerability_feed", "suricata_eve", "operator", "unknown"}
 ASSET_CRITICALITY = {"low": 0, "medium": 5, "high": 10, "critical": 15}
 CVE_PATTERN = re.compile(r"^CVE-\d{4}-\d{4,8}$", re.IGNORECASE)
 
@@ -162,6 +162,14 @@ class DetectionIntelligence:
             )
             protocol = _safe_label(raw.get("protocol") or "unknown", 16)
             result["protocol"] = protocol if protocol in {"tcp", "udp", "icmp", "http", "https", "unknown"} else "other"
+            if raw.get("alert_signature_id") is not None:
+                result["alert_signature_id"] = _bounded_int(
+                    raw["alert_signature_id"], 1, 2_147_483_647, "alert_signature_id"
+                )
+            if raw.get("alert_severity") is not None:
+                result["alert_severity"] = _bounded_int(
+                    raw["alert_severity"], 1, 3, "alert_severity"
+                )
         elif event_type == "authentication":
             outcome = str(raw.get("outcome") or "").lower()
             if outcome not in AUTH_RESULTS:
@@ -246,6 +254,8 @@ class DetectionIntelligence:
             "cve": events[-1].get("cve", ""),
             "action": events[-1].get("action", "other"),
             "process_name": events[-1].get("process_name", ""),
+            "alert_signature_id": events[-1].get("alert_signature_id"),
+            "alert_severity": events[-1].get("alert_severity"),
             "resource_class": events[-1].get("resource_class", "unknown"),
             "rationale": rationale[:300],
             "authority": "advisory_only",
@@ -273,6 +283,17 @@ class DetectionIntelligence:
         recent = [item for seen, item in self._events if 0 <= now - seen <= self.WINDOW_SECONDS]
         findings = []
         host = event["host_id"]
+
+        if (event["event_type"] == "network"
+                and event["source"] == "suricata_eve"
+                and event.get("alert_signature_id") is not None):
+            severity = {1: "HIGH", 2: "MEDIUM", 3: "LOW"}.get(
+                event.get("alert_severity"), "MEDIUM"
+            )
+            findings.append(self._finding(
+                "ULTRON.SURICATA.EVE_ALERT", severity, 85, [event],
+                f"Suricata EVE reported alert signature ID {event['alert_signature_id']}; validate sensor policy, signature context and network attribution."
+            ))
 
         if event["event_type"] == "authentication" and event["outcome"] == "failure":
             failures = [item for item in recent if item["event_type"] == "authentication"

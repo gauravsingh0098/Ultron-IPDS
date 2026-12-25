@@ -61,6 +61,10 @@ def build_endpoint_runtime(state_dir: str | Path):
     return brain, endpoint_store, adapter
 
 
+def _safe_count(value) -> int:
+    return len(value) if isinstance(value, (list, tuple, dict)) else 0
+
+
 def safe_summary(result: dict) -> dict:
     """Return operational counters only; never print event details or identities."""
     result = result if isinstance(result, dict) else {}
@@ -80,9 +84,9 @@ def safe_summary(result: dict) -> dict:
     return {
         "status": str(result.get("status", "unknown"))[:32],
         "platform": str(result.get("platform", "unknown"))[:24],
-        "findings": len(result.get("findings", [])),
-        "linked_incidents": len(result.get("linked_incidents", [])),
-        "errors": len(result.get("errors", [])),
+        "findings": _safe_count(result.get("findings", [])),
+        "linked_incidents": _safe_count(result.get("linked_incidents", [])),
+        "errors": _safe_count(result.get("errors", [])),
         "scans": scans,
         "authority": "advisory_only",
         "response_actions_performed": False,
@@ -123,7 +127,7 @@ def main(argv=None) -> int:
             print(json.dumps(safe_summary(adapter.collect()), sort_keys=True))
             return 0
         return 0 if _run_with_existing_runtime(adapter, args.interval, stop_event) else 1
-    except (OSError, ValueError, RuntimeError) as exc:
+    except Exception as exc:
         print(f"ULTRON endpoint service could not start: {type(exc).__name__}", file=sys.stderr)
         return 2
     finally:

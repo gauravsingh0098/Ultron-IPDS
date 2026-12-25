@@ -61,7 +61,7 @@ AI-generated rules are never deployed directly from model output. By default, de
 
 ## Remaining Phase 4 gates
 
-1. The manual candidate workflow is implemented but its owner-requested end-to-end submission was deferred; verify representative Sigma, YARA and Suricata submissions and downloadable reports before relying on it operationally.
+1. The reusable candidate workflow now has an automated harmless YARA self-test on relevant pushes. The operator-facing workflow_dispatch path still needs owner-submitted representative Sigma, YARA and Suricata candidates and manual artifact-download verification.
 2. Expand the current candidate semantic regression harness beyond its supported Sigma subset, validate representative rules and edge cases, and independently verify Suricata EVE alert collection across supported engine configurations.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
@@ -81,7 +81,7 @@ The shared detection engine now has a deterministic regression pack in `src/altr
 - Run **Actions → ULTRON isolated candidate rule validation → Run workflow** on `main`, select Sigma/YARA/Suricata, and paste one candidate up to the 64 KiB UTF-8 validator limit.
 - The workflow checks out trusted validator code, installs native parsers, and runs only syntax/configuration validation on an ephemeral GitHub-hosted Ubuntu runner. It has read-only repository permissions, disables persisted checkout credentials, and does not deploy, scan a target, or execute malware.
 - Download the `ultron-candidate-validation-*` artifact. The JSON report includes the exact candidate SHA-256, byte length, native result and bounded parser output, but not the candidate body. Compare the hash with the candidate in ULTRON before using the result.
-- Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The workflow is manual-only and does not yet write validation results back into ULTRON's local candidate registry; deployment remains blocked until matching native validation and a passing candidate semantic fixture report are recorded in the registry.
+- Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The operator-facing workflow is manually triggered and does not write validation results back into ULTRON's local candidate registry; CI separately self-tests the same reusable workflow with a fixed harmless YARA rule. Deployment remains blocked until matching native validation and a passing candidate semantic fixture report are recorded in the registry.
 - A passing result means parser/configuration acceptance only. It is not a semantic detection test, deployment approval, sensor reload, or sandbox certification.
 
 ## Candidate semantic fixture validation

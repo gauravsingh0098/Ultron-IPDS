@@ -490,7 +490,7 @@ class DetectionIntelligence:
                 row["freshness"] = "unknown"
             seen[row["source"]] = row
         expected_sources = (
-            "linux_endpoint", "windows_endpoint", "linux_auth_log", "windows_system_log", "ipds_network",
+            "linux_endpoint", "windows_endpoint", "linux_auth_log", "windows_security_log", "windows_system_log", "ipds_network",
             "identity_provider", "cloud_audit", "file_integrity",
             "vulnerability_feed", "operator",
         )

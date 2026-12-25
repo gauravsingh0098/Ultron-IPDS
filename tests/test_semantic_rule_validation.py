@@ -95,6 +95,37 @@ class SigmaSemanticTests(unittest.TestCase):
         )
         self.assertTrue(report["valid"], report)
 
+    def test_sigma_windash_matches_windows_dash_variants(self):
+        rule = SIGMA.replace(
+            "Image|endswith: powershell.exe",
+            "CommandLine|windash|contains: -enc",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"CommandLine": "powershell.exe /enc secret"}],
+            [{"CommandLine": "powershell.exe -nop"}],
+        )
+        self.assertTrue(report["valid"], report)
+
+        report = validate_sigma_semantics(
+            rule,
+            [{"CommandLine": "powershell.exe —enc secret"}],
+            [{"CommandLine": "powershell.exe -nop"}],
+        )
+        self.assertTrue(report["valid"], report)
+
+    def test_sigma_windash_rejects_unsupported_all_combination(self):
+        rule = SIGMA.replace(
+            "Image|endswith: powershell.exe",
+            "CommandLine|windash|contains|all: [-enc, -nop]",
+        )
+        with self.assertRaises(SemanticValidationError):
+            validate_sigma_semantics(
+                rule,
+                [{"CommandLine": "powershell.exe /enc"}],
+                [{"CommandLine": "powershell.exe -nop"}],
+            )
+
     def test_sigma_exists_modifier_resolves_nested_fields(self):
         rule = SIGMA.replace(
             "Image|endswith: powershell.exe",

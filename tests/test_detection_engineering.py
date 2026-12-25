@@ -104,4 +104,48 @@ class DetectionEngineeringTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.registry.create_candidate("large","yara","x"*70000)
         with self.assertRaises(ValueError): self.registry.list_candidates(0)
 
+
+    def test_structural_validation_rejects_candidate_changed_mid_validation(self):
+        item = self.registry.create_candidate("Concurrent", "sigma", SIGMA)
+        from altron import detection_engineering
+        original_lint = detection_engineering._lint
+
+        def revise_during_validation(rule_format, rule_content):
+            self.registry.revise_candidate(
+                item["rule_id"], rule_content.replace("Suspicious", "Revised"), "editor"
+            )
+            return original_lint(rule_format, rule_content)
+
+        with patch("altron.detection_engineering._lint", side_effect=revise_during_validation):
+            with self.assertRaisesRegex(ValueError, "changed during validation"):
+                self.registry.validate_candidate(item["rule_id"], "analyst")
+        current = self.registry.get_candidate(item["rule_id"])
+        self.assertEqual(current["version"], 2)
+        self.assertEqual(current["status"], "draft")
+
+    def test_review_requires_native_validation_hash_for_current_content(self):
+        item = self.registry.create_candidate("Hash-bound", "sigma", SIGMA)
+        native_report = {
+            "valid": True, "available": True, "engine": "sigma",
+            "validator": "native", "native_engine_executed": True,
+            "deployment_performed": False, "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate",
+                   return_value=native_report):
+            checked = self.registry.validate_candidate_native(item["rule_id"], "analyst")
+        self.assertEqual(checked["validation"]["candidate_sha256"], item["content_sha256"])
+        import json
+        import sqlite3
+        with sqlite3.connect(self.registry.database_path) as db:
+            report = dict(checked["validation"])
+            report["candidate_sha256"] = "0" * 64
+            db.execute(
+                "UPDATE detection_candidates SET validation_json=? WHERE rule_id=?",
+                (json.dumps(report), item["rule_id"]),
+            )
+        with self.assertRaisesRegex(ValueError, "matching successful native validation"):
+            self.registry.review_candidate(
+                item["rule_id"], "approve_export", "reviewer", "hash mismatch"
+            )
+
 if __name__=="__main__": unittest.main()

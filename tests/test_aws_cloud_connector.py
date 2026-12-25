@@ -109,7 +109,7 @@ class AWSCloudTrailConnectorTests(unittest.TestCase):
 
 class AWSCloudTrailPollingWorkerTests(unittest.TestCase):
     def test_collect_once_uses_bounded_initial_and_overlapping_windows(self):
-        base = datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc)
+        base = datetime.now(timezone.utc) - timedelta(hours=2)
         clock_value = [base]
         client = FakeCloudTrail([{"Events": []}, {"Events": []}])
         connector = AWSCloudTrailConnector(client)

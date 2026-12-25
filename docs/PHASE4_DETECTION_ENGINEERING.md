@@ -7,7 +7,7 @@
 - Bounded SQLite candidate registry for Sigma, YARA and Suricata.
 - Immutable versions and audit history for creation, validation, review and rollback.
 - Structural lint and native validation; export approval requires successful native validation.
-- Offline labelled-fixture evaluation for existing behavioural detections.\n- CI semantic regression harness for a deliberately restricted Sigma subset, native YARA scans against harmless byte fixtures, and Suricata replay of synthetic offline PCAPs on an explicitly disposable worker. Positive and negative fixtures are both required; unsupported Sigma conditions are rejected. This harness currently validates its checked-in fixtures; it is not yet wired into candidate-registry review/export/deployment decisions. It does not deploy rules or contact live targets.
+- Offline labelled-fixture evaluation for existing behavioural detections.\n- CI semantic regression harness for a deliberately restricted Sigma subset, native YARA scans against harmless byte fixtures, and Suricata replay of synthetic offline PCAPs on an explicitly disposable worker. Positive and negative fixtures are both required; unsupported Sigma conditions are rejected. The candidate registry now accepts operator-supplied positive/negative fixtures, stores the result against the exact candidate version and SHA-256, and requires a passing semantic result for manual and AI auto-deployment. Export-only approval remains native-validation gated. The CI harness's checked-in fixtures remain separate from operator-supplied candidate fixtures. It does not deploy rules or contact live targets.
 - Manually triggered GitHub Actions candidate validation for one Sigma, YARA or Suricata rule, using ephemeral GitHub-hosted runners and returning a SHA-256-bound JSON artifact without storing candidate text in that artifact.
 - Static artifact metadata inspection only; no extraction, execution or transmission.
 - AI-assisted candidate drafting through configured local Ollama or NVIDIA NIM. Generated text is untrusted, structurally linted, versioned and audited.
@@ -46,14 +46,14 @@ not itself an OS sandbox or proof of host isolation.
 
 ## Safety and limitations
 
-AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after native validation. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Semantic fixture checks cover only the explicitly supported Sigma subset and the YARA/Suricata native engines available on the disposable CI worker; they do not yet gate candidate-registry approvals and do not establish broad real-world detection efficacy.
+AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after both native validation and passing semantic positive/negative fixtures for the exact candidate version. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Semantic fixture checks cover only the explicitly supported Sigma subset and the YARA/Suricata native engines available on the disposable CI worker; they do not yet gate candidate-registry approvals and do not establish broad real-world detection efficacy.
 
 ## Deployment controls
 
 - `rule_deployment_enabled` defaults to `false` and `rule_deployment_root` must be a dedicated absolute directory configured by the operator.
 - AI drafting remains disabled unless `ai_enabled` is explicitly enabled in Sentinel settings.
-- “Approve for export only” never deploys. “Approve & deploy” requires a successful native validation report for the same content SHA-256 and then publishes the approved version.
-- `rule_auto_deploy_enabled` defaults to `false`. If explicitly enabled together with managed deployment, successful native validation automatically publishes only the current AI-generated version, identified by its AI-draft audit record. This bypasses per-rule reviewer approval, so it should be used only in a controlled rules environment. Native parser success does not establish detection accuracy; candidate semantic regression testing remains outstanding.
+- “Approve for export only” never deploys and requires native validation. “Approve & deploy” requires successful native validation plus a passing semantic fixture report for the same candidate version and content SHA-256, then publishes the approved version.
+- `rule_auto_deploy_enabled` defaults to `false`. If explicitly enabled together with managed deployment, successful native validation and semantic fixture validation automatically publish only the current AI-generated version, identified by its AI-draft audit record. This bypasses per-rule reviewer approval, so it should be used only in a controlled rules environment.
 - `suricata_rule_reload_enabled` defaults to `false`. When enabled, ULTRON invokes only the configured absolute `suricatasc` binary with fixed `reload-rules` arguments and a 10-second timeout. Sigma/YARA do not have a universal daemon reload interface and are published as managed artifacts.
 - Rollback remains available after deployment is disabled. It refuses to overwrite a file whose hash no longer matches the last ULTRON deployment record.
 
@@ -81,6 +81,30 @@ The shared detection engine now has a deterministic regression pack in `src/altr
 - Download the `ultron-candidate-validation-*` artifact. The JSON report includes the exact candidate SHA-256, byte length, native result and bounded parser output, but not the candidate body. Compare the hash with the candidate in ULTRON before using the result.
 - Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The workflow is manual-only and does not yet write validation results back into ULTRON's local candidate registry; deployment remains blocked until a matching native validation record is present in that registry.
 - A passing result means parser/configuration acceptance only. It is not a semantic detection test, deployment approval, sensor reload, or sandbox certification.
+
+## Candidate semantic fixture validation
+
+After a candidate passes native validation, validate it against operator-authored
+synthetic positive and negative fixtures before deployment approval:
+
+```bash
+python scripts/validate_candidate_semantics.py \
+  --rule-id <candidate-uuid> \
+  --fixtures /path/to/synthetic-fixtures.json
+```
+
+The fixture document is format-specific:
+
+- Sigma: `positive_events` and `negative_events` arrays of synthetic event objects.
+- YARA: base64-encoded `positive_fixture` and `negative_fixture` byte strings.
+- Suricata: base64-encoded `positive_pcap` and `negative_pcap` PCAP files; a trusted configuration can be supplied with `--suricata-config`.
+
+The CLI accepts at most a 1 MiB JSON fixture document and does not store fixture
+contents. The registry stores only the bounded report, actor, timestamp, candidate
+version and SHA-256. A revised or rolled-back candidate must be revalidated.
+A passing report is specific to the supplied fixtures; it is not proof of broad
+detection accuracy. Use synthetic fixtures only, never malware samples or live
+customer evidence.
 
 ## Native validation boundary
 

@@ -103,7 +103,7 @@ class AWSCommandTests(unittest.TestCase):
             collect_aws_posture.AWSInspectorConnector,
             "from_default_credentials", return_value=FakeInspector(),
         ), redirect_stdout(output):
-            result = collect_aws_posture.main(["--region", "ap-south-1", "--skip-inspector"])
+            result = collect_aws_posture.main(["--region", "ap-south-1"])
         self.assertEqual(result, 0)
         self.assertEqual(len(fake_brain.events), 3)
         report = json.loads(output.getvalue())
@@ -122,7 +122,7 @@ class AWSCommandTests(unittest.TestCase):
             collect_aws_posture.AWSConfigPostureConnector,
             "from_default_credentials", return_value=FakeConfig(),
         ), redirect_stdout(output):
-            result = collect_aws_posture.main(["--region", "ap-south-1"])
+            result = collect_aws_posture.main(["--region", "ap-south-1", "--skip-inspector"])
         self.assertEqual(result, 1)
         report = json.loads(output.getvalue())
         self.assertEqual(report["source_errors"]["security_hub"], "RuntimeError")

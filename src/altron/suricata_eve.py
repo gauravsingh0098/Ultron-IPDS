@@ -114,7 +114,7 @@ class SuricataEVEAdapter:
                 signature_id = _strict_int(
                     alert.get("signature_id"), "signature_id", 1, 2_147_483_647
                 )
-                severity = _strict_int(alert.get("severity", 2), "severity", 1, 3)
+                severity = _strict_int(alert.get("severity"), "severity", 1, 3)
                 source_port = _port(record.get("src_port"), "src_port")
                 destination_port = _port(record.get("dest_port"), "dest_port")
             except (TypeError, ValueError, OverflowError):

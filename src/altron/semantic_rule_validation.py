@@ -149,6 +149,11 @@ def validate_yara_semantics(rule_text: str, positive_fixture: bytes,
         raise SemanticValidationError("YARA fixture exceeds 256 KiB.")
     if re.search(rb"(?im)^\s*(?:include|import)\b", raw):
         raise SemanticValidationError("YARA include/import directives are prohibited.")
+    if os.environ.get("ULTRON_NATIVE_VALIDATION_DISPOSABLE") != "1":
+        return {"valid": False, "available": False, "engine": "yara",
+                "error": "Semantic validation requires an explicitly disposable worker.",
+                "deployment_performed": False, "live_targets_contacted": False,
+                "malware_sample_executed": False}
     binary = shutil.which("yara")
     if not binary:
         return {"valid": False, "available": False, "engine": "yara",

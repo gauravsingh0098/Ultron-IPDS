@@ -47,8 +47,30 @@ class RuleDeploymentTests(unittest.TestCase):
         with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native):
             checked = self.registry.validate_candidate_native(item["rule_id"], "tester")
         self.assertEqual(checked["status"], "validated")
+        if fmt == "sigma":
+            self.registry.validate_candidate_semantics(
+                item["rule_id"],
+                {
+                    "positive_events": [{"Image": r"C:\\Windows\\powershell.exe"}],
+                    "negative_events": [{"Image": r"C:\\Windows\\notepad.exe"}],
+                },
+                actor="tester",
+            )
+        elif fmt == "suricata":
+            with patch(
+                "altron.semantic_rule_validation.validate_suricata_semantics",
+                return_value={
+                    "valid": True, "available": True, "engine": "suricata",
+                    "positive_hit": True, "negative_hit": False,
+                },
+            ):
+                self.registry.validate_candidate_semantics(
+                    item["rule_id"],
+                    {"positive_pcap": b"synthetic-positive", "negative_pcap": b"synthetic-negative"},
+                    actor="tester",
+                )
         return self.registry.review_candidate(
-            item["rule_id"], "approve_deploy", "reviewer", "approved after native validation"
+            item["rule_id"], "approve_deploy", "reviewer", "native and semantic validation passed"
         )
 
     def test_deployment_is_disabled_by_default(self):
@@ -159,6 +181,14 @@ class RuleDeploymentTests(unittest.TestCase):
         }
         with patch("altron.native_rule_validation.NativeRuleValidator.validate", return_value=native):
             checked = self.registry.validate_candidate_native(item["rule_id"], "tester")
+        self.registry.validate_candidate_semantics(
+            item["rule_id"],
+            {
+                "positive_events": [{"Image": r"C:\\Windows\\powershell.exe"}],
+                "negative_events": [{"Image": r"C:\\Windows\\notepad.exe"}],
+            },
+            actor="tester",
+        )
         self.registry.record_ai_draft_metadata(item["rule_id"], "ai-test", {
             "provider": "local_ollama", "model": "test-model",
             "rationale": "Test-only AI provenance.", "mitre_techniques": [],

@@ -142,7 +142,7 @@ class AWSSecurityHubConnector:
                         score = 0
                     event_key = (resource_id or finding_id) + "|" + cve
                     events.append({
-                        "event_id": _hash(event_key, "aws-sh-"),
+                        "event_id": _hash(event_key, "aws-vuln-"),
                         "event_type": "vulnerability",
                         "observed_at": observed,
                         "host_id": _hash(resource_id or finding_id, "asset-"),

@@ -46,19 +46,90 @@ def _safe_process(argv: list[str], timeout: int = 10) -> subprocess.CompletedPro
         raise SemanticValidationError(f"Native semantic validator unavailable: {type(exc).__name__}.") from exc
 
 
-def _sigma_condition(rule: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+def _sigma_condition(rule: dict[str, Any]) -> tuple[Any, dict[str, dict[str, Any]]]:
     detection = rule.get("detection")
     if not isinstance(detection, dict):
         raise SemanticValidationError("Sigma detection must be a mapping.")
     condition = detection.get("condition")
-    if condition != "selection":
-        raise SemanticValidationError("Only the exact Sigma condition 'selection' is supported.")
-    selection = detection.get("selection")
-    if not isinstance(selection, dict) or not selection:
-        raise SemanticValidationError("Sigma selection must be a non-empty mapping.")
-    if set(detection) != {"selection", "condition"}:
-        raise SemanticValidationError("Additional Sigma detection blocks are unsupported.")
-    return condition, selection
+    selectors = {key: value for key, value in detection.items() if key != "condition"}
+    if not isinstance(condition, str) or not condition.strip() or len(condition) > 256:
+        raise SemanticValidationError("Sigma condition must be bounded text.")
+    if not selectors or len(selectors) > 16:
+        raise SemanticValidationError("Sigma requires between 1 and 16 selector mappings.")
+    for name, selector in selectors.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise SemanticValidationError("Invalid Sigma selector name.")
+        if not isinstance(selector, dict) or not selector:
+            raise SemanticValidationError("Sigma selectors must be non-empty mappings.")
+
+    tokens = []
+    position = 0
+    while position < len(condition):
+        if not condition[position:].strip():
+            break
+        match = re.match(r"\s*(\(|\)|[A-Za-z_][A-Za-z0-9_]*)", condition[position:])
+        if not match:
+            raise SemanticValidationError("Unsupported Sigma condition syntax.")
+        tokens.append(match.group(1))
+        position += match.end()
+        if len(tokens) > 128:
+            raise SemanticValidationError("Sigma condition contains too many tokens.")
+
+    cursor = 0
+
+    def peek():
+        return tokens[cursor].casefold() if cursor < len(tokens) else ""
+
+    def consume(expected=None):
+        nonlocal cursor
+        if cursor >= len(tokens):
+            raise SemanticValidationError("Sigma condition is incomplete.")
+        value = tokens[cursor]
+        if expected is not None and value.casefold() != expected:
+            raise SemanticValidationError("Sigma condition has unbalanced parentheses or operators.")
+        cursor += 1
+        return value
+
+    def primary(depth=0):
+        if depth > 16:
+            raise SemanticValidationError("Sigma condition nesting is too deep.")
+        token = peek()
+        if token == "(":
+            consume("(")
+            node = parse_or(depth + 1)
+            consume(")")
+            return node
+        if not token or token in {")", "and", "or", "not"}:
+            raise SemanticValidationError("Sigma condition expected a selector.")
+        name = consume()
+        if name not in selectors:
+            raise SemanticValidationError("Sigma condition references an unknown selector.")
+        return ("selector", name)
+
+    def parse_not(depth=0):
+        if peek() == "not":
+            consume("not")
+            return ("not", parse_not(depth + 1))
+        return primary(depth)
+
+    def parse_and(depth=0):
+        node = parse_not(depth)
+        while peek() == "and":
+            consume("and")
+            node = ("and", node, parse_not(depth))
+        return node
+
+    def parse_or(depth=0):
+        node = parse_and(depth)
+        while peek() == "or":
+            consume("or")
+            node = ("or", node, parse_and(depth))
+        return node
+
+    tree = parse_or()
+    if cursor != len(tokens):
+        raise SemanticValidationError("Sigma condition contains trailing or unsupported syntax.")
+    return tree, selectors
 
 
 def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
@@ -66,40 +137,64 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         if not isinstance(expression, str) or not expression or len(expression) > 128:
             raise SemanticValidationError("Invalid Sigma field expression.")
         parts = expression.split("|")
-        if len(parts) > 2 or not parts[0] or (len(parts) == 2 and parts[1] not in
-                                               {"endswith", "startswith", "contains", "all"}):
+        if len(parts) > 3 or not parts[0]:
             raise SemanticValidationError("Unsupported Sigma field modifier.")
-        field, modifier = parts[0], parts[1] if len(parts) == 2 else "equals"
+        modifiers = parts[1:]
+        if len(set(modifiers)) != len(modifiers) or any(
+            modifier not in {"endswith", "startswith", "contains", "all"}
+            for modifier in modifiers
+        ):
+            raise SemanticValidationError("Unsupported Sigma field modifier.")
+        operators = [modifier for modifier in modifiers if modifier != "all"]
+        if len(operators) > 1:
+            raise SemanticValidationError("Only one Sigma string modifier is supported.")
+        field = parts[0]
+        operator = operators[0] if operators else "equals"
+        require_all = "all" in modifiers
         if any(ch in field for ch in "*?[]") or field.startswith("|"):
             raise SemanticValidationError("Sigma field wildcards and references are unsupported.")
         actual = event.get(field)
         values = expected if isinstance(expected, list) else [expected]
         if not values or len(values) > 32:
             raise SemanticValidationError("Sigma value list is empty or too large.")
-        if not all(isinstance(v, (str, int, float, bool)) for v in values):
+        if not all(isinstance(value, (str, int, float, bool)) for value in values):
             raise SemanticValidationError("Sigma values must be scalar.")
-        if modifier == "all":
-            if not isinstance(actual, str) or not all(
-                isinstance(value, str) and value.casefold() in actual.casefold()
-                for value in values
-            ):
-                return False
-            continue
         if not isinstance(actual, (str, int, float, bool)):
             return False
+
         def one(value: Any) -> bool:
             if isinstance(actual, str) and isinstance(value, str):
-                a, b = actual.casefold(), value.casefold()
-                if modifier == "endswith": return a.endswith(b)
-                if modifier == "startswith": return a.startswith(b)
-                if modifier == "contains": return b in a
-                return a == b
-            return modifier == "equals" and type(actual) is type(value) and actual == value
-        matched = all(one(v) for v in values) if modifier == "all" else any(one(v) for v in values)
+                actual_text, expected_text = actual.casefold(), value.casefold()
+                if operator == "endswith":
+                    return actual_text.endswith(expected_text)
+                if operator == "startswith":
+                    return actual_text.startswith(expected_text)
+                if operator == "contains":
+                    return expected_text in actual_text
+                return actual_text == expected_text
+            return operator == "equals" and type(actual) is type(value) and actual == value
+
+        matched = all(one(value) for value in values) if require_all else any(
+            one(value) for value in values
+        )
         if not matched:
             return False
     return True
 
+
+def _sigma_evaluate(tree, selectors, event):
+    operator = tree[0]
+    if operator == "selector":
+        return _sigma_match(selectors[tree[1]], event)
+    if operator == "not":
+        return not _sigma_evaluate(tree[1], selectors, event)
+    if operator == "and":
+        return (_sigma_evaluate(tree[1], selectors, event)
+                and _sigma_evaluate(tree[2], selectors, event))
+    if operator == "or":
+        return (_sigma_evaluate(tree[1], selectors, event)
+                or _sigma_evaluate(tree[2], selectors, event))
+    raise SemanticValidationError("Invalid Sigma condition tree.")
 
 def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any]],
                              negative_events: list[dict[str, Any]]) -> dict[str, Any]:

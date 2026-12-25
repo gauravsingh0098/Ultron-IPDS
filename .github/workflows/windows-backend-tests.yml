@@ -11,6 +11,7 @@ on:
       - "tests/test_aws_posture_connectors.py"
       - "tests/test_aws_cli.py"
       - "tests/test_provider_audit_adapters.py"
+      - "tests/test_linux_audit_log_adapter.py"
       - "tests/test_simulation_planner.py"
       - "tests/test_windows_security_event_log_adapter.py"
       - "tests/test_telemetry_adapters.py"
@@ -67,6 +68,7 @@ jobs:
           python -m unittest discover -s tests -p "test_aws_posture_connectors.py" -v
           python -m unittest discover -s tests -p "test_aws_cli.py" -v
           python -m unittest discover -s tests -p "test_provider_audit_adapters.py" -v
+          python -m unittest discover -s tests -p "test_linux_audit_log_adapter.py" -v
           python -m unittest discover -s tests -p "test_simulation_planner.py" -v
           python -m unittest discover -s tests -p "test_windows_security_event_log_adapter.py" -v
           python -m unittest discover -s tests -p "test_telemetry_adapters.py" -v

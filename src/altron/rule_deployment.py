@@ -151,6 +151,9 @@ class RuleDeploymentService:
         settings, configured_root = self._settings()
         candidate = self.registry.get_candidate(rule_id)
         validation = candidate.get("validation") or {}
+        semantic = self.registry.semantic_validation_status(rule_id)
+        if semantic.get("passed") is not True:
+            raise ValueError("Current candidate version must pass semantic positive/negative fixtures before deployment.")
         if automatic:
             if settings.get("rule_auto_deploy_enabled") is not True:
                 raise RuntimeError("Automatic AI rule deployment is disabled in settings.")
@@ -331,4 +334,5 @@ class RuleDeploymentService:
             "supported_formats": sorted(_EXTENSIONS),
             "approval_required": True,
             "native_validation_required": True,
+            "semantic_fixture_validation_required": True,
         }

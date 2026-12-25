@@ -87,8 +87,6 @@ def main(argv=None) -> int:
     finally:
         if worker is not None:
             worker.stop(timeout_seconds=25)
-        if brain is not None:
-            brain.close()
         policy_directory.cleanup()
 
 

@@ -54,10 +54,20 @@ class DetectionRegressionSuiteTests(unittest.TestCase):
             self.assertIn("domain", mapping)
             self.assertIn("techniques", mapping)
             self.assertIn(mapping["mapping_status"], {
+                "analyst_reviewed",
                 "suggested_unverified",
                 "no_specific_mapping_assigned",
                 "not_an_attack_technique",
             })
+        reviewed = [
+            mapping for mapping in COVERAGE.values()
+            if mapping["mapping_status"] == "analyst_reviewed"
+        ]
+        self.assertGreaterEqual(len(reviewed), 3)
+        for mapping in reviewed:
+            self.assertTrue(mapping.get("source_url", "").startswith("https://attack.mitre.org/"))
+            self.assertTrue(mapping.get("mapping_rationale"))
+            self.assertEqual(mapping.get("reviewed_on"), "2026-12-25")
         self.assertEqual(
             run_standard_regression_suite()["execution"],
             {

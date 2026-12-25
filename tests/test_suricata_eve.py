@@ -87,8 +87,11 @@ class SuricataEVEAdapterTests(unittest.TestCase):
         self.assertEqual(result["accepted"], 1)
 
     def test_event_and_input_bounds_are_enforced(self):
-        record = json.dumps(eve_alert())
-        result = SuricataEVEAdapter.parse("\n".join([record] * (MAX_EVENTS + 5)))
+        records = [
+            json.dumps(eve_alert(alert={"signature_id": 2024001 + index, "severity": 1}))
+            for index in range(MAX_EVENTS + 5)
+        ]
+        result = SuricataEVEAdapter.parse("\n".join(records))
         self.assertEqual(result["accepted"], MAX_EVENTS)
         self.assertTrue(result["truncated"])
         with self.assertRaises(ValueError):

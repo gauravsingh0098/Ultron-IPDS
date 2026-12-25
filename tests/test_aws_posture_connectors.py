@@ -124,6 +124,7 @@ class AWSSecurityHubConnectorTests(unittest.TestCase):
 
 
 
+class AWSVulnerabilityEventMergeTests(unittest.TestCase):
     def test_merges_duplicate_provider_observations_without_losing_exploit_signal(self):
         events = [
             {

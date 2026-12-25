@@ -216,6 +216,13 @@ class DetectionEngineeringRegistry:
             raise ValueError("Matching successful native validation is required before semantic fixtures.")
         if not isinstance(fixtures, dict):
             raise ValueError("Semantic fixtures must be an object.")
+        allowed_fixture_fields = {
+            "sigma": {"positive_events", "negative_events"},
+            "yara": {"positive_fixture", "negative_fixture"},
+            "suricata": {"positive_pcap", "negative_pcap"},
+        }[item["format"]]
+        if set(fixtures) != allowed_fixture_fields:
+            raise ValueError("Semantic fixture fields do not match the candidate format.")
         if item["format"] == "sigma":
             positive_events = fixtures.get("positive_events")
             negative_events = fixtures.get("negative_events")
@@ -234,8 +241,18 @@ class DetectionEngineeringRegistry:
                 item["content"], fixtures.get("positive_pcap"),
                 fixtures.get("negative_pcap"), config_path=suricata_config,
             )
+        fixture_hasher = hashlib.sha256()
+        for field in sorted(allowed_fixture_fields):
+            value = fixtures[field]
+            encoded = value if isinstance(value, bytes) else json.dumps(
+                value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+            ).encode("utf-8")
+            fixture_hasher.update(field.encode("utf-8") + b"\\0")
+            fixture_hasher.update(len(encoded).to_bytes(8, "big"))
+            fixture_hasher.update(encoded)
         report.update({
             "validation_level": "semantic_fixture",
+            "fixture_sha256": fixture_hasher.hexdigest(),
             "candidate_sha256": item["content_sha256"],
             "candidate_version": item["version"],
             "deployment_performed": False,

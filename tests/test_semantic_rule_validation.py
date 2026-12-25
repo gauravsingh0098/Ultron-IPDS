@@ -77,13 +77,64 @@ class SigmaSemanticTests(unittest.TestCase):
 
 
     def test_sigma_all_modifier_requires_every_value(self):
-        rule = SIGMA.replace("Image|endswith: powershell.exe", 'CommandLine|all: ["-nop", "-enc"]')
+        rule = SIGMA.replace("Image|endswith: powershell.exe", 'CommandLine|contains|all: ["-nop", "-enc"]')
         report = validate_sigma_semantics(
             rule,
             [{"CommandLine": "powershell.exe -nop -enc Zm9v"}],
             [{"CommandLine": "powershell.exe -nop"}],
         )
         self.assertTrue(report["valid"], report)
+
+
+    def test_boolean_condition_with_multiple_selectors_and_not(self):
+        rule = SIGMA.replace(
+            "  condition: selection",
+            "  filter_system:\n    User: SYSTEM\n  condition: selection and not filter_system",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [{"Image": "powershell.exe", "User": "analyst"}],
+            [
+                {"Image": "notepad.exe", "User": "analyst"},
+                {"Image": "powershell.exe", "User": "SYSTEM"},
+            ],
+        )
+        self.assertTrue(report["valid"], report)
+        self.assertEqual(report["positive_hits"], 1)
+        self.assertEqual(report["negative_hits"], 0)
+
+    def test_boolean_condition_supports_or_and_parentheses(self):
+        rule = SIGMA.replace(
+            "  selection:\n    Image|endswith: powershell.exe\n  condition: selection",
+            "  selection_one:\n    Image|endswith: powershell.exe\n"
+            "  selection_two:\n    Image|endswith: cmd.exe\n"
+            "  filter_system:\n    User: SYSTEM\n"
+            "  condition: (selection_one or selection_two) and not filter_system",
+        )
+        report = validate_sigma_semantics(
+            rule,
+            [
+                {"Image": "powershell.exe", "User": "analyst"},
+                {"Image": "cmd.exe", "User": "analyst"},
+            ],
+            [
+                {"Image": "notepad.exe", "User": "analyst"},
+                {"Image": "powershell.exe", "User": "SYSTEM"},
+            ],
+        )
+        self.assertTrue(report["valid"], report)
+        self.assertEqual(report["positive_hits"], 2)
+        self.assertEqual(report["negative_hits"], 0)
+
+    def test_duplicate_yaml_mapping_keys_are_rejected(self):
+        rule = SIGMA.replace(
+            "    Image|endswith: powershell.exe",
+            "    Image|endswith: powershell.exe\n    Image|endswith: cmd.exe",
+        )
+        with self.assertRaisesRegex(SemanticValidationError, "Duplicate YAML"):
+            validate_sigma_semantics(
+                rule, [{"Image": "powershell.exe"}], [{"Image": "notepad.exe"}]
+            )
 
     def test_fixture_and_rule_bounds(self):
         with self.assertRaises(SemanticValidationError):

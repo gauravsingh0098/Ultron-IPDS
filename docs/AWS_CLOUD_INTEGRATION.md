@@ -128,6 +128,25 @@ incident/audit/correlation stores under `logs/`; accepted findings may create
 local incident and evidence metadata. Its policy file is temporary. Raw AWS
 provider records and credentials are not persisted.
 
+## Read-only AWS readiness preflight
+
+Before collecting findings, an operator can verify the standard credential
+chain and the four read-only service permissions without downloading findings
+or changing AWS configuration:
+
+```bash
+python scripts/check_aws_readiness.py --region ap-south-1 --profile security-readonly
+```
+
+The preflight calls STS `GetCallerIdentity` once, then makes at most one
+minimal request each to CloudTrail, Security Hub, Inspector2 and AWS Config.
+It emits only a pseudonymous account reference, principal type, service
+accessibility and sanitized error codes. Account IDs, ARNs, credentials,
+resource identifiers and finding payloads are never printed. A service that
+is not enabled or not permitted is reported as unavailable/denied; the
+preflight never enables it. Exit status is zero only when all four service
+probes are accessible. Tests use fake clients and do not contact AWS.
+
 ## One-shot posture collection
 
 Run the Security Hub, Inspector2 and Config adapters together for an explicitly

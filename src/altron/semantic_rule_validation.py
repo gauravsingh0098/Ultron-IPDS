@@ -195,10 +195,14 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                 except ValueError as exc:
                     raise SemanticValidationError("Invalid Sigma CIDR value.") from exc
         elif operator in {"gt", "gte", "lt", "lte"}:
-            if not all(
-                isinstance(value, (int, float)) and not isinstance(value, bool)
-                and math.isfinite(value) for value in values
-            ):
+            try:
+                finite_numbers = all(
+                    isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and math.isfinite(float(value)) for value in values
+                )
+            except (OverflowError, TypeError, ValueError):
+                finite_numbers = False
+            if not finite_numbers:
                 raise SemanticValidationError("Sigma numeric modifiers require finite numbers.")
         elif operator in {"endswith", "startswith", "contains"}:
             if not all(isinstance(value, str) for value in values):

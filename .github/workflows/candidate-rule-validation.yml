@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ultron-candidate-validation-${{ github.run_id }}
+  group: ultron-candidate-validation-${{ github.run_id }}-${{ inputs.rule_format }}
   cancel-in-progress: false
 
 jobs:
@@ -49,18 +49,31 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install native validators
+      - name: Install requested native validator
+        env:
+          RULE_FORMAT: ${{ inputs.rule_format }}
         run: |
           sudo apt-get update
-          sudo apt-get install --yes yara suricata
-          python -m pip install --disable-pip-version-check sigma-cli
+          case "$RULE_FORMAT" in
+            sigma) python -m pip install --disable-pip-version-check sigma-cli ;;
+            yara) sudo apt-get install --yes yara ;;
+            suricata) sudo apt-get install --yes suricata ;;
+            *) echo "Unsupported rule format"; exit 2 ;;
+          esac
 
-      - name: Verify native validator availability
+      - name: Verify requested native validator availability
+        env:
+          RULE_FORMAT: ${{ inputs.rule_format }}
         run: |
-          command -v sigma || command -v sigma-cli
-          command -v yarac
-          command -v suricata
-          test -f /etc/suricata/suricata.yaml
+          case "$RULE_FORMAT" in
+            sigma) command -v sigma || command -v sigma-cli ;;
+            yara) command -v yarac ;;
+            suricata)
+              command -v suricata
+              test -f /etc/suricata/suricata.yaml
+              ;;
+            *) echo "Unsupported rule format"; exit 2 ;;
+          esac
 
       - name: Validate submitted candidate
         id: validate

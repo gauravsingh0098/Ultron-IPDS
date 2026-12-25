@@ -77,6 +77,17 @@ class EndpointServiceRunnerTests(unittest.TestCase):
             worker.start.assert_called_once()
             worker.stop.assert_called_once_with(timeout_seconds=10)
 
+    def test_systemd_template_is_hardened_and_checks_script_existence(self):
+        unit_path = Path(__file__).resolve().parents[1] / "deploy" / "systemd" / "ultron-endpoint-telemetry.service"
+        unit = unit_path.read_text(encoding="utf-8")
+        self.assertIn("DynamicUser=yes", unit)
+        self.assertIn("NoNewPrivileges=yes", unit)
+        self.assertIn("ProtectSystem=strict", unit)
+        self.assertIn("CapabilityBoundingSet=", unit)
+        self.assertIn("IPAddressDeny=any", unit)
+        self.assertIn("ConditionPathExists=/opt/ultron-ipds/scripts/run_endpoint_telemetry.py", unit)
+        self.assertNotIn("ConditionPathIsExecutable=/opt/ultron-ipds/scripts/run_endpoint_telemetry.py", unit)
+
     def test_state_directory_rejects_regular_file(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "not-a-directory"

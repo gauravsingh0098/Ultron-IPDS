@@ -101,14 +101,16 @@ Implemented:
 
 1. Owner-submitted Sigma, YARA and Suricata workflow_dispatch candidates and
    manual report/artifact retrieval verification.
-2. Expand the restricted Sigma subset and validate representative operational
+2. Continue extending the restricted Sigma subset (now including nested dotted
+   JSON fields, `cased` and `windash`) and validate representative operational
    rules. The offline Suricata EVE parser is implemented; verify field coverage
    and event semantics against real EVE exports from supported engine
    configurations.
-3. Review and digest-pin the malware analysis image, then assess isolation and
-   escape resistance on a dedicated disposable VM/host. The sandbox is not
-   enabled or executed on the developer's everyday Kali machine; no malware
-   sample was detonated.
+3. The runner enforces SHA-256 digest-pinned image references and rootless
+   Podman preflight. Verify the selected image's provenance and assess isolation,
+   resource limits and escape resistance on a dedicated disposable VM/host. The
+   sandbox is not enabled or executed on the developer's everyday Kali machine;
+   no malware sample was detonated.
 4. Real lab-target simulations remain disabled. The current planner schedules
    offline regression checks only; live test execution needs an authorized,
    isolated lab and a separately reviewed harness.

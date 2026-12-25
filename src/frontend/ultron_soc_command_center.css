@@ -336,3 +336,58 @@
   #page-ai #ultron-soc-root .soc-honeypot-grid,
   #page-ai #ultron-soc-root .soc-redteam-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Endpoint monitoring and explicit approval queue */
+#page-ai #ultron-soc-root .soc-endpoint-monitor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+#page-ai #ultron-soc-root .soc-endpoint-monitor-controls button,
+#page-ai #ultron-soc-root #soc-approval-refresh {
+  border: 1px solid rgba(229,56,59,.55);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: #f8e9ea;
+  background: rgba(115,27,34,.42);
+  cursor: pointer;
+}
+#page-ai #ultron-soc-root .soc-endpoint-monitor-controls button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+#page-ai #ultron-soc-root #soc-endpoint-monitor-status {
+  color: #e5b7ba;
+  font-size: .74rem;
+  margin: 7px 0 12px;
+}
+#page-ai #ultron-soc-root .soc-approval-workflow {
+  margin-top: 16px;
+  padding: 15px;
+  border: 1px solid rgba(229,56,59,.42);
+  border-radius: 12px;
+  background: linear-gradient(145deg,#1b0c10,#0d080a);
+}
+#page-ai #ultron-soc-root .soc-approval-card {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 13px;
+  border: 1px solid rgba(229,56,59,.28);
+  border-radius: 9px;
+  background: rgba(10,6,8,.62);
+}
+#page-ai #ultron-soc-root .soc-approval-card strong { color: #ff969d; }
+#page-ai #ultron-soc-root .soc-approval-card p,
+#page-ai #ultron-soc-root .soc-approval-card small { color: #c9b0b2; font-size: .75rem; overflow-wrap: anywhere; }
+#page-ai #ultron-soc-root .soc-approval-card button {
+  border: 1px solid rgba(229,56,59,.55);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: #fff;
+  background: rgba(115,27,34,.5);
+  cursor: pointer;
+}
+#page-ai #ultron-soc-root .soc-approval-card button:hover { border-color: #ff7772; }

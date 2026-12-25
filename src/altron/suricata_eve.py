@@ -57,7 +57,8 @@ def _strict_int(value: Any, field: str, low: int, high: int) -> int:
 
 
 def _port(value: Any, field: str) -> int | None:
-    if value in (None, ""):
+    if value in (None, "", 0, "0"):
+        # Suricata uses port zero for protocols where transport ports do not apply.
         return None
     return _strict_int(value, field, 1, 65535)
 

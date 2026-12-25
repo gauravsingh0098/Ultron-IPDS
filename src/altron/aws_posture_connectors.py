@@ -383,6 +383,7 @@ class AWSInspectorConnector:
             "authority": "advisory_only",
             "response_actions_performed": False,
             "finding_type": "PACKAGE_VULNERABILITY",
+            "known_exploited_source": "exploitabilityDetails.lastKnownExploitAt",
         }
 
     def analyze(self, brain, **collect_kwargs) -> dict:

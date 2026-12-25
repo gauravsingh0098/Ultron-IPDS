@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from altron.telemetry_adapters import LinuxAuditLogAdapter
+from altron.telemetry_adapters import EndpointTelemetryAdapter, LinuxAuditLogAdapter
 
 
 class LinuxAuditLogAdapterTests(unittest.TestCase):
@@ -87,6 +87,55 @@ class LinuxAuditLogAdapterTests(unittest.TestCase):
             third = adapter.collect()
         self.assertEqual(third["events_parsed"], 1)
         self.assertEqual(third["events"][0]["process_name"], "python")
+
+
+    def test_endpoint_adapter_submits_audit_process_and_file_events(self):
+        class FakeEndpointIntel:
+            def scan_processes(self, limit):
+                return {"snapshot": {"available": False}, "process_observations": []}
+
+            def network_snapshot(self, limit):
+                return {"available": False, "connections": []}
+
+        class FakeAuth:
+            def collect(self, host_id=None):
+                return {"available": True, "events": [], "records_read": 0}
+
+        class FakeAudit:
+            def collect(self, host_id=None):
+                return {
+                    "available": True,
+                    "records_read": 3,
+                    "events_parsed": 2,
+                    "pending_groups": 0,
+                    "events": [
+                        {"event_id": "audit-process", "event_type": "process"},
+                        {"event_id": "audit-file", "event_type": "file"},
+                    ],
+                }
+
+        class FakeBrain:
+            def __init__(self):
+                self.events = []
+
+            def analyze_telemetry_event(self, event):
+                self.events.append(event)
+                return {"accepted": True, "findings": [], "linked_incidents": []}
+
+        brain = FakeBrain()
+        adapter = EndpointTelemetryAdapter(
+            FakeEndpointIntel(), brain,
+            host_name=lambda: "lab-host",
+            platform_name=lambda: "Linux",
+            auth_log=FakeAuth(),
+            audit_log=FakeAudit(),
+        )
+        with patch("altron.telemetry_adapters.platform.system", return_value="Linux"):
+            report = adapter.collect()
+        self.assertEqual(report["audit_scan"]["process_events_analyzed"], 1)
+        self.assertEqual(report["audit_scan"]["file_events_analyzed"], 1)
+        self.assertEqual(len(brain.events), 2)
+        self.assertEqual(report["authority"], "advisory_only")
 
     def test_symlink_and_non_linux_sources_are_not_read(self):
         real = Path(self.temp.name) / "real.log"

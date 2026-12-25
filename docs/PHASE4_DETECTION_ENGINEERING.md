@@ -84,6 +84,29 @@ The shared detection engine now has a deterministic regression pack in `src/altr
 - Do not submit credentials, private incident evidence, customer data or other secrets in workflow inputs. Workflow inputs are processed by GitHub Actions and should be treated as repository workflow data. The operator-facing workflow is manually triggered and does not write validation results back into ULTRON's local candidate registry; CI separately self-tests the same reusable workflow with a fixed harmless YARA rule. Deployment remains blocked until matching native validation and a passing candidate semantic fixture report are recorded in the registry.
 - A passing result means parser/configuration acceptance only. It is not a semantic detection test, deployment approval, sensor reload, or sandbox certification.
 
+- Offline-only lab simulation planning with explicit expiring authorization scopes, private/loopback/ULA and `.test` targets, immutable scheduled plans, ATT&CK coverage metadata and a standard regression gate. The planner never resolves a hostname, opens a socket, launches a test tool or executes against the named target.
+
+## Offline lab schedule planning
+
+The backend `LabSimulationPlanner` accepts an explicit ticket reference, operator
+label, expiry and exact lab target list. It rejects public and link-local IP
+addresses, non-`.test` hostnames, modified/forged scopes, expired authorization,
+unknown scenarios and plans outside the authorization window. It produces an
+offline-fixture schedule only; `execution_supported` is always false. When the
+schedule window opens, `run_offline_regression_gate` runs the deterministic
+20-scenario synthetic suite and returns its regression result. This does not
+simulate traffic against the target or prove target protection.
+
+Three ATT&CK mappings are analyst-reviewed with direct catalogue references:
+Password Spraying (`T1110.003`), Remote Services (`T1021`) and the parent
+Command and Scripting Interpreter technique (`T1059`). The parent technique
+is used where the event contract cannot distinguish sub-techniques. File
+activity, egress and cloud-action mappings remain explicitly unverified; posture
+and vulnerability prioritization are not represented as attack techniques.
+References: [T1110.003](https://attack.mitre.org/techniques/T1110/003/),
+[T1021](https://attack.mitre.org/techniques/T1021/) and
+[T1059](https://attack.mitre.org/techniques/T1059/).
+
 ## Candidate semantic fixture validation
 
 After a candidate passes native validation, validate it against operator-authored

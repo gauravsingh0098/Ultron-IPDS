@@ -489,6 +489,11 @@ body[data-page="ai"] th { background: #170307; }
       <h4>Evidence locker</h4><p class="hint">Evidence references and case artifacts are available in ULTRON investigation workflows. A standalone evidence manifest list is not exposed in this SOC page yet.</p>
     </article>
     <article class="glass panel span-12">
+      <header><h3>Offline PCAP / PCAPNG analysis</h3><span class="hint">Backend capability · not dashboard-connected</span></header>
+      <p class="hint">A bounded, metadata-only analyzer exists in the backend for capture files already stored inside the configured evidence directory. It can summarize packet and protocol counts, top talkers and flows, TCP flags, limited DNS/application metadata, and a SHA-256 digest.</p>
+      <p class="hint">The analyzer does not expose raw packet payloads or transmit packets. The current desktop dashboard bridge does not provide a PCAP analysis action or file-selection workflow, so this capability is not yet operable from this page.</p>
+    </article>
+    <article class="glass panel span-12">
       <header><h3>Observed detection log</h3>
         <input id="logSearch" type="search" placeholder="Filter by host, IP or event text" aria-label="Filter observed detection logs">
       </header>

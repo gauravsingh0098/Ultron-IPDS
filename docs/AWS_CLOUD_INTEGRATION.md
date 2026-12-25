@@ -1,0 +1,67 @@
+# AWS CloudTrail API integration
+
+## Scope
+
+The AWS connector is read-only and currently collects CloudTrail management
+events through `LookupEvents`. It normalizes only the explicit event set
+already supported by `ProviderAuditExportAdapter` (console login failures/
+successes, selected IAM privilege changes and selected S3 access-policy
+changes). Unknown event names are ignored.
+
+Security Hub findings, Config posture snapshots and live vulnerability
+scanner integrations are not included in this increment. They require separate
+schema mapping and tests before being presented as supported.
+
+## Authentication
+
+Install boto3 and use its standard credential provider chain:
+
+- Prefer an attached IAM role (EC2 instance profile, ECS task role or
+  EKS/web-identity role).
+- For local development, use an AWS CLI profile or short-lived environment
+  credentials.
+- Never put access keys, secret keys, session tokens or credential files in
+  the repository, application config, logs or issue reports.
+
+The connector accepts a region and optional profile name, but deliberately
+does not accept explicit key/secret parameters. AWS permissions should be
+restricted to `cloudtrail:LookupEvents` for the intended account/region.
+CloudTrail event history is regional and has AWS service retention limits.
+
+## Bounds and data handling
+
+- Read-only `LookupEvents`; no AWS write APIs are called.
+- At most five pages of 50 events by default (250 source events per call).
+- Hard cap of 2,000 decoded records; at most one lookup attribute.
+- Time windows must be timezone-aware and no longer than 90 days.
+- Raw CloudTrail JSON, account identifiers and principal names are not returned
+  or persisted by the adapter. The existing export normalizer pseudonymizes
+  identities and emits only allowlisted metadata.
+- Output is advisory only and explicitly reports that no response action ran.
+
+## Use
+
+```python
+from datetime import datetime, timedelta, timezone
+from src.altron.aws_cloud_connector import AWSCloudTrailConnector
+
+connector = AWSCloudTrailConnector.from_default_credentials(
+    region_name="ap-south-1",
+)
+result = connector.collect(
+    start_time=datetime.now(timezone.utc) - timedelta(hours=1),
+    end_time=datetime.now(timezone.utc),
+)
+# Send result["events"] to the existing brain.analyze_telemetry_batch(...)
+```
+
+Install the optional runtime dependency with `pip install "boto3>=1.34"`.
+
+## Verification and limitations
+
+Unit tests use a fake CloudTrail client and synthetic event JSON; they make no
+AWS network calls and require no account. Live account/region permissions,
+CloudTrail event availability, credential-chain behaviour and AWS throttling
+must be verified by the operator in an authorized AWS account. This connector
+is not an AWS posture scanner and does not prove that CloudTrail is enabled or
+complete in every region.

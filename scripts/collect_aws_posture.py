@@ -15,6 +15,7 @@ from altron.aws_posture_connectors import (
     AWSSecurityHubConnector,
     AWSConfigPostureConnector,
     AWSInspectorConnector,
+    merge_aws_vulnerability_events,
 )
 
 
@@ -92,6 +93,7 @@ def main(argv=None) -> int:
             except Exception as exc:
                 errors["inspector2"] = type(exc).__name__
 
+        events = merge_aws_vulnerability_events(events)
         analysis = brain.analyze_telemetry_batch(events) if events else {
             "accepted": 0, "findings": 0, "rejected": 0,
         }

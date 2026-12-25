@@ -43,6 +43,32 @@ class ProviderAuditAdapterTests(unittest.TestCase):
         self.assertFalse(result["credentials_used"])
         self.assertFalse(result["api_calls_performed"])
 
+
+    def test_cloudtrail_event_ids_are_stable_when_record_order_changes(self):
+        first = {
+            "eventID": "cloudtrail-event-001",
+            "eventName": "ConsoleLogin",
+            "eventTime": "2026-12-24T10:00:00Z",
+            "sourceIPAddress": "203.0.113.10",
+            "userIdentity": {"principalId": "user-001"},
+            "responseElements": {"ConsoleLogin": "Failure"},
+        }
+        second = {
+            "eventID": "cloudtrail-event-002",
+            "eventName": "ConsoleLogin",
+            "eventTime": "2026-12-24T10:00:01Z",
+            "sourceIPAddress": "203.0.113.11",
+            "userIdentity": {"principalId": "user-002"},
+            "responseElements": {"ConsoleLogin": "Failure"},
+        }
+        forward = ProviderAuditExportAdapter.parse_aws_cloudtrail({"Records": [first, second]})
+        reverse = ProviderAuditExportAdapter.parse_aws_cloudtrail({"Records": [second, first]})
+        forward_ids = {event["source_ip"]: event["event_id"] for event in forward["events"]}
+        reverse_ids = {event["source_ip"]: event["event_id"] for event in reverse["events"]}
+        self.assertEqual(forward_ids, reverse_ids)
+        self.assertNotIn("cloudtrail-event-001", str(forward))
+        self.assertNotIn("cloudtrail-event-002", str(forward))
+
     def test_entra_signins_pseudonymize_user_and_preserve_success_failure(self):
         export = {"value": [
             {

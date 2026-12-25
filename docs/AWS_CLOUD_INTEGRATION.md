@@ -123,6 +123,11 @@ boot. Its watermark is in-memory and resets on restart; the initial lookback is
 replayed after restart. Keep the worker supervised by an operator and monitor
 its status output. No response actions are available from this collector.
 
+The CloudTrail command also analyzes events through `AltronBrain`'s normal local
+incident/audit/correlation stores under `logs/`; accepted findings may create
+local incident and evidence metadata. Its policy file is temporary. Raw AWS
+provider records and credentials are not persisted.
+
 ## One-shot posture collection
 
 Run the Security Hub, Inspector2 and Config adapters together for an explicitly

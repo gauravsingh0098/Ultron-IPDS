@@ -95,9 +95,13 @@ body[data-page="ai"] .backdrop i:nth-child(3) { background: radial-gradient(clos
   box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 22px rgba(255, 30, 60, .55); transition: transform .2s; }
 .switch:hover { transform: scale(1.04); }
 .orb { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ff3b52 45%, #5b000d); animation: beat 1.6s ease-in-out infinite; }
-body[data-page="ai"] .switch { border-color: rgba(53, 214, 242, .8); background: linear-gradient(180deg, rgba(53,214,242,.4), rgba(10,60,100,.65)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 22px rgba(53,214,242,.45); }
-body[data-page="ai"] .orb { background: radial-gradient(circle at 35% 30%, #fff, #35d6f2 45%, #06384f); }
-body[data-page="ai"] #sectionNav { visibility: hidden; }
+body[data-page="ai"] .switch { border-color: rgba(255, 73, 100, .82); background: linear-gradient(180deg, rgba(229,56,59,.58), rgba(80,8,22,.86)); box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 0 22px rgba(229,56,59,.35); }
+body[data-page="ai"] .orb { background: radial-gradient(circle at 35% 30%, #fff, #e5383b 45%, #4b0614); }
+body[data-page="ai"] #sectionNav { display: none; }
+/* The newer command centre is the single visible ULTRON workspace.
+   Keep legacy nodes in the DOM so their existing bridge handlers remain intact. */
+#page-ai > .ai-head,
+#page-ai > .ai-grid { display: none !important; }
 @keyframes beat { 50% { transform: scale(1.3); box-shadow: 0 0 12px currentColor; } }
 
 /* ---------- layout ---------- */
@@ -361,7 +365,7 @@ body[data-page="ai"] th { background: #170307; }
   <div class="top-right">
     <span class="demo">Live sensor data</span>
     <time id="clock"></time>
-    <button id="pageSwitch" class="switch" type="button"><span class="orb" aria-hidden="true"></span><span id="pageSwitchLabel">Open ULTRON AI</span></button>
+    <button id="pageSwitch" class="switch" type="button"><span class="orb" aria-hidden="true"></span><span id="pageSwitchLabel">ULTRON Command Centre</span></button>
   </div>
 </header>
 
@@ -1149,7 +1153,7 @@ window.AIPage = (() => {
     document.body.dataset.page = page;
     $('page-dashboard').hidden = page !== 'dashboard';
     $('page-ai').hidden = page !== 'ai';
-    $('pageSwitchLabel').textContent = page === 'ai' ? 'SOC Dashboard' : 'Open ULTRON AI';
+    $('pageSwitchLabel').textContent = page === 'ai' ? 'SOC Dashboard' : 'ULTRON Command Centre';
     $('brandName').textContent = page === 'ai' ? 'ULTRON Core' : 'ULTRON SOC';
     scrollTo({ top: 0, behavior: 'instant' });
     (page === 'ai' ? AIPage : Dashboard).renderAll();

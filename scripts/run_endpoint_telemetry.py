@@ -28,6 +28,8 @@ def _prepare_state_dir(raw_path: str | Path) -> Path:
         current = current / part
         if current.is_symlink():
             raise ValueError("State directory path must not contain symlinks.")
+        if current.exists() and not current.is_dir():
+            raise ValueError("State directory path components must be directories.")
     absolute.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not absolute.is_dir():
         raise ValueError("State directory must be a directory.")

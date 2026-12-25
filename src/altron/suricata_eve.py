@@ -86,7 +86,9 @@ class SuricataEVEAdapter:
         seen = set()
         lines = text.splitlines()
         truncated = len(lines) > MAX_LINES
+        lines_processed = 0
         for line in lines[:MAX_LINES]:
+            lines_processed += 1
             if not line.strip():
                 continue
             if len(line.encode("utf-8")) > MAX_LINE_BYTES:
@@ -159,7 +161,7 @@ class SuricataEVEAdapter:
                 "alert_severity": severity,
             })
             if len(events) >= MAX_EVENTS:
-                truncated = truncated or len(lines) > MAX_EVENTS
+                truncated = truncated or lines_processed < min(len(lines), MAX_LINES)
                 break
 
         return {
@@ -169,7 +171,7 @@ class SuricataEVEAdapter:
             "accepted": len(events),
             "rejected": rejected,
             "ignored_non_alert": ignored,
-            "lines_read": min(len(lines), MAX_LINES),
+            "lines_read": lines_processed,
             "truncated": truncated,
             "raw_records_retained": False,
             "payloads_retained": False,

@@ -81,22 +81,36 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
         class FakeWindowsAuthLog:
             def collect(self, host_id=None):
                 return {
-                    "available": True, "records_read": 1, "events_parsed": 1,
+                    "available": True, "records_read": 2, "events_parsed": 2,
                     "events_skipped": 0,
-                    "events": [{
-                        "event_id": "winevent-test",
-                        "event_type": "authentication",
-                        "observed_at": "2026-12-24T10:00:00+00:00",
-                        "host_id": "host-pseudonym",
-                        "source": "windows_security_log",
-                        "source_type": "identity",
-                        "parse_quality": 90,
-                        "identity_ref": "identity-pseudonym",
-                        "source_ip": "203.0.113.9",
-                        "outcome": "failure",
-                        "remote": True,
-                        "action": "login",
-                    }],
+                    "events": [
+                        {
+                            "event_id": "winevent-test",
+                            "event_type": "authentication",
+                            "observed_at": "2026-12-24T10:00:00+00:00",
+                            "host_id": "host-pseudonym",
+                            "source": "windows_security_log",
+                            "source_type": "identity",
+                            "parse_quality": 90,
+                            "identity_ref": "identity-pseudonym",
+                            "source_ip": "203.0.113.9",
+                            "outcome": "failure",
+                            "remote": True,
+                            "action": "login",
+                        },
+                        {
+                            "event_id": "windows-system-service",
+                            "event_type": "process",
+                            "observed_at": "2026-12-24T10:00:01+00:00",
+                            "host_id": "host-pseudonym",
+                            "source": "windows_system_log",
+                            "source_type": "endpoint",
+                            "parse_quality": 90,
+                            "process_name": "service",
+                            "parent_process": "",
+                            "action": "service_created",
+                        },
+                    ],
                 }
 
         brain = FakeBrain()
@@ -112,7 +126,12 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
                        if event["event_type"] == "authentication"]
         self.assertEqual(len(auth_events), 1)
         self.assertEqual(auth_events[0]["source"], "windows_security_log")
-        self.assertEqual(result["authentication_scan"]["events_analyzed"], 1)
+        process_events = [event for event in brain.events if event["event_type"] == "process"]
+        self.assertEqual(len(process_events), 1)
+        self.assertEqual(process_events[0]["source"], "windows_system_log")
+        self.assertEqual(process_events[0]["action"], "service_created")
+        self.assertEqual(result["authentication_scan"]["events_analyzed"], 2)
+        self.assertEqual(result["authentication_scan"]["process_events_analyzed"], 1)
         self.assertEqual(result["authority"], "advisory_only")
 
     def test_ipds_alert_bridge_forwards_only_network_metadata(self):

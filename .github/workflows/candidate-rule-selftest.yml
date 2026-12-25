@@ -8,7 +8,6 @@ on:
       - ".github/workflows/candidate-rule-selftest.yml"
       - "scripts/validate_rule_candidate.py"
       - "src/altron/native_rule_validation.py"
-      - "src/altron/native_rule_validation.py"
       - "tests/test_candidate_validation_cli.py"
 
 permissions:

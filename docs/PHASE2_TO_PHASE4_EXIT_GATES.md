@@ -120,10 +120,10 @@ Implemented:
 
 ## Verification evidence
 
-- Verified code commit `2e5486d9d6219d948e8878aa4597211d89f48c4c`: Linux backend CI run [51770198193](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51770198193) passed 389 tests (five intentional skips), compilation of `app.py`, `src`, `scripts` and `tests`, and dashboard JavaScript syntax checks.
-- Windows backend CI run [51770198191](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51770198191) passed 152 selected cross-platform tests across 19 test modules, including endpoint service and auditd ruleset tests, Sigma semantic, Suricata EVE, regression CLI and lab planner suites, and compilation. It does not exercise privileged Windows firewall changes or read live Security Event Logs.
+- Verified code commit `fff18e79236f462a9ee36692dc3445023da3c8e5`: Linux backend CI run [51770721643](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51770721643) passed 392 tests (five intentional skips), compilation of `app.py`, `src`, `scripts` and `tests`, and dashboard JavaScript syntax checks.
+- Windows backend CI run [51770721594](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51770721594) passed 154 selected cross-platform tests across 19 test modules, including Windows service-install event parsing, endpoint service and auditd ruleset tests, Sigma semantic, Suricata EVE, regression CLI and lab planner suites, and compilation. It does not exercise privileged Windows firewall changes or read live Security Event Logs.
 - Native rule-validation CI run [51750302689](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51750302689) installs the native engines in an ephemeral runner and executes parser/compiler/fixture checks.
-- Offline behavioural regression run [51750454873](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51750454873) passed with 24 synthetic scenarios across 12 rule families.
+- Offline behavioural regression run [51770691678](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51770691678) passed with 24 synthetic scenarios across 12 rule families; its downloaded report was inspected.
 - Candidate workflow self-test run [51743864071](https://github.com/gauravsingh0098/Ultron-IPDS/actions/runs/51743864071) validates harmless Sigma, YARA and Suricata rules and uploads one report artifact per format.
 - All live provider, firewall, EDR and malware-isolation claims remain subject
   to the environment gates above.

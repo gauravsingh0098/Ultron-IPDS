@@ -59,7 +59,7 @@ def _sigma_condition(rule: dict[str, Any]) -> tuple[Any, dict[str, dict[str, Any
     for name, selector in selectors.items():
         if (not isinstance(name, str)
                 or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
-                or name.casefold() in {"and", "or", "not"}):
+                or name.casefold() in {"and", "or", "not", "all", "of", "them"}):
             raise SemanticValidationError("Invalid Sigma selector name.")
         if not isinstance(selector, dict) or not selector:
             raise SemanticValidationError("Sigma selectors must be non-empty mappings.")
@@ -69,7 +69,7 @@ def _sigma_condition(rule: dict[str, Any]) -> tuple[Any, dict[str, dict[str, Any
     while position < len(condition):
         if not condition[position:].strip():
             break
-        match = re.match(r"\s*(\(|\)|[A-Za-z_][A-Za-z0-9_]*)", condition[position:])
+        match = re.match(r"\s*(\(|\)|\d+|[A-Za-z_][A-Za-z0-9_]*\*?)", condition[position:])
         if not match:
             raise SemanticValidationError("Unsupported Sigma condition syntax.")
         tokens.append(match.group(1))
@@ -103,6 +103,23 @@ def _sigma_condition(rule: dict[str, Any]) -> tuple[Any, dict[str, dict[str, Any
             return node
         if not token or token in {")", "and", "or", "not"}:
             raise SemanticValidationError("Sigma condition expected a selector.")
+        if token == "all" or token.isdigit():
+            quantifier = consume()
+            consume("of")
+            pattern = consume()
+            if pattern.casefold() == "them":
+                names = list(selectors)
+            elif pattern.endswith("*"):
+                prefix = pattern[:-1]
+                names = [name for name in selectors if name.startswith(prefix)]
+            else:
+                names = [pattern] if pattern in selectors else []
+            if not names:
+                raise SemanticValidationError("Sigma quantifier references no known selectors.")
+            threshold = len(names) if quantifier.casefold() == "all" else int(quantifier)
+            if threshold < 1 or threshold > len(names):
+                raise SemanticValidationError("Sigma selector quantifier is outside its match set.")
+            return ("of", threshold, tuple(names))
         name = consume()
         if name not in selectors:
             raise SemanticValidationError("Sigma condition references an unknown selector.")
@@ -196,6 +213,9 @@ def _sigma_evaluate(tree, selectors, event):
     if operator == "or":
         return (_sigma_evaluate(tree[1], selectors, event)
                 or _sigma_evaluate(tree[2], selectors, event))
+    if operator == "of":
+        hits = sum(_sigma_match(selectors[name], event) for name in tree[2])
+        return hits >= tree[1]
     raise SemanticValidationError("Invalid Sigma condition tree.")
 
 def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any]],
@@ -269,7 +289,7 @@ def validate_sigma_semantics(rule_text: str, positive_events: list[dict[str, Any
         "negative_hits": negative_hits,
         "false_negatives": len(positive_events) - positive_hits,
         "false_positives": negative_hits,
-        "supported_subset": "named selector mappings; and/or/not with parentheses; scalar/list values; equals/endswith/startswith/contains with optional all modifier",
+        "supported_subset": "named selector mappings; and/or/not with parentheses; 1/all/N of selector*, 1/all of them; scalar/list values; equals/endswith/startswith/contains with optional all modifier",
         "live_targets_contacted": False,
         "deployment_performed": False,
         "malware_sample_executed": False,

@@ -22,6 +22,9 @@ on:
     paths:
       - "src/altron/**"
       - "src/core/**"
+      - "scripts/**"
+      - "tests/test_aws_cloud_connector.py"
+      - "tests/test_aws_posture_connectors.py"
       - "tests/test_windows_security_event_log_adapter.py"
       - "tests/test_telemetry_adapters.py"
       - "tests/test_endpoint_intel.py"

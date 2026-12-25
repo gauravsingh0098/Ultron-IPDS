@@ -135,7 +135,11 @@ python scripts/collect_aws_posture.py --region ap-south-1 --profile security-rea
 Use `--skip-security-hub`, `--skip-inspector` or `--skip-config` when only selected sources are enabled.
 The command sends normalized metadata to the existing brain and prints bounded
 summaries only. It uses a temporary policy file and does not change the user's
-ULTRON configuration. No service is enabled or polled automatically.
+ULTRON configuration. The brain uses the normal local incident, audit,
+correlation, case-memory, knowledge-graph, evidence-reference and learning-
+proposal stores under `logs/`; therefore accepted findings may create local
+incident/evidence metadata in those stores. Raw AWS provider records and
+credentials are not persisted. No service is enabled or polled automatically.
 
 ## Verification and limitations
 

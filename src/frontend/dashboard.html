@@ -524,7 +524,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Identity, cloud, email, compliance, vulnerabilities -->
-  <h2 class="section-title" id="posture">Additional security integrations</h2>
+  <h2 class="section-title" id="posture">Integration status &amp; backend adapter coverage</h2>
   <div class="grid">
     <article class="glass panel span-3"><header><h3>Identity integration</h3></header><dl class="stats" id="identity"></dl></article>
     <article class="glass panel span-3"><header><h3>Cloud integration</h3></header><dl class="stats" id="cloud"></dl></article>
@@ -1128,7 +1128,38 @@ window.Dashboard = (() => {
   function iocs(){$('iocs').innerHTML='<tr><td colspan="3">IOC enrichment is not currently exposed to this dashboard.</td></tr>';}
   function blocked(){$('blocked').innerHTML=S.blocked.map(b=>`<li><div><code>${esc(b.ip)}</code><small>${esc(b.reason)} · ${esc(b.who)}</small></div><button class="btn small" data-unblock="${esc(b.ip)}">Unblock</button></li>`).join('')||'<li>No blocked IPs reported by the backend.</li>';}
   function auditList(){$('audit').innerHTML=S.audit.map(a=>`<li><time>${esc(a.t)}</time><b>${esc(a.who)}</b><span>${esc(a.what)}</span></li>`).join('')||'<li>Backend audit events will appear here when exposed.</li>';}
-  function unavailable(){for(const id of ['playbooks','defences'])$(id).innerHTML='<li>Not configured in the current backend integration.</li>';for(const id of ['identity','cloud','email','vulns'])$(id).innerHTML='<dt>Status</dt><dd>Not configured</dd>'; $('compliance').innerHTML='<p class="hint">No compliance evidence source is connected.</p>';}
+  function unavailable(){
+    for(const id of ['playbooks','defences'])$(id).innerHTML='<li>Not configured in the current backend integration.</li>';
+    const integrationStatus={
+      identity:[
+        ['Backend adapter','Available'],
+        ['Supported input','Microsoft Entra JSON exports'],
+        ['Collection mode','Offline / operator supplied'],
+        ['Dashboard feed','Not connected']
+      ],
+      cloud:[
+        ['Backend connector','AWS CloudTrail'],
+        ['Collection mode','Opt-in · read-only'],
+        ['Desktop dashboard feed','Not connected'],
+        ['Automatic polling','Not started by the desktop app']
+      ],
+      email:[
+        ['Provider','Not configured'],
+        ['Dashboard feed','Unavailable'],
+        ['Event coverage','No email events supplied']
+      ],
+      vulns:[
+        ['Offline import','SARIF 2.1.0'],
+        ['AWS source','Security Hub adapter'],
+        ['Dashboard feed','Not connected'],
+        ['Scanner execution','Not performed by the adapter']
+      ]
+    };
+    for(const [id,rows] of Object.entries(integrationStatus)){
+      $(id).innerHTML=rows.map(([label,value])=>'<dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd>').join('');
+    }
+    $('compliance').innerHTML='<p class="hint">An opt-in, read-only AWS Config regional posture adapter exists in the backend. No compliance evidence feed is connected to this dashboard, so no compliance score is shown.</p>';
+  }
   function renderAll(){kpis();feed();bandwidth();protocols();talkers();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();}
   function init(){
     Globe.create($('globe'));Engine.add($('topology'),()=>{});Engine.add($('radar'),()=>{});unavailable();

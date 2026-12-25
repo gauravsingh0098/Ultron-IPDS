@@ -6,6 +6,7 @@ perform any scheduled action against a host.
 """
 from __future__ import annotations
 
+import copy
 import ipaddress
 import re
 import uuid
@@ -66,6 +67,8 @@ class LabSimulationPlanner:
         self._scenarios = {
             scenario["name"]: scenario for scenario in build_standard_regression_scenarios()
         }
+        self._scopes = {}
+        self._plans = {}
 
     def create_scope(self, *, scope_id: str, targets: list[str],
                      authorization_reference: str, authorized_by: str,
@@ -78,7 +81,7 @@ class LabSimulationPlanner:
             raise ValueError("scope_id must be a bounded ticket or lab identifier.")
         if not re.fullmatch(r"[A-Za-z0-9._:/-]{3,100}", authorization_reference):
             raise ValueError("authorization_reference must be a bounded ticket reference.")
-        if not authorized_by or len(authorized_by) > 80:
+        if not re.fullmatch(r"[A-Za-z0-9._-]{2,80}", authorized_by):
             raise ValueError("authorized_by must be a bounded operator label.")
         if not isinstance(targets, list) or not 1 <= len(targets) <= MAX_TARGETS:
             raise ValueError("Scope must contain between 1 and 50 explicit targets.")
@@ -90,7 +93,7 @@ class LabSimulationPlanner:
             raise ValueError("Scope expiry must be in the next 30 days.")
         if isinstance(max_tests, bool) or not isinstance(max_tests, int) or not 1 <= max_tests <= MAX_TESTS:
             raise ValueError("max_tests must be between 1 and 20.")
-        return {
+        scope = {
             "scope_id": scope_id,
             "targets": normalized,
             "authorization_reference": authorization_reference,
@@ -101,12 +104,17 @@ class LabSimulationPlanner:
             "scope_enforced": True,
             "network_actions_permitted": False,
         }
+        self._scopes[scope_id] = copy.deepcopy(scope)
+        return scope
 
     def create_plan(self, scope: dict, *, target: str, scenario_ids: list[str],
                     scheduled_at: datetime, duration_minutes: int = 15) -> dict:
         now = _aware(self.clock(), "clock")
         if not isinstance(scope, dict) or not scope.get("scope_enforced"):
             raise ValueError("A validated explicit lab scope is required.")
+        issued_scope = self._scopes.get(scope.get("scope_id"))
+        if issued_scope is None or scope != issued_scope:
+            raise ValueError("Scope must be issued by this planner and must not be modified.")
         expiry = _aware(datetime.fromisoformat(scope["expires_at"]), "scope expiry")
         if now >= expiry:
             raise ValueError("Lab authorization scope has expired.")
@@ -127,6 +135,8 @@ class LabSimulationPlanner:
         if (isinstance(duration_minutes, bool) or not isinstance(duration_minutes, int)
                 or not 1 <= duration_minutes <= MAX_DURATION_MINUTES):
             raise ValueError("duration_minutes must be between 1 and 60.")
+        if start + timedelta(minutes=duration_minutes) > expiry:
+            raise ValueError("Scheduled duration must finish before lab authorization expires.")
         rules = sorted({
             rule_id
             for scenario_id in scenario_ids
@@ -150,6 +160,7 @@ class LabSimulationPlanner:
             "mitre_coverage": coverage,
             "suite_id": SUITE_ID,
             "scheduled_at": start.isoformat(),
+            "scope_expires_at": expiry.isoformat(),
             "duration_minutes": duration_minutes,
             "execution_mode": "offline_fixture_only",
             "execution_supported": False,
@@ -158,14 +169,24 @@ class LabSimulationPlanner:
             "response_actions_performed": False,
             "deployment_performed": False,
         }
+        self._plans[plan["plan_id"]] = copy.deepcopy(plan)
+        return plan
 
     def run_offline_regression_gate(self, plan: dict) -> dict:
         now = _aware(self.clock(), "clock")
         if not isinstance(plan, dict) or plan.get("execution_mode") != "offline_fixture_only":
             raise ValueError("Only offline fixture plans can be evaluated.")
+        issued_plan = self._plans.get(plan.get("plan_id"))
+        if issued_plan is None or plan != issued_plan:
+            raise ValueError("Plan must be issued by this planner and must not be modified.")
         scheduled = _aware(datetime.fromisoformat(plan["scheduled_at"]), "scheduled_at")
+        expiry = _aware(datetime.fromisoformat(plan["scope_expires_at"]), "scope expiry")
         if now < scheduled:
             raise ValueError("The plan's scheduled time has not arrived.")
+        if now > scheduled + timedelta(minutes=plan["duration_minutes"]):
+            raise ValueError("The scheduled plan window has expired.")
+        if now >= expiry:
+            raise ValueError("Lab authorization scope has expired.")
         if plan.get("suite_id") != SUITE_ID:
             raise ValueError("Regression suite identifier does not match.")
         report = run_standard_regression_suite()

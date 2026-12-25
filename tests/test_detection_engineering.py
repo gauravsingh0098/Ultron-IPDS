@@ -195,4 +195,59 @@ class DetectionEngineeringTests(unittest.TestCase):
         self.assertEqual(current["version"], 2)
         self.assertEqual(current["status"], "draft")
 
+
+    def test_deployment_approval_requires_hash_bound_semantic_fixtures(self):
+        item = self.registry.create_candidate("Semantic gate", "sigma", SIGMA)
+        native_report = {
+            "valid": True, "available": True, "engine": "sigma",
+            "validator": "native", "native_engine_executed": True,
+            "deployment_performed": False, "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate",
+                   return_value=native_report):
+            self.registry.validate_candidate_native(item["rule_id"], "analyst")
+        with self.assertRaisesRegex(ValueError, "semantic positive/negative fixtures"):
+            self.registry.review_candidate(
+                item["rule_id"], "approve_deploy", "reviewer", "native only"
+            )
+        report = self.registry.validate_candidate_semantics(
+            item["rule_id"],
+            {
+                "positive_events": [{"Image": r"C:\\Windows\\powershell.exe"}],
+                "negative_events": [{"Image": r"C:\\Windows\\notepad.exe"}],
+            },
+            actor="analyst",
+        )
+        self.assertTrue(report["valid"], report)
+        self.assertEqual(report["candidate_sha256"], item["content_sha256"])
+        self.assertTrue(self.registry.semantic_validation_status(item["rule_id"])["passed"])
+        approved = self.registry.review_candidate(
+            item["rule_id"], "approve_deploy", "reviewer", "native and semantic checks passed"
+        )
+        self.assertEqual(approved["status"], "approved_for_deployment")
+
+    def test_semantic_fixture_result_cannot_be_reused_after_revision(self):
+        item = self.registry.create_candidate("Semantic version", "sigma", SIGMA)
+        native_report = {
+            "valid": True, "available": True, "engine": "sigma",
+            "validator": "native", "native_engine_executed": True,
+            "deployment_performed": False, "target_scanned": False,
+        }
+        with patch("altron.native_rule_validation.NativeRuleValidator.validate",
+                   return_value=native_report):
+            self.registry.validate_candidate_native(item["rule_id"], "analyst")
+        self.registry.validate_candidate_semantics(
+            item["rule_id"],
+            {
+                "positive_events": [{"Image": r"C:\\Windows\\powershell.exe"}],
+                "negative_events": [{"Image": r"C:\\Windows\\notepad.exe"}],
+            },
+        )
+        self.registry.revise_candidate(
+            item["rule_id"], SIGMA.replace("Suspicious", "Revised"), "editor"
+        )
+        status = self.registry.semantic_validation_status(item["rule_id"])
+        self.assertFalse(status["passed"])
+        self.assertEqual(status["reason"], "semantic_fixtures_missing")
+
 if __name__=="__main__": unittest.main()

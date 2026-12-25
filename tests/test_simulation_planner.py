@@ -99,6 +99,18 @@ class LabSimulationPlannerTests(unittest.TestCase):
                 scheduled_at=self.clock_value[0] + timedelta(minutes=2),
             )
 
+
+    def test_revoking_scope_invalidates_its_scheduled_plans(self):
+        plan = self.planner.create_plan(
+            self.scope, target="192.168.56.10",
+            scenario_ids=["password_spray_positive"],
+            scheduled_at=self.now + timedelta(minutes=2),
+        )
+        self.assertTrue(self.planner.revoke_scope("LAB-001"))
+        self.clock_value[0] += timedelta(minutes=2)
+        with self.assertRaisesRegex(ValueError, "revoked"):
+            self.planner.run_offline_regression_gate(plan)
+
     def test_rejects_unknown_duplicate_or_excess_scenarios(self):
         with self.assertRaisesRegex(ValueError, "unknown"):
             self.planner.create_plan(

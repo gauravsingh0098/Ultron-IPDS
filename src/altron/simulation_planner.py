@@ -7,7 +7,9 @@ perform any scheduled action against a host.
 from __future__ import annotations
 
 import copy
+import hashlib
 import ipaddress
+import json
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -107,6 +109,10 @@ class LabSimulationPlanner:
         self._scopes[scope_id] = copy.deepcopy(scope)
         return scope
 
+    def revoke_scope(self, scope_id: str) -> bool:
+        """Invalidate a scope and all plans issued from it."""
+        return self._scopes.pop(str(scope_id), None) is not None
+
     def create_plan(self, scope: dict, *, target: str, scenario_ids: list[str],
                     scheduled_at: datetime, duration_minutes: int = 15) -> dict:
         now = _aware(self.clock(), "clock")
@@ -153,6 +159,9 @@ class LabSimulationPlanner:
         plan = {
             "plan_id": str(uuid.uuid4()),
             "scope_id": scope["scope_id"],
+            "scope_digest": hashlib.sha256(
+                json.dumps(scope, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest(),
             "authorization_reference": scope["authorization_reference"],
             "target_ref": normalized_target,
             "scenario_ids": list(scenario_ids),
@@ -179,11 +188,19 @@ class LabSimulationPlanner:
         issued_plan = self._plans.get(plan.get("plan_id"))
         if issued_plan is None or plan != issued_plan:
             raise ValueError("Plan must be issued by this planner and must not be modified.")
+        current_scope = self._scopes.get(plan.get("scope_id"))
+        if current_scope is None:
+            raise ValueError("Lab authorization scope has been revoked.")
+        current_digest = hashlib.sha256(
+            json.dumps(current_scope, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if current_digest != plan.get("scope_digest"):
+            raise ValueError("Lab authorization scope changed after plan creation.")
         scheduled = _aware(datetime.fromisoformat(plan["scheduled_at"]), "scheduled_at")
         expiry = _aware(datetime.fromisoformat(plan["scope_expires_at"]), "scope expiry")
         if now < scheduled:
             raise ValueError("The plan's scheduled time has not arrived.")
-        if now > scheduled + timedelta(minutes=plan["duration_minutes"]):
+        if now >= scheduled + timedelta(minutes=plan["duration_minutes"]):
             raise ValueError("The scheduled plan window has expired.")
         if now >= expiry:
             raise ValueError("Lab authorization scope has expired.")

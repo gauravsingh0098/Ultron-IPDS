@@ -100,6 +100,9 @@ class AWSSecurityHubConnector:
             if not isinstance(findings, list):
                 raise ValueError("Security Hub returned an invalid findings collection.")
             for finding in findings[:MAX_RESULTS_PER_PAGE]:
+                if len(events) >= MAX_FINDINGS:
+                    truncated = True
+                    break
                 if not isinstance(finding, dict):
                     rejected += 1
                     continue
@@ -123,7 +126,7 @@ class AWSSecurityHubConnector:
                     cvss = vulnerability.get("Cvss") or {}
                     if not isinstance(cvss, dict):
                         cvss = {}
-                    score = cvss.get("Score", 0)
+                    score = cvss.get("BaseScore", cvss.get("Score", 0))
                     if isinstance(score, bool):
                         score = 0
                     try:

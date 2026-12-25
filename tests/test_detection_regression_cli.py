@@ -33,9 +33,9 @@ class DetectionRegressionCliTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
             report = json.loads(output.read_text(encoding="utf-8"))
             self.assertTrue(report["regression_gate"]["passed"])
-            self.assertEqual(report["suite_id"], "ultron-behaviour-regression-v2")
-            self.assertEqual(report["scenario_count"], 22)
-            self.assertEqual(len(report["rule_metrics"]), 11)
+            self.assertEqual(report["suite_id"], "ultron-behaviour-regression-v3")
+            self.assertEqual(report["scenario_count"], 24)
+            self.assertEqual(len(report["rule_metrics"]), 12)
             self.assertFalse(report["production_quality_claim"])
             self.assertIn("Synthetic fixture regression only",
                           report["regression_gate"]["meaning"])

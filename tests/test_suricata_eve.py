@@ -94,6 +94,7 @@ class SuricataEVEAdapterTests(unittest.TestCase):
         ]
         result = SuricataEVEAdapter.parse("\n".join(records))
         self.assertEqual(result["accepted"], MAX_EVENTS)
+        self.assertEqual(result["lines_read"], MAX_EVENTS)
         self.assertTrue(result["truncated"])
         with self.assertRaises(ValueError):
             SuricataEVEAdapter.parse(b"x" * (MAX_INPUT_BYTES + 1))

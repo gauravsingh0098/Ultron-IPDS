@@ -92,6 +92,43 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_COMMAND_ARGUMENT", str(result))
         self.assertNotIn("private-windows-host", str(result))
 
+    def test_native_reader_reads_bounded_security_and_system_channels(self):
+        system_record = event_record(
+            7045, ["service", r"C:\\Windows\\System32\\example.exe", "type", "auto", "account"],
+            700, self.now,
+        )
+        opened = []
+        closed = []
+        reads = {"System": 0}
+
+        class FakeWin32EventLog:
+            EVENTLOG_BACKWARDS_READ = 1
+            EVENTLOG_SEQUENTIAL_READ = 2
+
+            @staticmethod
+            def OpenEventLog(_server, channel):
+                opened.append(channel)
+                return channel
+
+            @staticmethod
+            def ReadEventLog(handle, _flags, _offset):
+                if handle == "System" and reads["System"] == 0:
+                    reads["System"] += 1
+                    return [system_record]
+                return []
+
+            @staticmethod
+            def CloseEventLog(handle):
+                closed.append(handle)
+
+        adapter = WindowsSecurityEventLogAdapter(clock=lambda: self.now)
+        with patch("altron.telemetry_adapters.platform.system", return_value="Windows"):
+            with patch.dict("sys.modules", {"win32evtlog": FakeWin32EventLog}):
+                records = adapter._read_windows_events()
+        self.assertEqual(opened, ["Security", "System"])
+        self.assertEqual(closed, ["Security", "System"])
+        self.assertEqual(records, [system_record])
+
     def test_parses_service_install_event_without_retaining_service_details(self):
         record = event_record(
             7045,

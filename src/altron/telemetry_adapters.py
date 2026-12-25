@@ -162,6 +162,7 @@ class LinuxAuditLogAdapter:
     MAX_LINES = 1000
     MAX_EVENTS = 500
     MAX_PENDING_GROUPS = 128
+    MAX_PENDING_AGE_SECONDS = 5
     MAX_EVENT_AGE_SECONDS = 900
     HEADER = re.compile(
         r"^type=([A-Z_]+)\s+msg=audit\((\d+(?:\.\d+)?):(\d+)\):\s*(.*)$"
@@ -189,6 +190,8 @@ class LinuxAuditLogAdapter:
         if not match:
             return None
         record_type, epoch, serial, payload = match.groups()
+        if len(epoch) > 24 or len(serial) > 20 or len(payload) > 8192 or len(line) > 8192:
+            return None
         try:
             tokens = shlex.split(payload, posix=True)
         except ValueError:
@@ -206,7 +209,7 @@ class LinuxAuditLogAdapter:
 
     @staticmethod
     def _host(host_id):
-        identity = str(host_id or platform.node() or "unknown").casefold()
+        identity = str(host_id or platform.node() or "unknown").casefold()[:256]
         return "host-" + hashlib.sha256(identity.encode("utf-8", "replace")).hexdigest()[:16]
 
     @staticmethod
@@ -350,6 +353,9 @@ class LinuxAuditLogAdapter:
             events = []
             skipped = 0
             for raw_line in lines:
+                if len(raw_line) > 8192:
+                    skipped += 1
+                    continue
                 line = raw_line.decode("utf-8", errors="replace").strip()
                 parsed = self._parse_record(line)
                 if parsed is None:
@@ -384,6 +390,16 @@ class LinuxAuditLogAdapter:
                     truncated = True
                     events = events[:self.MAX_EVENTS]
                     break
+            for old_serial, old_group in list(self._pending.items()):
+                pending_time = old_group.get("observed_at")
+                if isinstance(pending_time, datetime) and (
+                    now - pending_time
+                ).total_seconds() > self.MAX_PENDING_AGE_SECONDS:
+                    self._pending.pop(old_serial, None)
+                    events.extend(self._flush_group(old_group, pseudonymous_host, info.st_ino, now))
+            if len(events) > self.MAX_EVENTS:
+                truncated = True
+                events = events[:self.MAX_EVENTS]
             return {
                 "available": True,
                 "events": events,

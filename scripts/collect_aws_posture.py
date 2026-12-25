@@ -86,7 +86,7 @@ def main(argv=None) -> int:
                 summaries["inspector2"] = {
                     key: result[key] for key in (
                         "pages_read", "accepted", "rejected", "truncated",
-                        "finding_type",
+                        "finding_type", "known_exploited_source",
                     )
                 }
                 events.extend(result["events"])

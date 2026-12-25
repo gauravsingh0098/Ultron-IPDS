@@ -42,6 +42,7 @@ Implemented:
 - AWS-only read-only API adapters:
   - CloudTrail lookup with an opt-in bounded polling worker.
   - Security Hub CVE-backed findings ingestion.
+  - Amazon Inspector2 package-vulnerability findings ingestion.
   - AWS Config regional rule-compliance posture summaries.
 - Explicit one-shot operator command for Security Hub/Config and an opt-in
   CloudTrail command. No AWS service is started automatically. boto3 remains
@@ -53,9 +54,9 @@ Implemented:
    and credential-chain verification. No live AWS account/API call was used.
 2. Native event-driven Linux/Windows EDR sensors and an OS-managed service
    lifecycle beyond the existing opt-in in-process collectors.
-3. A live vulnerability-scanner connector; Security Hub findings are not a
-   scanner. Additional identity-provider APIs remain out of scope (AWS only
-   was selected for cloud API work).
+3. Authorized live verification of Inspector2 and the other AWS sources. Any
+   additional vulnerability-scanner or identity-provider APIs remain out of
+   scope unless separately approved (AWS only was selected for cloud API work).
 4. Real, approved labelled data and measured production false-positive and
    false-negative rates. Synthetic regression scores are not efficacy claims.
 5. Native Windows Security Event Log and supported Kali/Windows host validation.

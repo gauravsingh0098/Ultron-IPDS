@@ -23,14 +23,16 @@
       '<header class="soc-topbar">',
       '  <div class="soc-brand"><span class="soc-brand-mark" aria-hidden="true">U</span><span>ULTRON AI</span></div>',
       '  <nav class="soc-nav" aria-label="ULTRON workspace">',
-      '    <button type="button" data-target="soc-threats" aria-current="page">SOC Analyst AI Hub</button>',
+      '    <button type="button" data-target="soc-command-centre" aria-current="page">Command Centre</button>',
       '    <button type="button" data-target="soc-threats">Autonomous Triage</button>',
       '    <button type="button" data-target="soc-playbook">Playbook Command</button>',
-      '    <button type="button" data-target="soc-telemetry">Intelligence Feed</button>',
+      '    <button type="button" data-target="soc-telemetry">Service Readiness</button>',
       '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
       '    <button type="button" data-target="soc-investigations">Investigations</button>',
-      '    <button type="button" data-target="soc-detection">Detection Intelligence</button>',
+      '    <button type="button" data-target="soc-detection">Endpoint &amp; Detection</button>',
       '    <button type="button" data-target="soc-engineering">Rule Engineering</button>',
+      '    <button type="button" data-target="soc-honeypot">Honeypot</button>',
+      '    <button type="button" data-target="soc-redteam">Red-Team Planning</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
@@ -47,7 +49,7 @@
       '      </div>',
       '      <div id="soc-incident-slot"></div><div id="soc-status-slot"></div>',
       '    </aside>',
-      '    <section class="soc-center" aria-label="ULTRON central intelligence core">',
+      '    <section class="soc-center" id="soc-command-centre" aria-label="ULTRON central intelligence core">',
       '      <div class="soc-hud" aria-hidden="true"><span class="soc-hud-tick"></span></div>',
       '      <img class="soc-core-image" alt="ULTRON metallic robotic face" loading="eager">',
       '      <div class="soc-core-fallback" aria-hidden="true">ULTRON</div>',
@@ -101,6 +103,21 @@
       '        <button type="button" id="soc-open-docs-bottom">Show runbook location</button>',
       '      </div>',
       '    </article>',
+      '  </section>',
+      '  <section id="soc-honeypot" class="soc-intelligence-panel" aria-label="Honeypot controls">',
+      '    <div class="soc-panel soc-honeypot-workflow">',
+      '      <div class="soc-panel-head"><h2>HONEYPOT / DECEPTION SENSOR</h2><small>CONFIGURED LISTENERS · OPERATOR CONTROLLED</small></div>',
+      '      <div class="soc-honeypot-grid">',
+      '        <article><span class="soc-module-label">BACKEND REPORTED STATE</span><strong id="soc-honeypot-state">WAITING FOR BACKEND</strong><p id="soc-honeypot-ports">Configured ports will appear when backend status is received.</p><div class="soc-inline-actions"><button type="button" id="soc-honeypot-start" disabled>Start configured listeners</button><button type="button" id="soc-honeypot-stop" disabled>Stop listeners</button></div><p id="soc-honeypot-message" role="status" aria-live="polite">Starting the honeypot requires ULTRON to be enabled.</p></article>',
+      '        <article><span class="soc-module-label">SAFETY BOUNDARY</span><h3>Configured ports only</h3><p>The dashboard can start or stop backend-configured honeypot listeners. It does not accept arbitrary ports or expose public scan targets.</p><p>Listener state is refreshed from backend status; a submitted command is not proof that a listener started or stopped.</p></article>',
+      '      </div>',
+      '    </div>',
+      '  </section>',
+      '  <section id="soc-redteam" class="soc-intelligence-panel" aria-label="Red-team planning status">',
+      '    <div class="soc-panel soc-redteam-workflow">',
+      '      <div class="soc-panel-head"><h2>RED-TEAM PLANNING</h2><small>AUTHORIZED SCOPE · READ ONLY</small></div>',
+      '      <div class="soc-redteam-grid"><article><span class="soc-module-label">CONFIGURED SCOPE ENTRIES</span><strong id="soc-redteam-scope-count">Not reported</strong><p>Count supplied by backend policy status.</p></article><article><span class="soc-module-label">DASHBOARD AVAILABILITY</span><strong>PLANNING VIEW ONLY</strong><p>The current dashboard bridge does not expose a red-team assessment execution action. This panel displays scope status only and cannot launch assessments.</p></article></div>',
+      '    </div>',
       '  </section>',
       '  <section id="soc-intelligence" class="soc-intelligence-panel" aria-label="Evidence and learning review">',
       '    <div class="soc-panel soc-intelligence-workflow">',
@@ -352,6 +369,48 @@
     }
     renderIncidentQueue();
     renderReadiness(statusData);
+    const active = statusData.honeypot_active === true;
+    const stateNode = byId("soc-honeypot-state");
+    if (stateNode) {
+      stateNode.textContent = typeof statusData.honeypot_active === "boolean" ? (active ? "ACTIVE" : "STOPPED") : "WAITING FOR BACKEND";
+      stateNode.dataset.state = active ? "active" : "stopped";
+    }
+    const portsNode = byId("soc-honeypot-ports");
+    if (portsNode) {
+      const ports = Array.isArray(statusData.honeypot_ports) ? statusData.honeypot_ports : [];
+      portsNode.textContent = ports.length ? "Backend-reported ports: " + ports.join(", ") : "No configured listener ports reported.";
+    }
+    const startButton = byId("soc-honeypot-start");
+    const stopButton = byId("soc-honeypot-stop");
+    if (startButton) startButton.disabled = statusData.enabled !== true || active;
+    if (stopButton) stopButton.disabled = !active;
+    const scopeNode = byId("soc-redteam-scope-count");
+    if (scopeNode) scopeNode.textContent = Number.isInteger(Number(statusData.redteam_scope_count)) ? String(statusData.redteam_scope_count) : "Not reported";
+  }
+  function bindHoneypotWorkspace() {
+    const message = byId("soc-honeypot-message");
+    const send = command => {
+      if (typeof window.altronSendCommand !== "function") {
+        if (message) message.textContent = "ULTRON command bridge is not ready.";
+        return false;
+      }
+      return window.altronSendCommand(command);
+    };
+    byId("soc-honeypot-start")?.addEventListener("click", () => {
+      const status = window.SOC?.state?.ultronStatus || {};
+      if (status.enabled !== true) {
+        if (message) message.textContent = "Enable ULTRON before starting configured honeypot listeners.";
+        return;
+      }
+      if (status.honeypot_active === true) return;
+      if (!window.confirm("Start the honeypot on ports configured in the backend policy?")) return;
+      if (send({action:"honeypot_start"}) && message) message.textContent = "Start request submitted; waiting for backend status.";
+    });
+    byId("soc-honeypot-stop")?.addEventListener("click", () => {
+      if (window.SOC?.state?.ultronStatus?.honeypot_active !== true) return;
+      if (!window.confirm("Stop the configured honeypot listeners?")) return;
+      if (send({action:"honeypot_stop"}) && message) message.textContent = "Stop request submitted; waiting for backend status.";
+    });
   }
   function bindNavigation(root) {
     root.querySelectorAll(".soc-nav button").forEach(button => {
@@ -681,6 +740,7 @@
     bindInvestigationWorkspace();
     bindDetectionWorkspace();
     bindDetectionEngineeringWorkspace();
+    bindHoneypotWorkspace();
     const docs = byId("soc-docs-slot");
     if (docs) docs.textContent = "Operational documentation is maintained in docs/SOC_OPERATIONS_PLAYBOOK.md.";
     if (window.SOC?.on) {

@@ -192,6 +192,11 @@ class AWSInspectorConnectorTests(unittest.TestCase):
             client.calls[0]["filterCriteria"]["findingType"][0]["value"],
             "PACKAGE_VULNERABILITY",
         )
+        updated_at = client.calls[0]["filterCriteria"]["updatedAt"][0]
+        self.assertEqual(updated_at["startInclusive"], self.start)
+        self.assertEqual(updated_at["endInclusive"], self.end)
+        self.assertIsInstance(updated_at["startInclusive"], datetime)
+        self.assertIsInstance(updated_at["endInclusive"], datetime)
         self.assertFalse(result["raw_records_retained"])
         self.assertFalse(result["response_actions_performed"])
 

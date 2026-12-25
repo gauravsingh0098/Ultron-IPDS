@@ -194,7 +194,7 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         require_all = "all" in modifiers
         require_windash = "windash" in modifiers
         if require_windash and (
-            require_all or operator in {"cidr", "gt", "gte", "lt", "lte"}
+            require_all or operator in {"exists", "cidr", "gt", "gte", "lt", "lte"}
         ):
             raise SemanticValidationError("Sigma windash cannot be combined with all or non-string modifiers.")
         if any(ch in field for ch in "*?[]") or field.startswith("|"):

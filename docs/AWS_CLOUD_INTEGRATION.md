@@ -8,9 +8,10 @@ already supported by `ProviderAuditExportAdapter` (console login failures/
 successes, selected IAM privilege changes and selected S3 access-policy
 changes). Unknown event names are ignored.
 
-Security Hub findings, Config posture snapshots and live vulnerability
-scanner integrations are not included in this increment. They require separate
-schema mapping and tests before being presented as supported.
+Security Hub CVE-backed findings and AWS Config rule-compliance summaries are
+also supported as separate read-only adapters. They normalize into the existing
+vulnerability and posture event contracts. Live vulnerability scanner
+integrations and multi-region orchestration are not included.
 
 ## Authentication
 
@@ -28,10 +29,32 @@ does not accept explicit key/secret parameters. AWS permissions should be
 restricted to `cloudtrail:LookupEvents` for the intended account/region.
 CloudTrail event history is regional and has AWS service retention limits.
 
+## Security Hub findings
+
+`AWSSecurityHubConnector` calls read-only `GetFindings` with a bounded
+`UpdatedAt` time filter, at most five pages of 100 findings, and no more than
+500 normalized events. It emits only CVE-backed vulnerability metadata,
+pseudonymizes the resource reference and omits account/resource identifiers.
+CVSS BaseScore is retained when valid. The adapter deliberately does not infer
+internet exposure or known-exploited status; those fields remain false until a
+separate trusted enrichment source is implemented.
+
+## AWS Config posture
+
+`AWSConfigPostureConnector` reads the regional rule-compliance summary and
+calculates a rule posture score as compliant rules divided by compliant plus
+non-compliant rules. The non-compliant rule count is exposed as the bounded
+failed-controls signal. If AWS reports capped counts or insufficient summary
+data, the adapter withholds the score rather than treating partial counts as
+complete. It emits one pseudonymous regional posture event, not per-resource
+inventory.
+
 ## Bounds and data handling
 
 - Read-only `LookupEvents`; no AWS write APIs are called.
-- At most five pages of 50 events by default (250 source events per call).
+- CloudTrail: at most five pages of 50 source events per call.
+- Security Hub: at most five pages of 100 findings and 500 normalized events.
+- AWS Config: one regional compliance-summary call per collection.
 - Hard cap of 2,000 decoded records; at most one lookup attribute.
 - Time windows must be timezone-aware and no longer than 90 days.
 - Raw CloudTrail JSON, account identifiers and principal names are not returned

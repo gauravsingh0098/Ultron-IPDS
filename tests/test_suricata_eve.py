@@ -48,6 +48,10 @@ class SuricataEVEAdapterTests(unittest.TestCase):
         self.assertNotIn("Sensitive signature text", json.dumps(result))
         self.assertNotIn("Potentially Bad Traffic", json.dumps(result))
 
+    def test_unknown_application_protocol_falls_back_to_transport_protocol(self):
+        result = SuricataEVEAdapter.parse(json.dumps(eve_alert(app_proto="ssh")))
+        self.assertEqual(result["events"][0]["protocol"], "tcp")
+
     def test_ignores_non_alert_event_types(self):
         result = SuricataEVEAdapter.parse("\n".join([
             json.dumps(eve_alert()),

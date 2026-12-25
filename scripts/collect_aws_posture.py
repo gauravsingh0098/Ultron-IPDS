@@ -77,11 +77,17 @@ def main(argv=None) -> int:
         analysis = brain.analyze_telemetry_batch(events) if events else {
             "accepted": 0, "findings": 0, "rejected": 0,
         }
+        analysis_summary = {
+            "accepted": int(analysis.get("accepted", 0)),
+            "rejected": int(analysis.get("rejected", 0)),
+            "findings": int(analysis.get("findings", 0)),
+            "authority": "advisory_only",
+        }
         print(json.dumps({
             "region": args.region,
             "sources": summaries,
             "source_errors": errors,
-            "analysis": analysis,
+            "analysis": analysis_summary,
             "normalized_events_submitted": len(events),
             "authority": "advisory_only",
             "response_actions_performed": False,

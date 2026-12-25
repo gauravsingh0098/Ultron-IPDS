@@ -78,6 +78,10 @@ class DetectionEngineeringRegistry:
             CREATE TABLE IF NOT EXISTS detection_engineering_audit(
               audit_id TEXT PRIMARY KEY,rule_id TEXT NOT NULL,action TEXT NOT NULL,version INTEGER NOT NULL,
               actor TEXT NOT NULL,details_json TEXT NOT NULL,created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS detection_candidate_semantic_validations(
+              rule_id TEXT NOT NULL,version INTEGER NOT NULL,candidate_sha256 TEXT NOT NULL,
+              report_json TEXT NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL,
+              PRIMARY KEY(rule_id,version));
             """)
     @contextmanager
     def _connect(self):
@@ -195,6 +199,93 @@ class DetectionEngineeringRegistry:
                 db, rule_id, "candidate_validated", item["version"], reviewer, report
             )
         return self.get_candidate(rule_id)
+    def validate_candidate_semantics(self, rule_id, fixtures, actor="operator",
+                                     suricata_config=None):
+        """Run format-specific offline positive/negative fixtures for the current native-validated version."""
+        from .semantic_rule_validation import (
+            validate_sigma_semantics, validate_yara_semantics,
+            validate_suricata_semantics,
+        )
+        item = self.get_candidate(rule_id)
+        actor = _required(actor, "actor", 80)
+        if (item["status"] != "validated"
+                or item["validation"].get("validation_level") != "native"
+                or item["validation"].get("candidate_sha256") != item["content_sha256"]
+                or item["validation"].get("native_engine_executed") is not True
+                or item["validation"].get("valid") is not True):
+            raise ValueError("Matching successful native validation is required before semantic fixtures.")
+        if not isinstance(fixtures, dict):
+            raise ValueError("Semantic fixtures must be an object.")
+        if item["format"] == "sigma":
+            report = validate_sigma_semantics(
+                item["content"], fixtures.get("positive_events"),
+                fixtures.get("negative_events"),
+            )
+        elif item["format"] == "yara":
+            report = validate_yara_semantics(
+                item["content"], fixtures.get("positive_fixture"),
+                fixtures.get("negative_fixture"),
+            )
+        else:
+            report = validate_suricata_semantics(
+                item["content"], fixtures.get("positive_pcap"),
+                fixtures.get("negative_pcap"), config_path=suricata_config,
+            )
+        report.update({
+            "validation_level": "semantic_fixture",
+            "candidate_sha256": item["content_sha256"],
+            "candidate_version": item["version"],
+            "deployment_performed": False,
+            "live_targets_contacted": False,
+            "response_actions_performed": False,
+        })
+        with self._lock, self._connect() as db:
+            current = db.execute(
+                "SELECT version FROM detection_candidates WHERE rule_id=?", (rule_id,)
+            ).fetchone()
+            if current is None or current["version"] != item["version"]:
+                raise ValueError("Candidate changed during semantic validation; reload and retry.")
+            db.execute(
+                """INSERT OR REPLACE INTO detection_candidate_semantic_validations
+                   (rule_id,version,candidate_sha256,report_json,actor,created_at)
+                   VALUES(?,?,?,?,?,?)""",
+                (rule_id, item["version"], item["content_sha256"],
+                 json.dumps(report, sort_keys=True), actor, _utc()),
+            )
+            self._audit(
+                db, rule_id, "candidate_semantic_validated", item["version"], actor, report
+            )
+        return report
+
+    def semantic_validation_status(self, rule_id):
+        """Return whether the exact current candidate version has passing semantic fixtures."""
+        item = self.get_candidate(rule_id)
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT candidate_sha256,report_json,actor,created_at
+                   FROM detection_candidate_semantic_validations
+                   WHERE rule_id=? AND version=?""",
+                (rule_id, item["version"]),
+            ).fetchone()
+        if row is None:
+            return {"required": True, "passed": False, "reason": "semantic_fixtures_missing"}
+        report = json.loads(row["report_json"] or "{}")
+        passed = (
+            row["candidate_sha256"] == item["content_sha256"]
+            and report.get("candidate_sha256") == item["content_sha256"]
+            and report.get("candidate_version") == item["version"]
+            and report.get("validation_level") == "semantic_fixture"
+            and report.get("available") is True
+            and report.get("valid") is True
+        )
+        return {
+            "required": True, "passed": passed,
+            "reason": "" if passed else "semantic_fixtures_failed_or_stale",
+            "engine": report.get("engine", ""),
+            "candidate_sha256": row["candidate_sha256"],
+            "created_at": row["created_at"],
+        }
+
     def review_candidate(self, rule_id, decision, reviewer, rationale):
         decision = str(decision or "").strip().lower()
         reviewer = _required(reviewer,"reviewer",80); rationale = _required(rationale,"rationale",500)
@@ -223,6 +314,21 @@ class DetectionEngineeringRegistry:
                     or current_validation.get("native_engine_executed") is not True
                     or current_validation.get("valid") is not True):
                 raise ValueError("Current candidate version does not have matching successful native validation.")
+            if decision == "approve_deploy":
+                semantic_row = db.execute(
+                    """SELECT candidate_sha256,report_json FROM detection_candidate_semantic_validations
+                       WHERE rule_id=? AND version=?""",
+                    (rule_id, item["version"]),
+                ).fetchone()
+                semantic_report = json.loads(semantic_row["report_json"] or "{}") if semantic_row else {}
+                if (semantic_row is None
+                        or semantic_row["candidate_sha256"] != item["content_sha256"]
+                        or semantic_report.get("candidate_sha256") != item["content_sha256"]
+                        or semantic_report.get("candidate_version") != item["version"]
+                        or semantic_report.get("validation_level") != "semantic_fixture"
+                        or semantic_report.get("available") is not True
+                        or semantic_report.get("valid") is not True):
+                    raise ValueError("Passing semantic positive/negative fixtures are required before deployment approval.")
             db.execute(
                 """UPDATE detection_candidates SET status=?,updated_at=?,reviewed_by=?,
                    review_rationale=? WHERE rule_id=?""",

@@ -143,7 +143,7 @@ class DetectionEngineeringTests(unittest.TestCase):
                 "UPDATE detection_candidates SET validation_json=? WHERE rule_id=?",
                 (json.dumps(report), item["rule_id"]),
             )
-        with self.assertRaisesRegex(ValueError, "matching successful native validation"):
+        with self.assertRaisesRegex(ValueError, "Matching successful native engine validation"):
             self.registry.review_candidate(
                 item["rule_id"], "approve_export", "reviewer", "hash mismatch"
             )
@@ -172,9 +172,18 @@ class DetectionEngineeringTests(unittest.TestCase):
         def read_then_revise(rule_id):
             candidate = original_get(rule_id)
             if candidate["version"] == 1:
-                self.registry.revise_candidate(
-                    rule_id, candidate["content"].replace("Suspicious", "Changed"), "editor"
-                )
+                import sqlite3
+                revised_content = candidate["content"].replace("Suspicious", "Changed")
+                with sqlite3.connect(self.registry.database_path) as db:
+                    db.execute(
+                        "INSERT INTO detection_candidate_versions VALUES(?,?,?,?,?)",
+                        (rule_id, 2, revised_content, "2026-01-01T00:00:00+00:00", "editor"),
+                    )
+                    db.execute(
+                        """UPDATE detection_candidates SET version=2,content=?,status='draft',
+                           validation_json='{}' WHERE rule_id=?""",
+                        (revised_content, rule_id),
+                    )
             return candidate
 
         with patch.object(self.registry, "get_candidate", side_effect=read_then_revise):

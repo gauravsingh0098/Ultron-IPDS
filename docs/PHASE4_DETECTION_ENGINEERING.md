@@ -61,10 +61,10 @@ AI-generated rules are never deployed directly from model output. By default, de
 
 ## Remaining Phase 4 gates
 
-1. The reusable candidate workflow now has automated harmless Sigma, YARA and Suricata self-tests on relevant pushes. The operator-facing workflow_dispatch path still needs owner-submitted representative Sigma, YARA and Suricata candidates and manual artifact-download verification.
-2. Expand the current restricted Sigma evaluator beyond named selector mappings and boolean `and/or/not` conditions; validate representative production rules and edge cases, and independently verify Suricata EVE alert collection across supported engine configurations.
+1. Automated harmless Sigma, YARA and Suricata candidate self-tests pass. The operator-facing workflow_dispatch path still needs owner-submitted representative candidates and manual artifact-download verification.
+2. Extend the restricted Sigma subset beyond named selectors, boolean/quantifier conditions, CIDR/exists/numeric and basic string modifiers; validate representative production rules and Suricata EVE alert collection across supported engine configurations.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
-4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
+4. The authorized private-lab scope, offline schedule planner, reviewed ATT&CK mappings and synthetic regression gate are implemented. Actual target simulation remains blocked until a disposable, explicitly authorized lab and separately reviewed harness are available.
 5. Validate on supported Kali/Linux and Windows environments.
 
 Phase 4 is not complete. Rule deployment is available only through the guarded paths above; live engine loading and candidate detection accuracy still need environment-specific verification. Malware sample execution remains disabled until disposable-host isolation is independently verified; do not enable it on an everyday workstation.

@@ -57,7 +57,9 @@ def _sigma_condition(rule: dict[str, Any]) -> tuple[Any, dict[str, dict[str, Any
     if not selectors or len(selectors) > 16:
         raise SemanticValidationError("Sigma requires between 1 and 16 selector mappings.")
     for name, selector in selectors.items():
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+        if (not isinstance(name, str)
+                or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+                or name.casefold() in {"and", "or", "not"}):
             raise SemanticValidationError("Invalid Sigma selector name.")
         if not isinstance(selector, dict) or not selector:
             raise SemanticValidationError("Sigma selectors must be non-empty mappings.")

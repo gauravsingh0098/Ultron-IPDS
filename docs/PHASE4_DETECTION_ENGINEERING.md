@@ -62,7 +62,7 @@ AI-generated rules are never deployed directly from model output. By default, de
 ## Remaining Phase 4 gates
 
 1. The reusable candidate workflow now has an automated harmless YARA self-test on relevant pushes. The operator-facing workflow_dispatch path still needs owner-submitted representative Sigma, YARA and Suricata candidates and manual artifact-download verification.
-2. Expand the current candidate semantic regression harness beyond its supported Sigma subset, validate representative rules and edge cases, and independently verify Suricata EVE alert collection across supported engine configurations.
+2. Expand the current restricted Sigma evaluator beyond named selector mappings and boolean `and/or/not` conditions; validate representative production rules and edge cases, and independently verify Suricata EVE alert collection across supported engine configurations.
 3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
 4. Add authorized lab-target scope, simulation scheduling, MITRE coverage mapping and regression gates.
 5. Validate on supported Kali/Linux and Windows environments.
@@ -107,6 +107,13 @@ version and SHA-256. A revised or rolled-back candidate must be revalidated.
 A passing report is specific to the supplied fixtures; it is not proof of broad
 detection accuracy. Use synthetic fixtures only, never malware samples or live
 customer evidence.
+
+The current Sigma semantic evaluator supports multiple named selector mappings,
+boolean `and`, `or`, and `not` with parentheses, scalar/list comparisons,
+case-insensitive string matching, and `endswith`, `startswith`, `contains`,
+and optional `all` value matching. Wildcards, field references, condition
+quantifiers, modifiers outside this subset, YAML aliases/tags/merge keys and
+duplicate YAML mapping keys are rejected rather than approximated.
 
 ## Native validation boundary
 

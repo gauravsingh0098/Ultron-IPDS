@@ -9,6 +9,7 @@ import argparse
 import json
 import sys
 import threading
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -48,11 +49,13 @@ def main(argv=None) -> int:
 
     brain = None
     worker = None
+    policy_directory = tempfile.TemporaryDirectory(prefix="ultron-aws-policy-")
     try:
         connector = AWSCloudTrailConnector.from_default_credentials(
             region_name=args.region, profile_name=args.profile
         )
-        brain = AltronBrain(policy=AltronPolicy())
+        policy = AltronPolicy(str(Path(policy_directory.name) / "policy.json"))
+        brain = AltronBrain(policy=policy)
         worker = AWSCloudTrailPollingWorker(
             connector, brain,
             interval_seconds=args.interval_seconds,
@@ -86,6 +89,7 @@ def main(argv=None) -> int:
             worker.stop(timeout_seconds=10)
         if brain is not None:
             brain.close()
+        policy_directory.cleanup()
 
 
 if __name__ == "__main__":

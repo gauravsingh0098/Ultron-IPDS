@@ -82,7 +82,7 @@ class AWSReadinessTests(unittest.TestCase):
         self.assertTrue(all(item["status"] == "accessible" for item in report["services"].values()))
         self.assertTrue(report["read_only"])
         self.assertFalse(report["services_enabled_or_modified"])
-        self.assertFalse(report["findings_downloaded"])
+        self.assertFalse(report["findings_persisted_or_emitted"])
         self.assertEqual(report["max_results_per_service_probe"], 1)
 
         cloudtrail_call = clients["cloudtrail"].calls[0][1]

@@ -11,6 +11,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import stat
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,18 +42,24 @@ def _address(value: Any, field: str) -> str:
         raise ValueError(f"EVE {field} is not a valid IP address.") from None
 
 
+def _strict_int(value: Any, field: str, low: int, high: int) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"EVE {field} is invalid.")
+    if isinstance(value, int):
+        result = value
+    elif isinstance(value, str) and re.fullmatch(r"[0-9]{1,10}", value.strip()):
+        result = int(value.strip())
+    else:
+        raise ValueError(f"EVE {field} is invalid.")
+    if not low <= result <= high:
+        raise ValueError(f"EVE {field} is outside the supported range.")
+    return result
+
+
 def _port(value: Any, field: str) -> int | None:
     if value in (None, ""):
         return None
-    if isinstance(value, bool):
-        raise ValueError(f"EVE {field} is invalid.")
-    try:
-        result = int(value)
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError(f"EVE {field} is invalid.") from None
-    if not 1 <= result <= 65535:
-        raise ValueError(f"EVE {field} is outside the valid port range.")
-    return result
+    return _strict_int(value, field, 1, 65535)
 
 
 class SuricataEVEAdapter:
@@ -104,18 +111,10 @@ class SuricataEVEAdapter:
                 observed_at = _timestamp(record.get("timestamp"))
                 source_ip = _address(record.get("src_ip"), "src_ip")
                 destination_ip = _address(record.get("dest_ip"), "dest_ip")
-                signature_id = alert.get("signature_id")
-                if isinstance(signature_id, bool):
-                    raise ValueError("EVE signature ID is invalid.")
-                signature_id = int(signature_id)
-                if not 1 <= signature_id <= 2_147_483_647:
-                    raise ValueError("EVE signature ID is outside the supported range.")
-                severity = alert.get("severity", 2)
-                if isinstance(severity, bool):
-                    raise ValueError("EVE alert severity is invalid.")
-                severity = int(severity)
-                if not 1 <= severity <= 3:
-                    raise ValueError("EVE alert severity must be between 1 and 3.")
+                signature_id = _strict_int(
+                    alert.get("signature_id"), "signature_id", 1, 2_147_483_647
+                )
+                severity = _strict_int(alert.get("severity", 2), "severity", 1, 3)
                 source_port = _port(record.get("src_port"), "src_port")
                 destination_port = _port(record.get("dest_port"), "dest_port")
             except (TypeError, ValueError, OverflowError):

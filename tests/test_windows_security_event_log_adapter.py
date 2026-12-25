@@ -134,6 +134,7 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
 
     def test_optional_system_channel_denial_is_reported_without_losing_security_events(self):
         security_record = event_record(4624, self.inserts(4624), 800, self.now)
+        reads = {"Security": 0}
 
         class FakeWin32EventLog:
             EVENTLOG_BACKWARDS_READ = 1
@@ -147,7 +148,10 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
 
             @staticmethod
             def ReadEventLog(handle, _flags, _offset):
-                return [security_record] if handle == "Security" else []
+                if handle == "Security" and reads["Security"] == 0:
+                    reads["Security"] += 1
+                    return [security_record]
+                return []
 
             @staticmethod
             def CloseEventLog(_handle):

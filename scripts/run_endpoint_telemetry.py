@@ -120,7 +120,7 @@ def main(argv=None) -> int:
         if args.once:
             print(json.dumps(safe_summary(adapter.collect()), sort_keys=True))
             return 0
-        return 0 if _run_with_existing_runtime(adapter, brain, args.interval, stop_event) else 1
+        return 0 if _run_with_existing_runtime(adapter, args.interval, stop_event) else 1
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"ULTRON endpoint service could not start: {type(exc).__name__}", file=sys.stderr)
         return 2
@@ -129,7 +129,7 @@ def main(argv=None) -> int:
             brain.close()
 
 
-def _run_with_existing_runtime(adapter, brain, interval_seconds, stop_event):
+def _run_with_existing_runtime(adapter, interval_seconds, stop_event):
     from altron.telemetry_adapters import EndpointTelemetryWorker
     worker = EndpointTelemetryWorker(adapter, interval_seconds=interval_seconds)
     last_cycles = 0

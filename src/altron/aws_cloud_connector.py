@@ -40,12 +40,21 @@ class AWSCloudTrailConnector:
         """Create a boto3 client using its standard credential chain."""
         try:
             import boto3
+            from botocore.config import Config
         except ImportError as exc:
             raise RuntimeError(
                 "AWS API collection requires boto3; install boto3>=1.34."
             ) from exc
         session = boto3.Session(profile_name=profile_name, region_name=region_name)
-        return cls(session.client("cloudtrail"), max_pages=max_pages)
+        request_config = Config(
+            connect_timeout=5,
+            read_timeout=15,
+            retries={"total_max_attempts": 1, "mode": "standard"},
+        )
+        return cls(
+            session.client("cloudtrail", config=request_config),
+            max_pages=max_pages,
+        )
 
     @staticmethod
     def _validate_window(start_time: datetime, end_time: datetime) -> tuple[datetime, datetime]:
@@ -260,7 +269,7 @@ class AWSCloudTrailPollingWorker:
             self._thread.start()
         return self.status()
 
-    def stop(self, timeout_seconds: int = 10) -> dict:
+    def stop(self, timeout_seconds: int = 25) -> dict:
         if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int)
                 or not 0 <= timeout_seconds <= 30):
             raise ValueError("timeout_seconds must be between 0 and 30.")

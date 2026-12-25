@@ -131,8 +131,8 @@ provider records and credentials are not persisted.
 ## Read-only AWS readiness preflight
 
 Before collecting findings, an operator can verify the standard credential
-chain and the four read-only service permissions without downloading findings
-or changing AWS configuration:
+chain and the four read-only service permissions without persisting or emitting
+finding content or changing AWS configuration:
 
 ```bash
 python scripts/check_aws_readiness.py --region ap-south-1 --profile security-readonly

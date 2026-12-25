@@ -26,7 +26,7 @@ class LabSimulationPlannerTests(unittest.TestCase):
             scheduled_at=self.now + timedelta(minutes=2),
             duration_minutes=10,
         )
-        self.assertEqual(plan["suite_id"], "ultron-behaviour-regression-v2")
+        self.assertEqual(plan["suite_id"], "ultron-behaviour-regression-v3")
         self.assertEqual(plan["execution_mode"], "offline_fixture_only")
         self.assertFalse(plan["execution_supported"])
         self.assertFalse(plan["live_target_contacted"])
@@ -38,7 +38,7 @@ class LabSimulationPlannerTests(unittest.TestCase):
         self.clock_value[0] += timedelta(minutes=2)
         report = self.planner.run_offline_regression_gate(plan)
         self.assertTrue(report["passed"])
-        self.assertEqual(report["scenario_count"], 22)
+        self.assertEqual(report["scenario_count"], 24)
         self.assertFalse(report["live_target_contacted"])
         self.assertFalse(report["network_actions_performed"])
 

@@ -126,7 +126,7 @@ The fixture document is format-specific:
 
 The CLI accepts at most a 1 MiB JSON fixture document and does not store fixture
 contents. The registry stores only the bounded report, actor, timestamp, candidate
-version and SHA-256. A revised or rolled-back candidate must be revalidated.
+version, candidate SHA-256 and deterministic fixture-set SHA-256. A revised or rolled-back candidate must be revalidated.
 A passing report is specific to the supplied fixtures; it is not proof of broad
 detection accuracy. Use synthetic fixtures only, never malware samples or live
 customer evidence.

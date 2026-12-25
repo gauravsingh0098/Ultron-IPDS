@@ -291,8 +291,8 @@ class AWSInspectorConnector:
         filters = {
             "findingType": [{"comparison": "EQUALS", "value": "PACKAGE_VULNERABILITY"}],
             "updatedAt": [{
-                "startInclusive": int(start.timestamp()),
-                "endInclusive": int(end.timestamp()),
+                "startInclusive": start,
+                "endInclusive": end,
             }],
         }
         events = []

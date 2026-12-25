@@ -135,8 +135,13 @@ class ProviderAuditExportAdapter:
             else:
                 continue
 
+            stable_source_id = record.get("eventID") or record.get("eventId")
+            if not isinstance(stable_source_id, str) or not stable_source_id.strip():
+                stable_source_id = hashlib.sha256(
+                    json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()
             events.append({
-                "event_id": _event_id("aws", index, name, identity_ref, observed),
+                "event_id": _event_id("aws", stable_source_id, name, identity_ref, observed),
                 "event_type": event_type,
                 "observed_at": observed,
                 "host_id": "aws-cloudtrail-export",

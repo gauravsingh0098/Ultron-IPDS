@@ -33,6 +33,7 @@
       '    <button type="button" data-target="soc-engineering">Rule Engineering</button>',
       '    <button type="button" data-target="soc-honeypot">Honeypot</button>',
       '    <button type="button" data-target="soc-redteam">Red-Team Planning</button>',
+      '    <button type="button" data-target="soc-approvals">Approvals</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
       '  <div class="soc-analyst">AI-IPDS · SOC</div>',
@@ -119,6 +120,13 @@
       '      <div class="soc-redteam-grid"><article><span class="soc-module-label">CONFIGURED SCOPE ENTRIES</span><strong id="soc-redteam-scope-count">Not reported</strong><p>Count supplied by backend policy status.</p></article><article><span class="soc-module-label">DASHBOARD AVAILABILITY</span><strong>PLANNING VIEW ONLY</strong><p>The current dashboard bridge does not expose a red-team assessment execution action. This panel displays scope status only and cannot launch assessments.</p></article></div>',
       '    </div>',
       '  </section>',
+      '  <section id="soc-approvals" class="soc-intelligence-panel" aria-label="Operator approval queue">',
+      '    <div class="soc-panel soc-approval-workflow">',
+      '      <div class="soc-panel-head"><h2>OPERATOR APPROVAL QUEUE</h2><small>EXPLICIT HUMAN DECISION REQUIRED</small><button type="button" id="soc-approval-refresh">Refresh approvals</button></div>',
+      '      <div id="soc-approval-list" aria-live="polite"><p class="altron-empty">Loading pending approvals from backend…</p></div>',
+      '      <p class="soc-intelligence-note">Approving a request executes only the backend-validated action shown on that request. Rejecting records the operator decision. Expired or previously processed requests are rejected by the backend.</p>',
+      '    </div>',
+      '  </section>',
       '  <section id="soc-intelligence" class="soc-intelligence-panel" aria-label="Evidence and learning review">',
       '    <div class="soc-panel soc-intelligence-workflow">',
       '      <div class="soc-panel-head"><h2>OPERATOR EVIDENCE &amp; LEARNING REVIEW</h2><small>HUMAN CONTROLLED</small></div>',
@@ -186,7 +194,9 @@
       '        </section>',
       '        <section><h3>SUPPORTED DETECTION FAMILIES</h3>',
       '          <ul><li>Identity password-spray patterns</li><li>Remote administration and lateral-movement signals</li><li>Ransomware-like file-operation bursts (metadata only)</li><li>Large egress to a new destination and host baseline deviations</li><li>Office-to-script process chains</li><li>Sensitive cloud audit actions</li><li>Insider sensitive-data access bursts</li><li>Vulnerability exposure prioritization</li><li>Security-posture regressions</li></ul>',
-      '          <button type="button" id="soc-endpoint-collect">Collect endpoint telemetry</button>',
+      '          <div class="soc-endpoint-monitor-controls"><button type="button" id="soc-endpoint-monitor-start">Start read-only monitoring</button><button type="button" id="soc-endpoint-monitor-stop" disabled>Stop monitoring</button><button type="button" id="soc-endpoint-monitor-refresh">Refresh monitor status</button></div>',
+      '          <p id="soc-endpoint-monitor-status" role="status" aria-live="polite">Endpoint monitoring status has not been received.</p>',
+      '          <button type="button" id="soc-endpoint-collect">Collect endpoint telemetry once</button>',
       '          <label>Configured integrity paths (one relative path per line)<textarea id="soc-integrity-paths" rows="3" placeholder="etc/important.conf"></textarea></label>',
       '          <button type="button" id="soc-integrity-scan">Scan configured integrity paths</button>',
       '          <pre id="soc-endpoint-result" aria-live="polite">Endpoint telemetry has not been collected in this session.</pre>',
@@ -386,6 +396,73 @@
     if (stopButton) stopButton.disabled = !active;
     const scopeNode = byId("soc-redteam-scope-count");
     if (scopeNode) scopeNode.textContent = Number.isInteger(Number(statusData.redteam_scope_count)) ? String(statusData.redteam_scope_count) : "Not reported";
+    const monitor = statusData.endpoint_monitoring || {};
+    const monitorStatus = byId("soc-endpoint-monitor-status");
+    if (monitorStatus) monitorStatus.textContent = monitor.running === true
+      ? "RUNNING · read-only polling · " + String(monitor.cycles ?? 0) + " completed cycles · " + String(monitor.failures ?? 0) + " failures"
+      : (monitor.running === false ? "STOPPED · read-only monitoring is inactive" : "WAITING FOR BACKEND MONITOR STATUS");
+    const monitorStart = byId("soc-endpoint-monitor-start");
+    const monitorStop = byId("soc-endpoint-monitor-stop");
+    if (monitorStart) monitorStart.disabled = monitor.running === true;
+    if (monitorStop) monitorStop.disabled = monitor.running !== true;
+  }
+  function renderApprovals() {
+    const host = byId("soc-approval-list");
+    if (!host) return;
+    const approvals = Array.isArray(window.SOC?.state?.approvals) ? window.SOC.state.approvals : [];
+    host.replaceChildren();
+    if (!approvals.length) {
+      const empty = document.createElement("p");
+      empty.className = "altron-empty";
+      empty.textContent = "No pending operator approvals.";
+      host.appendChild(empty);
+      return;
+    }
+    for (const item of approvals) {
+      const card = document.createElement("article");
+      card.className = "soc-approval-card";
+      const title = document.createElement("strong");
+      title.textContent = String(item.action || "DEFENSIVE ACTION") + " · " + String(item.target_ip || "target unavailable");
+      const detail = document.createElement("p");
+      detail.textContent = "Incident " + String(item.incident_id || "unknown") + " · " + String(item.duration_seconds ?? "—") + " seconds · requested by " + String(item.requested_by || "unknown");
+      const reason = document.createElement("p");
+      reason.textContent = "Reason: " + String(item.reason || "No reason supplied");
+      const expiry = document.createElement("small");
+      const expiryTime = Number(item.expires_at);
+      expiry.textContent = Number.isFinite(expiryTime) ? "Expires: " + new Date(expiryTime * 1000).toLocaleString() : "Expiry not supplied";
+      const actions = document.createElement("div");
+      actions.className = "soc-inline-actions";
+      const approve = document.createElement("button");
+      approve.type = "button";
+      approve.textContent = "Approve & execute";
+      approve.dataset.approvalAction = "approve";
+      approve.dataset.approvalId = String(item.approval_id || "");
+      const reject = document.createElement("button");
+      reject.type = "button";
+      reject.textContent = "Reject";
+      reject.dataset.approvalAction = "reject";
+      reject.dataset.approvalId = String(item.approval_id || "");
+      actions.append(approve, reject);
+      card.append(title, detail, reason, expiry, actions);
+      host.appendChild(card);
+    }
+  }
+  function bindApprovalWorkspace() {
+    byId("soc-approval-refresh")?.addEventListener("click", () => {
+      window.altronSendCommand?.({action:"list_approvals"});
+    });
+    byId("soc-approval-list")?.addEventListener("click", event => {
+      const button = event.target.closest("[data-approval-action]");
+      if (!button || !button.dataset.approvalId) return;
+      const id = button.dataset.approvalId;
+      if (button.dataset.approvalAction === "approve") {
+        if (!window.confirm("Approve and execute this backend-validated defensive action for " + button.closest(".soc-approval-card")?.querySelector("strong")?.textContent + "?")) return;
+        window.altronSendCommand?.({action:"approve_action",approval_id:id,actor:"operator"});
+      } else if (button.dataset.approvalAction === "reject") {
+        if (!window.confirm("Reject this pending defensive action request?")) return;
+        window.altronSendCommand?.({action:"reject_action",approval_id:id,actor:"operator",reason:"Rejected by operator in ULTRON dashboard"});
+      }
+    });
   }
   function bindHoneypotWorkspace() {
     const message = byId("soc-honeypot-message");
@@ -516,6 +593,22 @@
 
   function bindDetectionWorkspace() {
     const send = command => window.altronSendCommand(command);
+    byId("soc-endpoint-monitor-start")?.addEventListener("click", () => {
+      if (window.SOC?.state?.ultronStatus?.enabled !== true) {
+        const output = byId("soc-endpoint-monitor-status");
+        if (output) output.textContent = "Enable ULTRON before starting endpoint monitoring.";
+        return;
+      }
+      send({action:"start_endpoint_monitoring"});
+      const output = byId("soc-endpoint-monitor-status");
+      if (output) output.textContent = "Start request submitted; waiting for backend monitor status.";
+    });
+    byId("soc-endpoint-monitor-stop")?.addEventListener("click", () => {
+      send({action:"stop_endpoint_monitoring"});
+      const output = byId("soc-endpoint-monitor-status");
+      if (output) output.textContent = "Stop request submitted; waiting for backend monitor status.";
+    });
+    byId("soc-endpoint-monitor-refresh")?.addEventListener("click", () => send({action:"endpoint_monitoring_status"}));
     byId("soc-endpoint-collect")?.addEventListener("click", () => {
       const output = byId("soc-endpoint-result");
       if (output) output.textContent = "Collecting bounded read-only endpoint metadata…";
@@ -750,14 +843,16 @@
     bindDetectionWorkspace();
     bindDetectionEngineeringWorkspace();
     bindHoneypotWorkspace();
+    bindApprovalWorkspace();
     const docs = byId("soc-docs-slot");
     if (docs) docs.textContent = "Operational documentation is maintained in docs/SOC_OPERATIONS_PLAYBOOK.md.";
     if (window.SOC?.on) {
       window.SOC.on("ultron", updateStatusReadouts);
       window.SOC.on("tasks", updateStatusReadouts);
-      window.SOC.on("approvals", updateStatusReadouts);
+      window.SOC.on("approvals", () => { updateStatusReadouts(); renderApprovals(); });
     }
     updateStatusReadouts();
+    renderApprovals();
     window._altron_pending_command = JSON.stringify({action:"list_approvals"});
   }
   if (document.readyState === "loading") {

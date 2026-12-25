@@ -566,7 +566,7 @@ class WindowsSecurityEventLogAdapter:
                         "event_type": "process",
                         "observed_at": observed.isoformat(),
                         "host_id": pseudonymous_host,
-                        "source": "windows_security_log",
+                        "source": "windows_system_log",
                         "source_type": "endpoint",
                         "parse_quality": 90,
                         "process_name": "service",

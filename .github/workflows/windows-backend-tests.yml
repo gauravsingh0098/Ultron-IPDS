@@ -23,6 +23,8 @@ on:
       - "tests/test_suricata_eve.py"
       - "tests/test_semantic_rule_validation.py"
       - "tests/test_detection_regression.py"
+      - "tests/test_detection_regression_cli.py"
+      - "tests/test_simulation_planner.py"
       - "requirements-lock.txt"
       - ".github/workflows/windows-backend-tests.yml"
   pull_request:
@@ -46,6 +48,8 @@ on:
       - "tests/test_suricata_eve.py"
       - "tests/test_semantic_rule_validation.py"
       - "tests/test_detection_regression.py"
+      - "tests/test_detection_regression_cli.py"
+      - "tests/test_simulation_planner.py"
       - "requirements-lock.txt"
       - ".github/workflows/windows-backend-tests.yml"
 
@@ -87,3 +91,5 @@ jobs:
           python -m unittest discover -s tests -p "test_suricata_eve.py" -v
           python -m unittest discover -s tests -p "test_semantic_rule_validation.py" -v
           python -m unittest discover -s tests -p "test_detection_regression.py" -v
+          python -m unittest discover -s tests -p "test_detection_regression_cli.py" -v
+          python -m unittest discover -s tests -p "test_simulation_planner.py" -v

@@ -15,12 +15,20 @@ COVERAGE = {
     "ULTRON.IDENTITY.PASSWORD_SPRAY": {
         "domain": "Credential Access",
         "techniques": ["T1110.003"],
-        "mapping_status": "suggested_unverified",
+        "mapping_status": "analyst_reviewed",
+        "technique_names": ["Password Spraying"],
+        "mapping_rationale": "Repeated authentication failures across multiple identities match the ATT&CK password-spraying behaviour; this remains a behavioural heuristic, not proof of an adversary action.",
+        "source_url": "https://attack.mitre.org/techniques/T1110/003/",
+        "reviewed_on": "2026-12-25",
     },
     "ULTRON.LATERAL.REMOTE_ADMIN_ACTIVITY": {
         "domain": "Lateral Movement",
         "techniques": ["T1021"],
-        "mapping_status": "suggested_unverified",
+        "mapping_status": "analyst_reviewed",
+        "technique_names": ["Remote Services"],
+        "mapping_rationale": "The rule correlates remote administrative network activity with a subsequent remote logon; the parent technique is used because the normalized port metadata does not reliably identify one remote-service sub-technique.",
+        "source_url": "https://attack.mitre.org/techniques/T1021/",
+        "reviewed_on": "2026-12-25",
     },
     "ULTRON.RANSOMWARE.FILE_ACTIVITY_BURST": {
         "domain": "Impact",
@@ -41,6 +49,10 @@ COVERAGE = {
         "domain": "Execution",
         "techniques": ["T1059.001"],
         "mapping_status": "suggested_unverified",
+        "technique_names": ["Command and Scripting Interpreter"],
+        "mapping_rationale": "Office-to-interpreter process relationships align broadly with command/scripting execution, but the detector groups multiple interpreters and does not support a single sub-technique attribution.",
+        "source_url": "https://attack.mitre.org/techniques/T1059/",
+        "reviewed_on": "2026-12-25",
     },
     "ULTRON.CLOUD.SENSITIVE_AUDIT_ACTION": {
         "domain": "Privilege Escalation",

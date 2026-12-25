@@ -28,6 +28,22 @@
 - Provider/model, rationale, suggested IDs and hashes of request/context are audited. Raw context and API credentials are not persisted.
 - Explicit NVIDIA failures stop; automatic mode can fall back to local Ollama. NVIDIA NIM receives bounded request/context at a hosted provider; use local Ollama when evidence must remain local.
 
+## Candidate integrity and review controls
+
+Candidate validation records are bound to the SHA-256 digest of the exact
+immutable candidate version. Structural and native validation reject a
+candidate that changes while validation is running. Reviewer decisions recheck
+the version and validation digest inside the database transaction, preventing
+stale validation results from authorizing a revised candidate. Reviewers may
+reject an unvalidated draft; export/deployment approval still requires matching
+successful native validation. Revisions and rollbacks always create a new
+version and clear prior validation.
+
+YARA and Suricata semantic fixture scans require
+`ULTRON_NATIVE_VALIDATION_DISPOSABLE=1`. This environment flag is an explicit
+operator assertion that the process is running on a disposable worker; it is
+not itself an OS sandbox or proof of host isolation.
+
 ## Safety and limitations
 
 AI-generated rules are never deployed directly from model output. By default, deployment is disabled and a reviewer must choose “Approve & deploy” after native validation. An explicitly enabled auto-deploy policy can skip per-rule approval only for the current AI-generated version after native validation; it remains off by default and should be restricted to controlled rules environments. Sigma/YARA are published into the configured managed directory for the consuming engine or pipeline to load; this is not proof that a downstream engine has loaded them. Suricata reload is separately opt-in and requires an operator-configured control socket. Failed reload restores the previous rule file. Deployment rollback checks the current file hash before restoring a backup. Structural lint is not native validation. Semantic fixture checks cover only the explicitly supported Sigma subset and the YARA/Suricata native engines available on the disposable CI worker; they do not yet gate candidate-registry approvals and do not establish broad real-world detection efficacy.

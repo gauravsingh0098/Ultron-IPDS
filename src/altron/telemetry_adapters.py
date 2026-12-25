@@ -398,11 +398,11 @@ class LinuxAuditLogAdapter:
 
 
 class WindowsSecurityEventLogAdapter:
-    """Bounded, read-only parser for Windows Security logon events.
+    """Bounded, read-only parser for Windows Security logon and process events.
 
-    Uses the built-in Windows Event Log API through optional pywin32. Only
-    Event IDs 4624/4625 are normalized; usernames and host names are
-    pseudonymized and raw event records are never retained.
+    Uses the built-in Windows Event Log API through optional pywin32. Event
+    IDs 4624/4625 and 4688 are normalized; identity fields are pseudonymized
+    and raw event records, command lines and account names are never retained.
     """
 
     MAX_RECORDS = 500
@@ -488,9 +488,42 @@ class WindowsSecurityEventLogAdapter:
         for record in list(records or [])[:self.MAX_RECORDS]:
             try:
                 event_id = int(record.EventID) & 0xFFFF
+                inserts = getattr(record, "StringInserts", None) or ()
+                if event_id == 4688:
+                    observed = self._timestamp(getattr(record, "TimeGenerated", None))
+                    if observed is None:
+                        skipped += 1
+                        continue
+                    age = (now - observed).total_seconds()
+                    if age > self.MAX_EVENT_AGE_SECONDS or age < -60 or len(inserts) < 14:
+                        skipped += 1
+                        continue
+                    process_path = self._field(inserts, 5).replace("/", "\\\\")
+                    parent_path = self._field(inserts, 13).replace("/", "\\\\")
+                    process_name = process_path.rsplit("\\\\", 1)[-1]
+                    parent_process = parent_path.rsplit("\\\\", 1)[-1]
+                    if not process_name or process_name in {"-", "unknown"}:
+                        skipped += 1
+                        continue
+                    record_number = str(getattr(record, "RecordNumber", "") or "")
+                    fingerprint = hashlib.sha256(
+                        (record_number + ":4688:" + observed.isoformat() + ":" + process_name).encode("utf-8")
+                    ).hexdigest()
+                    events.append({
+                        "event_id": "winevent-proc-" + fingerprint[:24],
+                        "event_type": "process",
+                        "observed_at": observed.isoformat(),
+                        "host_id": pseudonymous_host,
+                        "source": "windows_security_log",
+                        "source_type": "endpoint",
+                        "parse_quality": 90,
+                        "process_name": process_name,
+                        "parent_process": "" if parent_process in {"", "-"} else parent_process,
+                        "action": "process_start",
+                    })
+                    continue
                 if event_id not in {self.SUCCESS_EVENT_ID, self.FAILURE_EVENT_ID}:
                     continue
-                inserts = getattr(record, "StringInserts", None) or ()
                 # Event 4624 and 4625 share the target account and logon type
                 # positions, while the source address is at index 18/19.
                 username = self._field(inserts, 5)

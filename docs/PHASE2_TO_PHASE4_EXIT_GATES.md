@@ -103,11 +103,12 @@ Implemented:
 1. Owner-submitted representative Sigma, YARA and Suricata candidates.
    The harmless synthetic self-test candidates passed and all three artifacts
    were downloaded and inspected; this does not replace owner-rule validation.
-2. Continue extending the restricted Sigma subset (now including nested dotted
-   JSON fields, `cased` and `windash`) and validate representative operational
-   rules. The offline Suricata EVE parser is implemented; verify field coverage
-   and event semantics against real EVE exports from supported engine
-   configurations.
+2. The restricted Sigma semantic subset is implemented with nested dotted
+   JSON fields, selector quantifiers, `cased`, `windash`, CIDR, numeric
+   comparisons and `exists`; unsupported syntax is rejected. Validate
+   representative operational Sigma rules. The offline Suricata EVE parser is
+   implemented; verify field coverage and event semantics against real EVE
+   exports from supported engine configurations.
 3. The runner enforces SHA-256 digest-pinned image references and rootless
    Podman preflight. Verify the selected image's provenance and assess isolation,
    resource limits and escape resistance on a dedicated disposable VM/host. The

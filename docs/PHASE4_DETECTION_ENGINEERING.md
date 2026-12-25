@@ -62,8 +62,8 @@ AI-generated rules are never deployed directly from model output. By default, de
 ## Remaining Phase 4 gates
 
 1. Automated harmless Sigma, YARA and Suricata candidate self-tests pass. The operator-facing workflow_dispatch path still needs owner-submitted representative candidates and manual artifact-download verification.
-2. Extend the restricted Sigma subset and validate representative production rules. A bounded alert-only Suricata EVE JSONL importer is implemented; validate its field coverage and output against real EVE exports from supported Suricata engine configurations.
-3. Complete disposable malware-analysis isolation and real resource/escape assessment. Do not execute samples on an everyday workstation.
+2. Continue extending the intentionally restricted Sigma subset (now including nested dotted JSON fields, `cased` and `windash`) and validate representative production rules. The bounded alert-only Suricata EVE JSONL importer is implemented; validate its field coverage and output against real EVE exports from supported Suricata engine configurations.
+3. The runner already enforces SHA-256 digest-pinned image references and rootless Podman preflight. Remaining: verify the selected image's provenance and assess isolation, resource limits and escape resistance on a dedicated disposable VM/host. Do not execute samples on an everyday workstation.
 4. The authorized private-lab scope, offline schedule planner, reviewed ATT&CK mappings and synthetic regression gate are implemented. Actual target simulation remains blocked until a disposable, explicitly authorized lab and separately reviewed harness are available.
 5. Validate on supported Kali/Linux and Windows environments.
 

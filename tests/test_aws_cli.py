@@ -53,6 +53,15 @@ class FakeSecurityHub:
         }
 
 
+class FakeInspector:
+    def collect(self, **kwargs):
+        return {
+            "pages_read": 1, "accepted": 1, "rejected": 0, "truncated": False,
+            "finding_type": "PACKAGE_VULNERABILITY",
+            "events": [{"event_id": "event-3", "event_type": "vulnerability"}],
+        }
+
+
 class FakeConfig:
     def collect(self):
         return {
@@ -90,12 +99,15 @@ class AWSCommandTests(unittest.TestCase):
         ), patch.object(
             collect_aws_posture.AWSConfigPostureConnector,
             "from_default_credentials", return_value=FakeConfig(),
+        ), patch.object(
+            collect_aws_posture.AWSInspectorConnector,
+            "from_default_credentials", return_value=FakeInspector(),
         ), redirect_stdout(output):
-            result = collect_aws_posture.main(["--region", "ap-south-1"])
+            result = collect_aws_posture.main(["--region", "ap-south-1", "--skip-inspector"])
         self.assertEqual(result, 0)
-        self.assertEqual(len(fake_brain.events), 2)
+        self.assertEqual(len(fake_brain.events), 3)
         report = json.loads(output.getvalue())
-        self.assertEqual(report["normalized_events_submitted"], 2)
+        self.assertEqual(report["normalized_events_submitted"], 3)
         self.assertFalse(report["response_actions_performed"])
         self.assertNotIn("events", report)
         self.assertNotIn("results", report["analysis"])

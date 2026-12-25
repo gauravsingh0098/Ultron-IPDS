@@ -208,9 +208,17 @@ class LabSimulationPlanner:
             raise ValueError("Regression suite identifier does not match.")
         report = run_standard_regression_suite()
         metrics = report.get("rule_metrics", {})
-        passed = bool(metrics) and all(
-            item.get("false_positive") == 0 and item.get("false_negative") == 0
-            for item in metrics.values()
+        passed = (
+            len(metrics) == len(COVERAGE)
+            and report.get("scenario_count") == 20
+            and report.get("scope") == "labelled_fixture_scenarios_only"
+            and all(
+                item.get("true_positive") == 1
+                and item.get("true_negative") == 19
+                and item.get("false_positive") == 0
+                and item.get("false_negative") == 0
+                for item in metrics.values()
+            )
         )
         return {
             "plan_id": plan.get("plan_id", ""),

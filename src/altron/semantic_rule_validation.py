@@ -168,6 +168,11 @@ def _sigma_field_value(event: dict[str, Any], field: str) -> tuple[bool, Any]:
     return True, current
 
 
+WINDASH_TRANSLATION = str.maketrans({
+    "-": "-", "/": "-", "–": "-", "—": "-", "―": "-",
+})
+
+
 def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
     for expression, expected in selection.items():
         if not isinstance(expression, str) or not expression or len(expression) > 128:
@@ -176,17 +181,22 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
         if len(parts) > 3 or not parts[0]:
             raise SemanticValidationError("Unsupported Sigma field modifier.")
         modifiers = parts[1:]
-        allowed = {"endswith", "startswith", "contains", "cidr", "gt", "gte", "lt", "lte", "exists", "all"}
+        allowed = {"endswith", "startswith", "contains", "cidr", "gt", "gte", "lt", "lte", "exists", "all", "windash"}
         if len(set(modifiers)) != len(modifiers) or any(
             modifier not in allowed for modifier in modifiers
         ):
             raise SemanticValidationError("Unsupported Sigma field modifier.")
-        operators = [modifier for modifier in modifiers if modifier != "all"]
+        operators = [modifier for modifier in modifiers if modifier not in {"all", "windash"}]
         if len(operators) > 1:
             raise SemanticValidationError("Only one Sigma field modifier is supported.")
         field = parts[0]
         operator = operators[0] if operators else "equals"
         require_all = "all" in modifiers
+        require_windash = "windash" in modifiers
+        if require_windash and (
+            require_all or operator in {"cidr", "gt", "gte", "lt", "lte"}
+        ):
+            raise SemanticValidationError("Sigma windash cannot be combined with all or non-string modifiers.")
         if any(ch in field for ch in "*?[]") or field.startswith("|"):
             raise SemanticValidationError("Sigma field wildcards and references are unsupported.")
         if operator == "exists":
@@ -222,13 +232,20 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                 finite_numbers = False
             if not finite_numbers:
                 raise SemanticValidationError("Sigma numeric modifiers require finite numbers.")
-        elif operator in {"endswith", "startswith", "contains"}:
+        elif operator in {"endswith", "startswith", "contains"} or require_windash:
             if not all(isinstance(value, str) for value in values):
                 raise SemanticValidationError("Sigma string modifiers require string values.")
         if not isinstance(actual, (str, int, float, bool)):
             return False
+        if require_windash and not isinstance(actual, str):
+            return False
 
         def one(value: Any) -> bool:
+            comparison_actual = actual
+            comparison_value = value
+            if require_windash:
+                comparison_actual = actual.translate(WINDASH_TRANSLATION)
+                comparison_value = value.translate(WINDASH_TRANSLATION)
             if operator == "cidr":
                 if not isinstance(actual, str) or not isinstance(value, str):
                     return False
@@ -249,8 +266,8 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                 if operator == "lt":
                     return actual < value
                 return actual <= value
-            if isinstance(actual, str) and isinstance(value, str):
-                actual_text, expected_text = actual.casefold(), value.casefold()
+            if isinstance(comparison_actual, str) and isinstance(comparison_value, str):
+                actual_text, expected_text = comparison_actual.casefold(), comparison_value.casefold()
                 if operator == "endswith":
                     return actual_text.endswith(expected_text)
                 if operator == "startswith":
@@ -258,7 +275,7 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
                 if operator == "contains":
                     return expected_text in actual_text
                 return operator == "equals" and actual_text == expected_text
-            return operator == "equals" and type(actual) is type(value) and actual == value
+            return operator == "equals" and type(comparison_actual) is type(comparison_value) and comparison_actual == comparison_value
 
         matched = all(one(value) for value in values) if require_all else any(
             one(value) for value in values

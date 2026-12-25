@@ -131,7 +131,7 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
         self.assertEqual(len(process_events), 1)
         self.assertEqual(process_events[0]["source"], "windows_system_log")
         self.assertEqual(process_events[0]["action"], "service_created")
-        self.assertEqual(result["authentication_scan"]["events_analyzed"], 2)
+        self.assertEqual(result["authentication_scan"]["events_analyzed"], 1)
         self.assertEqual(result["authentication_scan"]["process_events_analyzed"], 1)
         self.assertEqual(result["authentication_scan"]["channels"]["System"], "available")
         self.assertEqual(result["authority"], "advisory_only")

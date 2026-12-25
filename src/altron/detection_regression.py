@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from .detection_intelligence import DetectionIntelligence
 
-SUITE_ID = "ultron-behaviour-regression-v1"
+SUITE_ID = "ultron-behaviour-regression-v2"
 
 # Only mappings marked analyst_reviewed have an explicit ATT&CK source and rationale.
 # Suggested mappings remain unverified and must not be presented as confirmed coverage.
@@ -73,6 +73,11 @@ COVERAGE = {
         "domain": "Defensive Posture",
         "techniques": [],
         "mapping_status": "not_an_attack_technique",
+    },
+    "ULTRON.SURICATA.EVE_ALERT": {
+        "domain": "Network Monitoring",
+        "techniques": [],
+        "mapping_status": "no_specific_mapping_assigned",
     },
 }
 
@@ -306,6 +311,28 @@ def build_standard_regression_scenarios() -> list[dict]:
             ],
             _event("posture-neg-stable", "posture", posture_score=80,
                    failed_controls=2, asset_ref="fixture-asset"),
+        ],
+    })
+
+    scenarios.append({
+        "name": "suricata_eve_alert_positive",
+        "expected_rules": ["ULTRON.SURICATA.EVE_ALERT"],
+        "events": [
+            _event("suricata-alert-pos", "network",
+                   source_ip="203.0.113.70", destination_ip="198.51.100.70",
+                   destination_port=443, protocol="https",
+                   alert_signature_id=2018358, alert_severity=1,
+                   source="suricata_eve", source_type="network"),
+        ],
+    })
+    scenarios.append({
+        "name": "suricata_eve_alert_negative",
+        "expected_rules": [],
+        "events": [
+            _event("suricata-alert-neg", "network",
+                   source_ip="203.0.113.71", destination_ip="198.51.100.71",
+                   destination_port=443, protocol="https",
+                   source="ipds_network", source_type="network"),
         ],
     })
     return scenarios

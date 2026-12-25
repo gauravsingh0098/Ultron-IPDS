@@ -14,6 +14,7 @@ from altron import AltronBrain, AltronPolicy
 from altron.aws_posture_connectors import (
     AWSSecurityHubConnector,
     AWSConfigPostureConnector,
+    AWSInspectorConnector,
 )
 
 
@@ -24,10 +25,11 @@ def main(argv=None) -> int:
     parser.add_argument("--lookback-hours", type=int, default=24)
     parser.add_argument("--skip-security-hub", action="store_true")
     parser.add_argument("--skip-config", action="store_true")
+    parser.add_argument("--skip-inspector", action="store_true")
     args = parser.parse_args(argv)
     if not 1 <= args.lookback_hours <= 24 * 90:
         parser.error("--lookback-hours must be between 1 and 2160.")
-    if args.skip_security_hub and args.skip_config:
+    if args.skip_security_hub and args.skip_config and args.skip_inspector:
         parser.error("At least one AWS posture source must be selected.")
 
     brain = None
@@ -73,6 +75,22 @@ def main(argv=None) -> int:
                 events.extend(result["events"])
             except Exception as exc:
                 errors["config"] = type(exc).__name__
+
+        if not args.skip_inspector:
+            try:
+                connector = AWSInspectorConnector.from_default_credentials(
+                    region_name=args.region, profile_name=args.profile
+                )
+                result = connector.collect(start_time=start, end_time=end)
+                summaries["inspector2"] = {
+                    key: result[key] for key in (
+                        "pages_read", "accepted", "rejected", "truncated",
+                        "finding_type",
+                    )
+                }
+                events.extend(result["events"])
+            except Exception as exc:
+                errors["inspector2"] = type(exc).__name__
 
         analysis = brain.analyze_telemetry_batch(events) if events else {
             "accepted": 0, "findings": 0, "rejected": 0,

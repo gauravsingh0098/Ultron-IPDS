@@ -1,0 +1,28 @@
+name: ULTRON candidate workflow self-test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/candidate-rule-validation.yml"
+      - ".github/workflows/candidate-rule-selftest.yml"
+      - "scripts/validate_rule_candidate.py"
+      - "src/altron/native_rule_validation.py"
+      - "tests/test_candidate_validation_cli.py"
+
+permissions:
+  contents: read
+
+jobs:
+  harmless-yara-candidate:
+    name: Exercise candidate workflow with a harmless YARA rule
+    uses: ./.github/workflows/candidate-rule-validation.yml
+    with:
+      rule_format: yara
+      rule_content: |
+        rule ultron_candidate_workflow_selftest {
+          strings:
+            $marker = "ULTRON_CANDIDATE_WORKFLOW_SELFTEST"
+          condition:
+            $marker
+        }

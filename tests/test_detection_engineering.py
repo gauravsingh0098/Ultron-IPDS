@@ -210,6 +210,16 @@ class DetectionEngineeringTests(unittest.TestCase):
             self.registry.review_candidate(
                 item["rule_id"], "approve_deploy", "reviewer", "native only"
             )
+        with self.assertRaisesRegex(ValueError, "fields do not match"):
+            self.registry.validate_candidate_semantics(
+                item["rule_id"],
+                {
+                    "positive_events": [{"Image": r"C:\\Windows\\powershell.exe"}],
+                    "negative_events": [{"Image": r"C:\\Windows\\notepad.exe"}],
+                    "untrusted_extra": "ignored fields are not accepted",
+                },
+                actor="analyst",
+            )
         report = self.registry.validate_candidate_semantics(
             item["rule_id"],
             {
@@ -220,6 +230,7 @@ class DetectionEngineeringTests(unittest.TestCase):
         )
         self.assertTrue(report["valid"], report)
         self.assertEqual(report["candidate_sha256"], item["content_sha256"])
+        self.assertEqual(len(report["fixture_sha256"]), 64)
         self.assertTrue(self.registry.semantic_validation_status(item["rule_id"])["passed"])
         approved = self.registry.review_candidate(
             item["rule_id"], "approve_deploy", "reviewer", "native and semantic checks passed"

@@ -1,0 +1,128 @@
+# ULTRON backend Phase 2–4 exit gates
+
+**Scope:** backend completion only. Do not begin Phase 5 until the Phase 2–4
+code-level gates and the explicitly listed environment-dependent checks have
+been reviewed with the owner.
+
+This document distinguishes implemented code, automated verification and
+real-environment validation. A passing mock or synthetic fixture is not proof
+of a live provider, endpoint, firewall or malware-sandbox capability.
+
+## Phase 2 — Investigation and protection
+
+**Code-level status: delivered; exit gate passed.**
+
+Implemented and covered by the backend suite:
+
+- Persisted incident lifecycle, investigation snapshots and action history.
+- Evidence references, bounded metadata-only investigations, timelines and
+  typed reports.
+- Protected IPv4/IPv6 network enforcement, fail-closed invalid-address
+  handling, protected-asset exclusions and approval-gated response decisions.
+- Firewall adapter ownership markers, bounded commands, rollback and
+  verification logic. CI mocks privileged commands; it does not change the
+  runner's firewall.
+
+**Remaining environment gate:** validate firewall add/remove/rollback and
+protected-network behaviour on controlled, privileged Linux and Windows hosts.
+No firewall command was executed as part of this development pass.
+
+## Phase 3 — Telemetry and detection
+
+**Code-level status: expanded implementation delivered; phase remains open.**
+
+Implemented:
+
+- Normalized, privacy-minimized telemetry and explainable behavioural rules.
+- Source freshness/coverage, endpoint process/socket snapshots, incremental
+  Linux authentication-log parsing and bounded Windows Security Event Log
+  adapter tests.
+- Offline SARIF vulnerability import and labelled positive/negative detection
+  regression fixtures.
+- AWS-only read-only API adapters:
+  - CloudTrail lookup with an opt-in bounded polling worker.
+  - Security Hub CVE-backed findings ingestion.
+  - AWS Config regional rule-compliance posture summaries.
+- Explicit one-shot operator command for Security Hub/Config and an opt-in
+  CloudTrail command. No AWS service is started automatically. boto3 remains
+  optional and is not required by mock-based CI.
+
+**Remaining Phase 3 gates:**
+
+1. Live AWS account, IAM permission, region, service availability, throttling
+   and credential-chain verification. No live AWS account/API call was used.
+2. Native event-driven Linux/Windows EDR sensors and an OS-managed service
+   lifecycle beyond the existing opt-in in-process collectors.
+3. A live vulnerability-scanner connector; Security Hub findings are not a
+   scanner. Additional identity-provider APIs remain out of scope (AWS only
+   was selected for cloud API work).
+4. Real, approved labelled data and measured production false-positive and
+   false-negative rates. Synthetic regression scores are not efficacy claims.
+5. Native Windows Security Event Log and supported Kali/Windows host validation.
+
+## Phase 4 — Detection engineering and continuous validation
+
+**Code-level status: expanded implementation delivered; phase remains open.**
+
+Implemented:
+
+- Versioned SQLite candidate registry for Sigma/YARA/Suricata, structural
+  linting, native parser/compiler validation, reviewer decisions, export-only
+  approval, guarded deployment and rollback-as-a-new-version.
+- Candidate validation/review is bound to the exact content SHA-256 and version.
+  Stale validation cannot authorize revised content. Deployment approval and
+  AI auto-deployment require native validation plus passing semantic
+  positive/negative fixtures for that exact version. AI auto-deployment remains
+  explicitly disabled by default.
+- Operator CLI for candidate semantic fixtures. Fixture contents are not
+  persisted; only bounded reports and digests are recorded.
+- Restricted Sigma semantic evaluator with multiple selectors, boolean
+  `and/or/not`, parentheses, scalar/list matching, and duplicate-YAML-key
+  rejection. Unsupported syntax is rejected, not approximated.
+- YARA and Suricata semantic fixture scans require the explicit disposable
+  worker assertion. Native rule validation is isolated in ephemeral CI.
+- Automated harmless YARA self-test exercises the reusable candidate workflow.
+  Operator-facing workflow_dispatch submissions remain a separate manual
+  verification.
+- Offline lab planning with explicit expiring scopes, private/loopback/ULA and
+  `.test` targets, immutable plans, scope revocation and an offline-only
+  regression gate. It never resolves a target or performs network actions.
+- Three analyst-reviewed ATT&CK mappings with official catalogue references;
+  weaker mappings remain explicitly unverified.
+
+**Remaining Phase 4 gates:**
+
+1. Owner-submitted Sigma, YARA and Suricata workflow_dispatch candidates and
+   manual report/artifact retrieval verification.
+2. Expand the restricted Sigma subset and validate representative operational
+   rules. Independently verify Suricata EVE integration on supported engine
+   configurations.
+3. Review and digest-pin the malware analysis image, then assess isolation and
+   escape resistance on a dedicated disposable VM/host. The sandbox is not
+   enabled or executed on the developer's everyday Kali machine; no malware
+   sample was detonated.
+4. Real lab-target simulations remain disabled. The current planner schedules
+   offline regression checks only; live test execution needs an authorized,
+   isolated lab and a separately reviewed harness.
+5. Real Kali and Windows desktop/host validation, including native permissions
+   and privileged operations.
+
+## Verification evidence
+
+- Linux backend CI includes compilation of `app.py`, `src`, `scripts` and
+  `tests`, plus the full unittest suite.
+- Windows backend CI runs compilation and selected cross-platform adapter,
+  AWS connector, network-policy, firewall-mock and SQLite tests. It does not
+  exercise privileged Windows firewall changes or read live Security Event
+  Logs.
+- Native rule-validation CI installs the native engines in an ephemeral runner
+  and executes parser/compiler/fixture checks.
+- Candidate workflow self-test submits only a harmless synthetic YARA rule and
+  uploads a validation report.
+- All live provider, firewall, EDR and malware-isolation claims remain subject
+  to the environment gates above.
+
+**Phase transition rule:** do not start Phase 5 while any required Phase 2–4
+code-level gate is failing. Once code-level work is green, review the remaining
+environment-dependent gates with the owner and record any intentionally
+deferred item before moving on.

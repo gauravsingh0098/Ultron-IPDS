@@ -1,6 +1,16 @@
 name: ULTRON isolated candidate rule validation
 
 on:
+  workflow_call:
+    inputs:
+      rule_format:
+        description: "Candidate rule format"
+        required: true
+        type: string
+      rule_content:
+        description: "One harmless or operator-supplied candidate rule"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       rule_format:

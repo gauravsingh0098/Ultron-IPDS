@@ -379,6 +379,12 @@ class DetectionIntelligence:
                     "An office application parent was observed launching a script interpreter; command lines and file paths were not collected."
                 ))
 
+        if event["event_type"] == "process" and event.get("action") == "service_created":
+            findings.append(self._finding(
+                "ULTRON.PERSISTENCE.SERVICE_CREATED", "MEDIUM", 62, [event],
+                "The operating system reported a new service installation; validate the software publisher, change record and service authorization. Service names, binary paths and account names were not retained."
+            ))
+
         if event["event_type"] == "cloud_audit" and event.get("action") in {
             "role_granted", "privilege_escalated", "access_policy_changed", "bulk_download"
         }:

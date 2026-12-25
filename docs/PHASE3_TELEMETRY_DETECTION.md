@@ -95,3 +95,21 @@ The fixture evaluator returns TP/FP/FN/TN, precision, recall and false-positive 
 Install the optional SDK with `pip install "boto3>=1.34"`. Prefer IAM roles or short-lived AWS CLI credentials. `AWSCloudTrailPollingWorker` provides explicit start/stop lifecycle, bounded interval/window controls, an overlapping watermark and status summaries. The worker is not automatically started by the desktop application or system boot; an operator explicitly invokes `python scripts/run_aws_cloudtrail.py` with a region/profile. The watermark is in-memory and resets on restart. Separate read-only adapters and `python scripts/collect_aws_posture.py` provide one-shot AWS Security Hub CVE findings, Amazon Inspector2 package-vulnerability findings and AWS Config regional compliance summaries. These collectors are operator-invoked, use bounded pagination, and are not automatically scheduled. Multi-region orchestration, scanner deployment/configuration and live AWS account verification are not included.
 
 Tests use fake CloudTrail clients and synthetic JSON only. They validate pagination bounds, time-window validation, lookup-attribute validation, identity pseudonymization, advisory brain handoff, polling windows, worker start/stop and bounded configuration. Live IAM permissions, credential resolution, service throttling and account event availability still require operator validation in an authorized AWS account. Phase 3 remains in progress.
+
+## Suricata EVE alert import
+
+`src/altron/suricata_eve.py` provides a bounded offline importer for local
+Suricata `eve.json` JSONL exports. It accepts only `event_type=alert` records,
+limits input to 5 MiB, 10,000 lines, 64 KiB per line and 500 normalized events,
+validates IP addresses, ports, timestamps, signature IDs and severity, and
+deduplicates stable alert identities. It discards packet payloads, signature
+text, URLs, DNS/HTTP metadata and all non-alert EVE records. Only source/dest
+IP/port, protocol, signature ID, severity and timestamp enter the normalized
+event contract. The detector emits an advisory `ULTRON.SURICATA.EVE_ALERT`
+finding with severity derived from the Suricata severity value.
+
+Use `python scripts/import_suricata_eve.py /path/to/eve.json` to import a local
+export. The command does not start Suricata or open a network interface; it
+submits normalized events to the existing local brain stores. Parser tests use
+synthetic JSONL and do not verify a live Suricata configuration, EVE output
+version, alert rule quality or sensor delivery completeness.

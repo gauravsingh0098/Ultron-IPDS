@@ -5,7 +5,9 @@ malware samples, deployment, or rule actions are permitted.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
+import math
 import os
 import re
 import shutil

@@ -132,14 +132,35 @@ def main(argv=None) -> int:
 def _run_with_existing_runtime(adapter, brain, interval_seconds, stop_event):
     from altron.telemetry_adapters import EndpointTelemetryWorker
     worker = EndpointTelemetryWorker(adapter, interval_seconds=interval_seconds)
+    last_cycles = 0
+    last_failures = 0
+    worker.start()
     try:
-        worker.start()
         while not stop_event.wait(0.5):
-            pass
+            status = worker.status()
+            if status["cycles"] > last_cycles:
+                last_cycles = status["cycles"]
+                print(json.dumps({
+                    "service": "ultron_endpoint_telemetry",
+                    "event": "collection_completed",
+                    "cycle": last_cycles,
+                    "last_run_at": status["last_run_at"],
+                    "summary": status["last_summary"],
+                    "response_actions_performed": False,
+                }, sort_keys=True), flush=True)
+            if status["failures"] > last_failures:
+                last_failures = status["failures"]
+                print(json.dumps({
+                    "service": "ultron_endpoint_telemetry",
+                    "event": "collection_failed",
+                    "failures": last_failures,
+                    "response_actions_performed": False,
+                }, sort_keys=True), flush=True)
         status = worker.stop(timeout_seconds=10)
         return not status.get("stop_timed_out", False)
     finally:
-        worker.stop(timeout_seconds=10)
+        if worker.status().get("running"):
+            worker.stop(timeout_seconds=10)
 
 
 if __name__ == "__main__":

@@ -150,7 +150,7 @@ class LabSimulationPlanner:
             }
             for rule_id in rules
         }
-        return {
+        plan = {
             "plan_id": str(uuid.uuid4()),
             "scope_id": scope["scope_id"],
             "authorization_reference": scope["authorization_reference"],

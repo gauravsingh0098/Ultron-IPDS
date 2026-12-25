@@ -92,6 +92,29 @@ class WindowsSecurityEventLogAdapterTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_COMMAND_ARGUMENT", str(result))
         self.assertNotIn("private-windows-host", str(result))
 
+    def test_parses_service_install_event_without_retaining_service_details(self):
+        record = event_record(
+            7045,
+            ["SensitiveServiceName", r"C:\\Program Files\\PrivateVendor\\agent.exe",
+             "user mode", "auto start", "CORP\\svc-private"],
+            7045,
+            self.now,
+        )
+        adapter = WindowsSecurityEventLogAdapter(
+            event_reader=lambda: [record], clock=lambda: self.now,
+        )
+        with patch("altron.telemetry_adapters.platform.system", return_value="Windows"):
+            result = adapter.collect(host_id="private-windows-host")
+        self.assertEqual(result["events_parsed"], 1)
+        event = result["events"][0]
+        self.assertEqual(event["event_type"], "process")
+        self.assertEqual(event["action"], "service_created")
+        self.assertEqual(event["process_name"], "service")
+        self.assertNotIn("SensitiveServiceName", str(result))
+        self.assertNotIn("PrivateVendor", str(result))
+        self.assertNotIn("svc-private", str(result))
+        self.assertNotIn("private-windows-host", str(result))
+
     def test_limits_records_and_fails_closed_when_reader_errors(self):
         records = [event_record(4624, self.inserts(4624), index, self.now)
                    for index in range(WindowsSecurityEventLogAdapter.MAX_RECORDS + 20)]

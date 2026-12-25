@@ -78,8 +78,9 @@ Implemented:
 - Operator CLI for candidate semantic fixtures. Fixture contents are not
   persisted; only bounded reports and digests are recorded.
 - Restricted Sigma semantic evaluator with multiple selectors, boolean
-  `and/or/not`, parentheses, scalar/list matching, and duplicate-YAML-key
-  rejection. Unsupported syntax is rejected, not approximated.
+  `and/or/not`, parentheses, `1/N/all of selector*` and `1/all of them`
+  quantifiers, scalar/list matching, and duplicate-YAML-key rejection.
+  Unsupported syntax is rejected, not approximated.
 - YARA and Suricata semantic fixture scans require the explicit disposable
   worker assertion. Native rule validation is isolated in ephemeral CI.
 - Automated harmless Sigma, YARA and Suricata self-tests exercise the reusable candidate workflow.

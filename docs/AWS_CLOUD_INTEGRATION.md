@@ -51,7 +51,9 @@ known-exploited flag. The separate `exploitAvailable` flag is not treated as
 proof that an exploit is known in the wild. Resource identifiers and finding
 ARNs are pseudonymized; raw provider records and account IDs are not retained.
 Inspector and Security Hub findings share a stable resource-plus-CVE event
-identity when both sources report the same asset/CVE pair.
+identity when both sources report the same asset/CVE pair. The one-shot
+collector merges these observations before analysis, preserving the highest
+CVSS score, latest observation time and any known-exploited evidence.
 
 ## AWS Config posture
 

@@ -184,6 +184,23 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
             raise SemanticValidationError("Sigma value list is empty or too large.")
         if not all(isinstance(value, (str, int, float, bool)) for value in values):
             raise SemanticValidationError("Sigma values must be scalar.")
+        if operator == "cidr":
+            if not all(isinstance(value, str) for value in values):
+                raise SemanticValidationError("Sigma CIDR values must be strings.")
+            for value in values:
+                try:
+                    ipaddress.ip_network(value, strict=False)
+                except ValueError as exc:
+                    raise SemanticValidationError("Invalid Sigma CIDR value.") from exc
+        elif operator in {"gt", "gte", "lt", "lte"}:
+            if not all(
+                isinstance(value, (int, float)) and not isinstance(value, bool)
+                and math.isfinite(value) for value in values
+            ):
+                raise SemanticValidationError("Sigma numeric modifiers require finite numbers.")
+        elif operator in {"endswith", "startswith", "contains"}:
+            if not all(isinstance(value, str) for value in values):
+                raise SemanticValidationError("Sigma string modifiers require string values.")
         if not isinstance(actual, (str, int, float, bool)):
             return False
 
@@ -191,10 +208,7 @@ def _sigma_match(selection: dict[str, Any], event: dict[str, Any]) -> bool:
             if operator == "cidr":
                 if not isinstance(actual, str) or not isinstance(value, str):
                     return False
-                try:
-                    network = ipaddress.ip_network(value, strict=False)
-                except ValueError as exc:
-                    raise SemanticValidationError("Invalid Sigma CIDR value.") from exc
+                network = ipaddress.ip_network(value, strict=False)
                 try:
                     address = ipaddress.ip_address(actual)
                 except ValueError:

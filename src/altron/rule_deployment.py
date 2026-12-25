@@ -151,9 +151,6 @@ class RuleDeploymentService:
         settings, configured_root = self._settings()
         candidate = self.registry.get_candidate(rule_id)
         validation = candidate.get("validation") or {}
-        semantic = self.registry.semantic_validation_status(rule_id)
-        if semantic.get("passed") is not True:
-            raise ValueError("Current candidate version must pass semantic positive/negative fixtures before deployment.")
         if automatic:
             if settings.get("rule_auto_deploy_enabled") is not True:
                 raise RuntimeError("Automatic AI rule deployment is disabled in settings.")
@@ -169,6 +166,9 @@ class RuleDeploymentService:
                 or validation.get("native_engine_executed") is not True
                 or validation.get("candidate_sha256") != candidate.get("content_sha256")):
             raise ValueError("Current candidate version must pass native validation before deployment.")
+        semantic = self.registry.semantic_validation_status(rule_id)
+        if semantic.get("passed") is not True:
+            raise ValueError("Current candidate version must pass semantic positive/negative fixtures before deployment.")
         rule_format = candidate.get("format")
         if rule_format not in _EXTENSIONS:
             raise ValueError("Unsupported detection rule format.")

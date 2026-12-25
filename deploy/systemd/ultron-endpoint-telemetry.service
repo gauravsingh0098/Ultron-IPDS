@@ -3,7 +3,7 @@ Description=ULTRON read-only endpoint telemetry collector
 Documentation=https://github.com/gauravsingh0098/Ultron-IPDS/blob/main/docs/PHASE3_TELEMETRY_DETECTION.md
 After=local-fs.target
 ConditionPathIsExecutable=/opt/ultron-ipds/.venv/bin/python
-ConditionPathIsExecutable=/opt/ultron-ipds/scripts/run_endpoint_telemetry.py
+ConditionPathExists=/opt/ultron-ipds/scripts/run_endpoint_telemetry.py
 
 [Service]
 Type=simple

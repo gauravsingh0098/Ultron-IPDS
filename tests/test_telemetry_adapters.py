@@ -1,5 +1,7 @@
 import threading
+import time
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from altron.telemetry_adapters import EndpointTelemetryAdapter, EndpointTelemetryWorker
 
@@ -199,6 +201,64 @@ class EndpointTelemetryWorkerTests(unittest.TestCase):
         self.assertFalse(stopped["kernel_sensor"])
         self.assertFalse(stopped["os_service"])
 
+    def test_worker_reports_freshness_and_marks_success_stale(self):
+        called = threading.Event()
+        now = [datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)]
+
+        class SuccessfulAdapter:
+            def collect(self):
+                called.set()
+                return {
+                    "status": "collected", "platform": "Linux",
+                    "findings": [], "linked_incidents": [], "errors": [],
+                    "authority": "advisory_only",
+                }
+
+        worker = EndpointTelemetryWorker(
+            SuccessfulAdapter(), interval_seconds=5, clock=lambda: now[0]
+        )
+        self.assertEqual(worker.status()["health_state"], "disabled")
+        worker.start()
+        self.assertTrue(called.wait(2))
+        deadline = time.monotonic() + 2
+        while worker.status()["cycles"] < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        healthy = worker.status()
+        self.assertEqual(healthy["health_state"], "healthy")
+        self.assertEqual(healthy["last_success_at"], "2026-12-26T12:00:00+00:00")
+        self.assertEqual(healthy["last_success_age_seconds"], 0)
+        self.assertEqual(healthy["freshness_limit_seconds"], 35)
+
+        now[0] += timedelta(seconds=36)
+        stale = worker.status()
+        self.assertEqual(stale["health_state"], "stale")
+        self.assertEqual(stale["last_success_age_seconds"], 36)
+        worker.stop(timeout_seconds=2)
+
+    def test_worker_marks_repeated_collection_errors_degraded(self):
+        called = threading.Event()
+
+        class FailingAdapter:
+            def collect(self):
+                called.set()
+                raise RuntimeError("private telemetry detail")
+
+        worker = EndpointTelemetryWorker(
+            FailingAdapter(), interval_seconds=5,
+            clock=lambda: datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc),
+        )
+        worker.start()
+        self.assertTrue(called.wait(2))
+        deadline = time.monotonic() + 2
+        while worker.status()["failures"] < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        status = worker.status()
+        self.assertEqual(status["health_state"], "degraded")
+        self.assertEqual(status["consecutive_failures"], 1)
+        self.assertEqual(status["last_error_type"], "RuntimeError")
+        self.assertNotIn("private telemetry detail", str(status))
+        worker.stop(timeout_seconds=2)
+
     def test_worker_reports_failures_without_exposing_exception_details(self):
         called = threading.Event()
 
@@ -212,6 +272,7 @@ class EndpointTelemetryWorkerTests(unittest.TestCase):
         self.assertTrue(called.wait(2))
         status = worker.stop(timeout_seconds=2)
         self.assertEqual(status["failures"], 1)
+        self.assertEqual(status["health_state"], "stopped")
         self.assertNotIn("private telemetry detail", str(status))
 
     def test_worker_rejects_unsafe_poll_intervals(self):

@@ -921,22 +921,33 @@ class EndpointTelemetryWorker:
 
     This is an in-process polling collector, not a kernel sensor or OS service.
     It is disabled until start() is called and never invokes response adapters.
+    Health is based on successful collection time, not merely thread liveness.
     """
 
-    def __init__(self, adapter, interval_seconds=30):
+    def __init__(self, adapter, interval_seconds=30, clock=None):
         if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int):
             raise ValueError("interval_seconds must be an integer.")
         if not 5 <= interval_seconds <= 300:
             raise ValueError("interval_seconds must be between 5 and 300 seconds.")
         self.adapter = adapter
         self.interval_seconds = interval_seconds
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
         self._thread = None
         self._cycles = 0
         self._failures = 0
-        self._last_run_at = ""
+        self._consecutive_failures = 0
+        self._last_attempt_at = ""
+        self._last_success_at = ""
+        self._last_error_type = ""
         self._last_summary = {}
+
+    def _now(self):
+        value = self.clock()
+        if not isinstance(value, datetime) or value.tzinfo is None:
+            raise ValueError("Telemetry worker clock must return a timezone-aware datetime.")
+        return value.astimezone(timezone.utc)
 
     def start(self):
         with self._lock:
@@ -963,14 +974,24 @@ class EndpointTelemetryWorker:
                     "errors": len(result.get("errors", [])),
                     "authority": "advisory_only",
                 }
+                completed_at = self._now().isoformat()
                 with self._lock:
                     self._cycles += 1
-                    self._last_run_at = datetime.now(timezone.utc).isoformat()
+                    self._last_attempt_at = completed_at
+                    self._last_success_at = completed_at
+                    self._consecutive_failures = 0
+                    self._last_error_type = ""
                     self._last_summary = summary
-            except Exception:
+            except Exception as exc:
+                try:
+                    attempted_at = self._now().isoformat()
+                except Exception:
+                    attempted_at = ""
                 with self._lock:
                     self._failures += 1
-                    self._last_run_at = datetime.now(timezone.utc).isoformat()
+                    self._consecutive_failures += 1
+                    self._last_attempt_at = attempted_at
+                    self._last_error_type = type(exc).__name__
                     self._last_summary = {
                         "status": "collection_error",
                         "authority": "advisory_only",
@@ -999,16 +1020,49 @@ class EndpointTelemetryWorker:
     def status(self):
         with self._lock:
             running = bool(self._thread and self._thread.is_alive())
-            return {
-                "running": running,
-                "enabled": running,
-                "mode": "in_process_read_only_polling",
-                "interval_seconds": self.interval_seconds,
-                "cycles": self._cycles,
-                "failures": self._failures,
-                "last_run_at": self._last_run_at,
-                "last_summary": dict(self._last_summary),
-                "response_authority": False,
-                "kernel_sensor": False,
-                "os_service": False,
-            }
+            last_success = self._last_success_at
+            last_attempt = self._last_attempt_at
+            consecutive_failures = self._consecutive_failures
+            failures = self._failures
+            cycles = self._cycles
+            summary = dict(self._last_summary)
+            last_error_type = self._last_error_type
+        age_seconds = None
+        if last_success:
+            try:
+                success_time = datetime.fromisoformat(last_success)
+                age_seconds = max(0, int((self._now() - success_time).total_seconds()))
+            except (TypeError, ValueError, OverflowError):
+                age_seconds = None
+        freshness_limit = max(self.interval_seconds * 2, self.interval_seconds + 30)
+        if not running:
+            health_state = "disabled" if not last_attempt else "stopped"
+        elif not last_attempt:
+            health_state = "starting"
+        elif consecutive_failures:
+            health_state = "degraded"
+        elif age_seconds is None or age_seconds > freshness_limit:
+            health_state = "stale"
+        else:
+            health_state = "healthy"
+        return {
+            "running": running,
+            "enabled": running,
+            "mode": "in_process_read_only_polling",
+            "interval_seconds": self.interval_seconds,
+            "cycles": cycles,
+            "failures": failures,
+            "consecutive_failures": consecutive_failures,
+            "last_run_at": last_attempt,
+            "last_attempt_at": last_attempt,
+            "last_success_at": last_success,
+            "last_success_age_seconds": age_seconds,
+            "freshness_limit_seconds": freshness_limit,
+            "health_state": health_state,
+            "last_error_type": last_error_type,
+            "last_summary": summary,
+            "response_authority": False,
+            "kernel_sensor": False,
+            "os_service": False,
+        }
+}

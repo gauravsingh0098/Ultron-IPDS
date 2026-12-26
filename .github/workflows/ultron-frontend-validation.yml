@@ -3,8 +3,17 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [frontend/ultron-soc-command-center]
+    branches: [main, frontend/ultron-soc-command-center]
 jobs:
+  dashboard-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Validate PyQt, dashboard and backend command contracts
+        run: python -m unittest discover -s tests -p "test_dashboard_contract.py" -v
   javascript:
     runs-on: ubuntu-latest
     steps:

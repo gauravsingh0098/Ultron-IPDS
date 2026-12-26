@@ -398,9 +398,22 @@
     if (scopeNode) scopeNode.textContent = Number.isInteger(Number(statusData.redteam_scope_count)) ? String(statusData.redteam_scope_count) : "Not reported";
     const monitor = statusData.endpoint_monitoring || {};
     const monitorStatus = byId("soc-endpoint-monitor-status");
-    if (monitorStatus) monitorStatus.textContent = monitor.running === true
-      ? "RUNNING · read-only polling · " + String(monitor.cycles ?? 0) + " completed cycles · " + String(monitor.failures ?? 0) + " failures"
-      : (monitor.running === false ? "STOPPED · read-only monitoring is inactive" : "WAITING FOR BACKEND MONITOR STATUS");
+    if (monitorStatus) {
+      const health = String(monitor.health_state || (monitor.running === true ? "starting" : monitor.running === false ? "stopped" : "unknown")).toUpperCase();
+      const lastSuccess = monitor.last_success_at
+        ? new Date(monitor.last_success_at).toLocaleString()
+        : "no successful collection yet";
+      const age = Number.isFinite(Number(monitor.last_success_age_seconds))
+        ? " · last success " + String(monitor.last_success_age_seconds) + "s ago"
+        : "";
+      const detail = " · " + String(monitor.cycles ?? 0) + " successful cycles · " + String(monitor.failures ?? 0) + " failures";
+      monitorStatus.textContent = monitor.running === true
+        ? health + " · read-only polling" + detail + age + " · " + lastSuccess
+        : (monitor.running === false
+          ? health + " · read-only monitoring is inactive" + detail + " · " + lastSuccess
+          : "WAITING FOR BACKEND MONITOR STATUS");
+      monitorStatus.dataset.health = health.toLowerCase();
+    }
     const monitorStart = byId("soc-endpoint-monitor-start");
     const monitorStop = byId("soc-endpoint-monitor-stop");
     if (monitorStart) monitorStart.disabled = monitor.running === true;

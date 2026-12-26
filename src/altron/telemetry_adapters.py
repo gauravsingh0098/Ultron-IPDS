@@ -1065,4 +1065,4 @@ class EndpointTelemetryWorker:
             "kernel_sensor": False,
             "os_service": False,
         }
-}
+

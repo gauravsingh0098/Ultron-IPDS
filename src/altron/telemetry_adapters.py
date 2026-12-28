@@ -1091,11 +1091,20 @@ class EndpointTelemetryWorker:
             except (TypeError, ValueError, OverflowError):
                 age_seconds = None
         freshness_limit = max(self.interval_seconds * 2, self.interval_seconds + 30)
+        source_health = summary.get("source_health")
+        source_states = (
+            [str(item.get("state", "unknown")).lower()
+             for item in source_health.values() if isinstance(item, dict)]
+            if isinstance(source_health, dict) else []
+        )
+        coverage_degraded = any(
+            state in {"unavailable", "degraded", "unknown"} for state in source_states
+        )
         if not running:
             health_state = "disabled" if not last_attempt else "stopped"
         elif not last_attempt:
             health_state = "starting"
-        elif consecutive_failures:
+        elif consecutive_failures or coverage_degraded:
             health_state = "degraded"
         elif age_seconds is None or age_seconds > freshness_limit:
             health_state = "stale"

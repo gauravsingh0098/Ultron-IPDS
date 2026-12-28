@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -133,6 +135,9 @@ class AWSCloudTrailPollingWorkerTests(unittest.TestCase):
         )
         status = worker.status()
         self.assertEqual(status["collections"], 2)
+        self.assertEqual(status["last_success_age_seconds"], 0)
+        self.assertEqual(status["freshness_limit_seconds"], 120)
+        self.assertEqual(status["last_attempt_at"], status["last_success_at"])
         self.assertFalse(status["credentials_persisted"])
         self.assertFalse(status["raw_records_persisted"])
 
@@ -155,6 +160,33 @@ class AWSCloudTrailPollingWorkerTests(unittest.TestCase):
         stopped = worker.stop(timeout_seconds=5)
         self.assertFalse(stopped["running"])
         self.assertFalse(stopped["stop_timed_out"])
+
+    def test_worker_reports_degraded_health_without_leaking_provider_errors(self):
+        attempted = threading.Event()
+
+        class FailingCloudTrail:
+            def lookup_events(self, **kwargs):
+                attempted.set()
+                raise RuntimeError("private AWS account or resource details")
+
+        class Brain:
+            def analyze_telemetry_batch(self, events):
+                return {}
+
+        connector = AWSCloudTrailConnector(FailingCloudTrail())
+        worker = AWSCloudTrailPollingWorker(connector, Brain(), interval_seconds=60)
+        worker.start()
+        self.assertTrue(attempted.wait(2))
+        deadline = time.monotonic() + 2
+        while worker.status()["failures"] < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        status = worker.status()
+        self.assertTrue(status["running"])
+        self.assertEqual(status["health_state"], "degraded")
+        self.assertEqual(status["consecutive_failures"], 1)
+        self.assertEqual(status["last_error_type"], "RuntimeError")
+        self.assertNotIn("private AWS account or resource details", str(status))
+        worker.stop(timeout_seconds=2)
 
     def test_worker_rejects_unbounded_intervals_and_lookbacks(self):
         connector = AWSCloudTrailConnector(FakeCloudTrail([]))

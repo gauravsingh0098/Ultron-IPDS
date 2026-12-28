@@ -94,9 +94,9 @@ class LinuxAuthLogAdapter:
                     first_newline = complete.find(bytes([10]))
                     complete = complete[first_newline + 1:] if first_newline >= 0 else b""
                 self._cursors[key] = (info.st_ino, start + consumed)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError):
             return {"available": False, "events": [], "lines_read": 0,
-                    "reason": str(exc)[:160]}
+                    "reason": "Authentication log could not be read safely."}
 
         lines = complete.splitlines()[-self.MAX_LINES:]
         events = []
@@ -749,11 +749,22 @@ class EndpointTelemetryAdapter:
         source = ("windows_endpoint" if platform_id == "windows" else
                   "linux_endpoint" if platform_id == "linux" else "unknown")
         host_id = str(self.host_name() or "unknown")[:128]
-        process_scan = self.endpoint_intel.scan_processes(self.MAX_PROCESS_EVENTS)
+        try:
+            process_scan = self.endpoint_intel.scan_processes(self.MAX_PROCESS_EVENTS)
+            if not isinstance(process_scan, dict):
+                raise TypeError("process collector returned an invalid result")
+        except Exception as exc:
+            process_scan = {
+                "snapshot": {"available": False, "reason": "collector_error"},
+                "process_history": {"state": "unavailable"},
+                "process_observations": [],
+            }
+            errors = [{"source": "process", "reason": type(exc).__name__}]
+        else:
+            errors = []
         process_events = 0
         findings = []
         linked_incidents = []
-        errors = []
 
         if process_scan.get("snapshot", {}).get("available"):
             for item in process_scan.get("process_observations", [])[:self.MAX_PROCESS_EVENTS]:
@@ -775,7 +786,7 @@ class EndpointTelemetryAdapter:
                     findings.extend(result.get("findings", []))
                     linked_incidents.extend(result.get("linked_incidents", []))
                 except (ValueError, TypeError, KeyError) as exc:
-                    errors.append({"source": "process", "reason": str(exc)[:160]})
+                    errors.append({"source": "process_event", "reason": type(exc).__name__})
 
         if platform_id == "linux":
             auth_scan = self.auth_log.collect(host_id=host_id)
@@ -798,7 +809,7 @@ class EndpointTelemetryAdapter:
                 findings.extend(result.get("findings", []))
                 linked_incidents.extend(result.get("linked_incidents", []))
             except (ValueError, TypeError, KeyError) as exc:
-                errors.append({"source": "authentication", "reason": str(exc)[:160]})
+                errors.append({"source": "authentication", "reason": type(exc).__name__})
 
         if platform_id == "linux":
             audit_scan = self.audit_log.collect(host_id=host_id)
@@ -819,9 +830,18 @@ class EndpointTelemetryAdapter:
                 findings.extend(result.get("findings", []))
                 linked_incidents.extend(result.get("linked_incidents", []))
             except (ValueError, TypeError, KeyError) as exc:
-                errors.append({"source": "linux_audit_log", "reason": str(exc)[:160]})
+                errors.append({"source": "linux_audit_log", "reason": type(exc).__name__})
 
-        network_scan = self.endpoint_intel.network_snapshot(self.MAX_SOCKET_EVENTS)
+        try:
+            network_scan = self.endpoint_intel.network_snapshot(self.MAX_SOCKET_EVENTS)
+            if not isinstance(network_scan, dict):
+                raise TypeError("network collector returned an invalid result")
+        except Exception as exc:
+            network_scan = {
+                "available": False, "connections": [], "total_connections": 0,
+                "truncated": False, "reason": "Network collector unavailable.",
+            }
+            errors.append({"source": "network", "reason": type(exc).__name__})
         network_events = 0
         if network_scan.get("available"):
             for item in network_scan.get("connections", [])[:self.MAX_SOCKET_EVENTS]:
@@ -853,10 +873,38 @@ class EndpointTelemetryAdapter:
                     findings.extend(result.get("findings", []))
                     linked_incidents.extend(result.get("linked_incidents", []))
                 except (ValueError, TypeError, KeyError) as exc:
-                    errors.append({"source": "network", "reason": str(exc)[:160]})
+                    errors.append({"source": "network_event", "reason": type(exc).__name__})
 
         unique_findings = {item["finding_id"]: item for item in findings}
         unique_incidents = {item["incident_id"]: item for item in linked_incidents}
+        process_available = bool(process_scan.get("snapshot", {}).get("available"))
+        auth_available = bool(auth_scan.get("available"))
+        audit_applicable = platform_id == "linux"
+        audit_available = bool(audit_scan.get("available")) if audit_applicable else False
+        network_available = bool(network_scan.get("available"))
+        source_health = {
+            "endpoint_process": {
+                "state": "healthy" if process_available else "unavailable",
+                "events_analyzed": process_events,
+            },
+            "endpoint_network": {
+                "state": "healthy" if network_available else "unavailable",
+                "events_analyzed": network_events,
+            },
+            "authentication": {
+                "state": "healthy" if auth_available else "unavailable",
+                "events_analyzed": auth_events + auth_process_events,
+            },
+            "linux_audit": {
+                "state": ("not_applicable" if not audit_applicable else
+                          "healthy" if audit_available else "unavailable"),
+                "events_analyzed": audit_process_events + audit_file_events,
+            },
+        }
+        if errors:
+            for item in source_health.values():
+                if item["state"] == "healthy":
+                    item["state"] = "degraded"
         return {
             "status": "collected",
             "mode": "operator_triggered_read_only",
@@ -898,6 +946,7 @@ class EndpointTelemetryAdapter:
             },
             "findings": list(unique_findings.values())[:50],
             "linked_incidents": list(unique_incidents.values())[:50],
+            "source_health": source_health,
             "errors": errors[:20],
             "limitations": [
                 "Process and socket snapshots are point-in-time metadata, not continuous EDR telemetry.",
@@ -972,6 +1021,7 @@ class EndpointTelemetryWorker:
                     "findings": len(result.get("findings", [])),
                     "linked_incidents": len(result.get("linked_incidents", [])),
                     "errors": len(result.get("errors", [])),
+                    "source_health": result.get("source_health", {}),
                     "authority": "advisory_only",
                 }
                 completed_at = self._now().isoformat()

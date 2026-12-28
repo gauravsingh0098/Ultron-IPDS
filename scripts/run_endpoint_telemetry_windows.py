@@ -104,7 +104,7 @@ def build_service_class(servicemanager, win32event, win32service, win32serviceut
                 from run_endpoint_telemetry import build_endpoint_runtime
 
                 program_data = Path(
-                    os.environ.get("PROGRAMDATA", r"C:\\ProgramData")
+                    os.environ.get("PROGRAMDATA", r"C:\ProgramData")
                 )
                 state_dir = Path(
                     os.environ.get(

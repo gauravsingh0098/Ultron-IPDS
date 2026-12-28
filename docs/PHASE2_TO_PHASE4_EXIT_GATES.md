@@ -60,11 +60,13 @@ Implemented:
 
 1. Live AWS account, IAM permission, region, service availability, throttling
    and credential-chain verification. No live AWS account/API call was used.
-2. Broader native Linux/Windows EDR sensors and a Windows Service Control
-   Manager host. An opt-in Linux auditd exec ruleset and hardened systemd
-   collector template are now provided, but neither is installed or enabled
-   automatically. Windows 4688 collection still depends on existing audit
-   policy and is not hosted as a Windows service.
+2. Broader native Linux/Windows EDR sensors and live sensor validation.
+   The opt-in Linux auditd exec ruleset, hardened Linux systemd collector
+   template, and optional Windows Service Control Manager host are now
+   provided. None is installed or started automatically. The Windows service
+   wraps the existing bounded process/socket and Security/System Event Log
+   adapters; it is not a kernel sensor or a certified EDR agent. Windows 4688
+   coverage still depends on the host's existing process-creation audit policy.
 3. Authorized live verification of Inspector2 and the other AWS sources. Any
    additional vulnerability-scanner or identity-provider APIs remain out of
    scope unless separately approved (AWS only was selected for cloud API work).

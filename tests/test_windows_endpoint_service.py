@@ -122,7 +122,7 @@ class WindowsEndpointServiceTests(unittest.TestCase):
         self.assertTrue(lifecycle["started"])
         self.assertTrue(lifecycle["stopped"])
         self.assertTrue(lifecycle["closed"])
-        self.assertTrue(any("collection_completed" not in line for line in manager.information))
+        self.assertTrue(any("ULTRON endpoint telemetry:" in line for line in manager.information))
         self.assertTrue(any("endpoint_process" in line for line in manager.information))
         self.assertNotIn("must not enter event log", str(manager.information))
         self.assertFalse(manager.errors)

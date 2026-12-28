@@ -77,6 +77,21 @@ If the local kernel does not support the 32-bit ABI rule, remove only that rule 
 
 An optional hardened systemd unit is provided at `deploy/systemd/ultron-endpoint-telemetry.service`. It uses DynamicUser, a private state directory, a read-only system view, no Linux capabilities, no network address families and no-new-privileges. It is a template for an operator to install after adapting the repository and virtual-environment paths; it is not installed or enabled automatically. The template expects the checkout at `/opt/ultron-ipds` and its virtual environment at `/opt/ultron-ipds/.venv`; after adapting and reviewing those paths, an operator can install it with `sudo install -m 0644 deploy/systemd/ultron-endpoint-telemetry.service /etc/systemd/system/ultron-endpoint-telemetry.service`, then run `sudo systemctl daemon-reload` and explicitly `sudo systemctl enable --now ultron-endpoint-telemetry`. Inspect output with `journalctl -u ultron-endpoint-telemetry`. Do not enable it until the selected host account, audit-log permissions and retention impact have been reviewed. The service does not modify auditd configuration, install kernel probes or execute response actions. On Linux, access to standard authentication/audit logs remains subject to the service's read permissions and local audit policy.
 
+## Optional Windows Service Control Manager host
+
+`scripts/run_endpoint_telemetry_windows.py` wraps the same read-only endpoint worker in an opt-in Windows Service Control Manager host. It is a service lifecycle wrapper, not a kernel driver or a certified EDR sensor. It reads the existing bounded psutil process/socket inventory and the configured Windows Security/System Event Log adapter; it does not install audit policy, create listeners, contact AWS, or perform response actions. The module imports pywin32 lazily, so pywin32 is not a mandatory dependency for Linux or desktop users. The service is not installed or started automatically.
+
+On the Windows host, install the optional dependency into the Python environment that will run the service:
+
+```powershell
+py -m pip install pywin32
+py scripts\\run_endpoint_telemetry_windows.py --startup=manual install
+```
+
+Before starting it, open Services and configure a dedicated service account. Grant that account only the required read access to the Security and System event channels and Modify access to the service state directory (default `%PROGRAMDATA%\\ULTRON\\EndpointTelemetry`). Ensure the service uses the intended Python environment and that the directory ACL does not grant ordinary users access to ULTRON's state. Start and stop it explicitly with `net start ULTRONEndpointTelemetry` and `net stop ULTRONEndpointTelemetry`; uninstall with `py scripts\\run_endpoint_telemetry_windows.py remove`. Do not use LocalSystem merely to bypass event-log permissions. Service logs contain bounded counters and source-health states only; provider exception messages and raw telemetry are not written to the Windows event log.
+
+The Windows service host is covered by mocked lifecycle tests and Windows CI compilation. Actual service registration, service-account ACLs, native event-channel permissions and shutdown behaviour still require validation on an authorized Windows test host.
+
 ## Offline identity and cloud audit export ingestion
 
 `ProviderAuditExportAdapter` now supports bounded JSON exports for AWS CloudTrail, Microsoft Entra sign-in logs and Microsoft Entra audit logs. It maps only explicit allowlisted event names into authentication or cloud-audit metadata, hashes account identifiers before returning events, validates timestamps/IPs, and enforces 5 MiB input, 2,000 source-record and 100 normalized-event bounds. The brain integration sends these events through the existing advisory telemetry batch and detection engine.

@@ -197,6 +197,7 @@ class AWSCloudTrailPollingWorker:
         self._last_successful_end = None
         self._collections = 0
         self._failures = 0
+        self._consecutive_failures = 0
         self._last_attempt_at = ""
         self._last_success_at = ""
         self._last_error_type = ""
@@ -232,11 +233,16 @@ class AWSCloudTrailPollingWorker:
                 "authority": "advisory_only",
                 "response_actions_performed": False,
             }
+            completed_at = self.clock()
+            if not isinstance(completed_at, datetime) or completed_at.tzinfo is None:
+                raise ValueError("Polling clock must return a timezone-aware datetime.")
+            completed_at = completed_at.astimezone(timezone.utc).isoformat()
             with self._lock:
                 self._last_successful_end = end
                 self._collections += 1
-                self._last_success_at = datetime.now(timezone.utc).isoformat()
-                self._last_attempt_at = self._last_success_at
+                self._last_success_at = completed_at
+                self._last_attempt_at = completed_at
+                self._consecutive_failures = 0
                 self._last_error_type = ""
                 self._last_summary = summary
             return result
@@ -246,9 +252,18 @@ class AWSCloudTrailPollingWorker:
             try:
                 self.collect_once()
             except Exception as exc:
+                try:
+                    attempted_at = self.clock()
+                    if not isinstance(attempted_at, datetime) or attempted_at.tzinfo is None:
+                        attempted_at = None
+                    else:
+                        attempted_at = attempted_at.astimezone(timezone.utc).isoformat()
+                except Exception:
+                    attempted_at = None
                 with self._lock:
                     self._failures += 1
-                    self._last_attempt_at = datetime.now(timezone.utc).isoformat()
+                    self._consecutive_failures += 1
+                    self._last_attempt_at = attempted_at or ""
                     self._last_error_type = type(exc).__name__
                     self._last_summary = {
                         "status": "collection_error",
@@ -287,21 +302,53 @@ class AWSCloudTrailPollingWorker:
     def status(self) -> dict:
         with self._lock:
             running = bool(self._thread and self._thread.is_alive())
-            return {
-                "running": running,
-                "enabled": running,
-                "mode": "opt_in_read_only_cloudtrail_polling",
-                "interval_seconds": self.interval_seconds,
-                "initial_lookback_minutes": self.initial_lookback_minutes,
-                "overlap_seconds": self.overlap_seconds,
-                "collections": self._collections,
-                "failures": self._failures,
-                "last_attempt_at": self._last_attempt_at,
-                "last_success_at": self._last_success_at,
-                "last_error_type": self._last_error_type,
-                "last_summary": dict(self._last_summary),
-                "authority": "advisory_only",
-                "response_actions_available": False,
-                "credentials_persisted": False,
-                "raw_records_persisted": False,
-            }
+            last_attempt = self._last_attempt_at
+            last_success = self._last_success_at
+            failures = self._failures
+            consecutive_failures = self._consecutive_failures
+            collections = self._collections
+            last_error_type = self._last_error_type
+            summary = dict(self._last_summary)
+        age_seconds = None
+        if last_success:
+            try:
+                now = self.clock()
+                if not isinstance(now, datetime) or now.tzinfo is None:
+                    raise ValueError("Polling clock must return a timezone-aware datetime.")
+                success = datetime.fromisoformat(last_success)
+                age_seconds = max(0, int((now.astimezone(timezone.utc) - success).total_seconds()))
+            except (TypeError, ValueError, OverflowError):
+                age_seconds = None
+        freshness_limit = max(self.interval_seconds * 2, self.interval_seconds + 60)
+        if not running:
+            health_state = "disabled" if not last_attempt else "stopped"
+        elif not last_attempt:
+            health_state = "starting"
+        elif consecutive_failures or summary.get("truncated") is True:
+            health_state = "degraded"
+        elif age_seconds is None or age_seconds > freshness_limit:
+            health_state = "stale"
+        else:
+            health_state = "healthy"
+        return {
+            "running": running,
+            "enabled": running,
+            "mode": "opt_in_read_only_cloudtrail_polling",
+            "interval_seconds": self.interval_seconds,
+            "initial_lookback_minutes": self.initial_lookback_minutes,
+            "overlap_seconds": self.overlap_seconds,
+            "collections": collections,
+            "failures": failures,
+            "consecutive_failures": consecutive_failures,
+            "last_attempt_at": last_attempt,
+            "last_success_at": last_success,
+            "last_success_age_seconds": age_seconds,
+            "freshness_limit_seconds": freshness_limit,
+            "health_state": health_state,
+            "last_error_type": last_error_type,
+            "last_summary": summary,
+            "authority": "advisory_only",
+            "response_actions_available": False,
+            "credentials_persisted": False,
+            "raw_records_persisted": False,
+        }

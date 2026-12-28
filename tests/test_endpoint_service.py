@@ -43,10 +43,20 @@ class EndpointServiceRunnerTests(unittest.TestCase):
             "linked_incidents": [{"incident_id": "i1"}],
             "errors": [],
             "process_scan": {"available": True, "observations": 3},
+            "source_health": {
+                "endpoint_process": {
+                    "state": "healthy", "events_analyzed": 3,
+                    "private_detail": "must not be copied",
+                },
+            },
             "events": [{"identity_ref": "private-user", "command_line": "secret"}],
         })
         self.assertEqual(result["findings"], 1)
         self.assertEqual(result["scans"]["process_scan"]["observations"], 3)
+        self.assertEqual(
+            result["source_health"]["endpoint_process"]["events_analyzed"], 3
+        )
+        self.assertNotIn("must not be copied", str(result))
         self.assertNotIn("private-user", str(result))
         self.assertNotIn("secret", str(result))
         self.assertFalse(result["response_actions_performed"])
@@ -56,8 +66,12 @@ class EndpointServiceRunnerTests(unittest.TestCase):
             "findings": None,
             "linked_incidents": "not-a-list",
             "errors": {},
+            "source_health": {
+                "broken": {"state": "healthy", "events_analyzed": "not-a-number"},
+            },
         })
         self.assertEqual(result["findings"], 0)
+        self.assertEqual(result["source_health"]["broken"]["events_analyzed"], 0)
         self.assertEqual(result["linked_incidents"], 0)
         self.assertEqual(result["errors"], 0)
 

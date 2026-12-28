@@ -16,6 +16,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
+SCRIPT_ROOT = Path(__file__).resolve().parent
+if str(SCRIPT_ROOT) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_ROOT))
 
 
 def _load_pywin32():
@@ -30,6 +33,15 @@ def _load_pywin32():
             "Install it with: py -m pip install pywin32"
         ) from exc
     return servicemanager, win32event, win32service, win32serviceutil
+
+
+def _safe_count(value) -> int:
+    if isinstance(value, bool):
+        return 0
+    try:
+        return max(0, min(int(value), 1_000_000_000))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def _safe_service_summary(status: dict) -> dict:
@@ -54,8 +66,8 @@ def _safe_service_summary(status: dict) -> dict:
             }
     return {
         "health_state": str(status.get("health_state", "unknown"))[:24],
-        "cycles": max(0, min(int(status.get("cycles", 0) or 0), 1_000_000_000)),
-        "failures": max(0, min(int(status.get("failures", 0) or 0), 1_000_000_000)),
+        "cycles": _safe_count(status.get("cycles", 0)),
+        "failures": _safe_count(status.get("failures", 0)),
         "last_success_at": str(status.get("last_success_at", ""))[:40],
         "source_health": safe_sources,
         "response_actions_performed": False,
@@ -89,7 +101,7 @@ def build_service_class(servicemanager, win32event, win32service, win32serviceut
         def _run_collector(self):
             try:
                 from altron.telemetry_adapters import EndpointTelemetryWorker
-                from scripts.run_endpoint_telemetry import build_endpoint_runtime
+                from run_endpoint_telemetry import build_endpoint_runtime
 
                 program_data = Path(
                     os.environ.get("PROGRAMDATA", r"C:\\ProgramData")

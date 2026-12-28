@@ -510,6 +510,8 @@
         button.setAttribute("aria-current", "page");
 
         const target = byId(button.dataset.target);
+        const collapsedGroup = target?.closest("details");
+        if (collapsedGroup) collapsedGroup.open = true;
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 
         if (button.dataset.target === "soc-triage") byId("soc-investigation-id")?.focus();

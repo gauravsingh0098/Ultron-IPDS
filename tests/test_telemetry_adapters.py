@@ -245,6 +245,35 @@ class EndpointTelemetryWorkerTests(unittest.TestCase):
         self.assertFalse(stopped["kernel_sensor"])
         self.assertFalse(stopped["os_service"])
 
+    def test_worker_marks_running_collector_degraded_when_all_sources_unavailable(self):
+        called = threading.Event()
+
+        class UnavailableAdapter:
+            def collect(self):
+                called.set()
+                return {
+                    "status": "collected", "platform": "Linux",
+                    "findings": [], "linked_incidents": [], "errors": [],
+                    "source_health": {
+                        "endpoint_process": {"state": "unavailable", "events_analyzed": 0},
+                        "endpoint_network": {"state": "unavailable", "events_analyzed": 0},
+                        "authentication": {"state": "unavailable", "events_analyzed": 0},
+                        "linux_audit": {"state": "unavailable", "events_analyzed": 0},
+                    },
+                    "authority": "advisory_only",
+                }
+
+        worker = EndpointTelemetryWorker(UnavailableAdapter(), interval_seconds=5)
+        worker.start()
+        self.assertTrue(called.wait(2))
+        deadline = time.monotonic() + 2
+        while worker.status()["cycles"] < 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        status = worker.status()
+        self.assertTrue(status["running"])
+        self.assertEqual(status["health_state"], "degraded")
+        worker.stop(timeout_seconds=2)
+
     def test_worker_reports_freshness_and_marks_success_stale(self):
         called = threading.Event()
         now = [datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)]

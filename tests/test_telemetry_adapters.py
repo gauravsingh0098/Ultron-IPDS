@@ -79,6 +79,43 @@ class EndpointTelemetryAdapterTests(unittest.TestCase):
         self.assertNotIn("executable_path", str(brain.events))
         self.assertNotIn("private-hostname", str(result))
 
+    def test_partial_source_failure_does_not_hide_healthy_network_telemetry(self):
+        class PartiallyFailingEndpoint:
+            def scan_processes(self, limit):
+                raise PermissionError("private path and host details")
+
+            def network_snapshot(self, limit):
+                return {
+                    "available": True, "collected_at": "2026-12-24T10:00:00Z",
+                    "total_connections": 1, "truncated": False,
+                    "connections": [{
+                        "local_address": "192.0.2.10", "local_port": 50000,
+                        "remote_address": "203.0.113.10", "remote_port": 443,
+                        "type": "tcp", "status": "ESTABLISHED", "pid": 123,
+                    }],
+                }
+
+        class FakeAuditLog:
+            def collect(self, host_id=None):
+                return {"available": False, "events": [], "records_read": 0,
+                        "reason": "test source unavailable"}
+
+        adapter = EndpointTelemetryAdapter(
+            PartiallyFailingEndpoint(), FakeBrain(),
+            host_name=lambda: "private-hostname",
+            platform_name=lambda: "Linux",
+            auth_log=FakeAuthLog(),
+            audit_log=FakeAuditLog(),
+        )
+        result = adapter.collect()
+        self.assertEqual(result["status"], "collected")
+        self.assertEqual(result["source_health"]["endpoint_process"]["state"], "unavailable")
+        self.assertEqual(result["source_health"]["endpoint_network"]["state"], "healthy")
+        self.assertEqual(result["network_scan"]["events_analyzed"], 1)
+        self.assertEqual(result["errors"][0]["reason"], "PermissionError")
+        self.assertNotIn("private path and host details", str(result))
+        self.assertNotIn("private-hostname", str(result))
+
     def test_windows_security_events_are_forwarded_to_shared_detection(self):
         class FakeWindowsAuthLog:
             def collect(self, host_id=None):

@@ -901,10 +901,16 @@ class EndpointTelemetryAdapter:
                 "events_analyzed": audit_process_events + audit_file_events,
             },
         }
-        if errors:
-            for item in source_health.values():
-                if item["state"] == "healthy":
-                    item["state"] = "degraded"
+        degraded_sources = {
+            "process_event": "endpoint_process",
+            "authentication": "authentication",
+            "linux_audit_log": "linux_audit",
+            "network_event": "endpoint_network",
+        }
+        for error in errors:
+            source_key = degraded_sources.get(error.get("source"))
+            if source_key and source_health[source_key]["state"] == "healthy":
+                source_health[source_key]["state"] = "degraded"
         return {
             "status": "collected",
             "mode": "operator_triggered_read_only",

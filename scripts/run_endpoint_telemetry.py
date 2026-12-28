@@ -88,6 +88,17 @@ def safe_summary(result: dict) -> dict:
         "linked_incidents": _safe_count(result.get("linked_incidents", [])),
         "errors": _safe_count(result.get("errors", [])),
         "scans": scans,
+        "source_health": {
+            str(name)[:48]: {
+                "state": str(value.get("state", "unknown"))[:24],
+                "events_analyzed": int(value.get("events_analyzed", 0) or 0),
+            }
+            for name, value in (
+                result.get("source_health", {}).items()
+                if isinstance(result.get("source_health"), dict) else []
+            )
+            if isinstance(value, dict)
+        },
         "authority": "advisory_only",
         "response_actions_performed": False,
     }

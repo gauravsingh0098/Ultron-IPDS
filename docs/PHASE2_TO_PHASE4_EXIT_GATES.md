@@ -38,6 +38,13 @@ Implemented:
   Linux authentication-log parsing, read-only Linux auditd process/file event
   parsing, and Windows Security Event Log authentication/process-creation
   adapter tests.
+- Per-source endpoint health for process, network, authentication and Linux
+  audit collection. Collector failures are isolated so one unavailable source
+  does not suppress other sources; private exception text is excluded from
+  operational summaries. Endpoint and CloudTrail polling workers expose
+  bounded freshness, last-success, consecutive-failure and degraded/stale
+  health states. The SOC dashboard and standalone endpoint-service summary
+  surface the per-source states.
 - Offline SARIF vulnerability import, bounded alert-only Suricata EVE JSONL
   import, and labelled positive/negative detection regression fixtures.
 - AWS-only read-only API adapters:

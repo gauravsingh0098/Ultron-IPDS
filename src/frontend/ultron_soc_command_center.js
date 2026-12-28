@@ -26,13 +26,6 @@
       '    <button type="button" data-target="soc-command-centre" aria-current="page">Command Centre</button>',
       '    <button type="button" data-target="soc-threats">Autonomous Triage</button>',
       '    <button type="button" data-target="soc-playbook">Playbook Command</button>',
-      '    <button type="button" data-target="soc-telemetry">Service Readiness</button>',
-      '    <button type="button" data-target="soc-intelligence">Shared Intelligence</button>',
-      '    <button type="button" data-target="soc-investigations">Investigations</button>',
-      '    <button type="button" data-target="soc-detection">Endpoint &amp; Detection</button>',
-      '    <button type="button" data-target="soc-engineering">Rule Engineering</button>',
-      '    <button type="button" data-target="soc-honeypot">Honeypot</button>',
-      '    <button type="button" data-target="soc-redteam">Red-Team Planning</button>',
       '    <button type="button" data-target="soc-approvals">Approvals</button>',
       '  </nav>',
       '  <div class="soc-status-pill" id="soc-system-status">SYSTEM · WAITING FOR BACKEND</div>',
@@ -836,10 +829,41 @@
     root.id = ROOT_ID;
     root.innerHTML = createMarkup();
     page.appendChild(root);
+
+    // Keep the existing animated particle-sphere implementation and move its
+    // already-initialized canvas into the visible command-centre core.
+    const coreCanvas = byId("aiCore");
+    const core = byId("soc-command-centre");
+    if (coreCanvas && core) {
+      coreCanvas.id = "soc-ultron-particle-core";
+      coreCanvas.classList.add("soc-core-canvas");
+      coreCanvas.setAttribute("aria-label", "Animated ULTRON particle-sphere core");
+      const caption = core.querySelector(".soc-core-caption");
+      core.insertBefore(coreCanvas, caption || core.firstChild);
+    }
     const image = root.querySelector(".soc-core-image");
     const fallback = root.querySelector(".soc-core-fallback");
     if (image) image.hidden = true;
-    if (fallback) fallback.style.display = "grid";
+    if (fallback) fallback.hidden = true;
+
+    // Keep advanced operator workflows available without making the landing
+    // view a long wall of forms and technical text.
+    const commandBody = root.querySelector(".soc-command-body");
+    if (commandBody) {
+      const advanced = document.createElement("details");
+      advanced.className = "soc-advanced";
+      const summary = document.createElement("summary");
+      summary.textContent = "Advanced security workflows";
+      const content = document.createElement("div");
+      content.className = "soc-advanced-content";
+      advanced.append(summary, content);
+      ["soc-approvals", "soc-investigations", "soc-intelligence", "soc-detection",
+       "soc-engineering", "soc-honeypot", "soc-redteam", "soc-docs-slot"].forEach(id => {
+        const section = byId(id);
+        if (section) content.appendChild(section);
+      });
+      commandBody.appendChild(advanced);
+    }
     bindNavigation(root);
     bindIncidentFilters(root);
     const incidentHost = byId("soc-incident-slot");

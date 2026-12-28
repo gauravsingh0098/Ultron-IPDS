@@ -407,10 +407,16 @@
         ? " · last success " + String(monitor.last_success_age_seconds) + "s ago"
         : "";
       const detail = " · " + String(monitor.cycles ?? 0) + " successful cycles · " + String(monitor.failures ?? 0) + " failures";
+      const sourceHealth = monitor.last_summary?.source_health;
+      const sourceDetail = sourceHealth && typeof sourceHealth === "object"
+        ? " · sources " + Object.entries(sourceHealth)
+            .map(([name, value]) => name + ":" + String(value?.state || "unknown"))
+            .join(" / ")
+        : "";
       monitorStatus.textContent = monitor.running === true
-        ? health + " · read-only polling" + detail + age + " · " + lastSuccess
+        ? health + " · read-only polling" + detail + age + " · " + lastSuccess + sourceDetail
         : (monitor.running === false
-          ? health + " · read-only monitoring is inactive" + detail + " · " + lastSuccess
+          ? health + " · read-only monitoring is inactive" + detail + " · " + lastSuccess + sourceDetail
           : "WAITING FOR BACKEND MONITOR STATUS");
       monitorStatus.dataset.health = health.toLowerCase();
     }

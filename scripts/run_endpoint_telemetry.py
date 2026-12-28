@@ -65,6 +65,15 @@ def _safe_count(value) -> int:
     return len(value) if isinstance(value, (list, tuple, dict)) else 0
 
 
+def _safe_nonnegative_int(value) -> int:
+    if isinstance(value, bool):
+        return 0
+    try:
+        return max(0, min(int(value), 1_000_000_000))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def safe_summary(result: dict) -> dict:
     """Return operational counters only; never print event details or identities."""
     result = result if isinstance(result, dict) else {}
@@ -91,7 +100,7 @@ def safe_summary(result: dict) -> dict:
         "source_health": {
             str(name)[:48]: {
                 "state": str(value.get("state", "unknown"))[:24],
-                "events_analyzed": int(value.get("events_analyzed", 0) or 0),
+                "events_analyzed": _safe_nonnegative_int(value.get("events_analyzed", 0)),
             }
             for name, value in (
                 result.get("source_health", {}).items()

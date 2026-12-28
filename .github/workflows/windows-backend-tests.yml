@@ -18,6 +18,7 @@ on:
       - "tests/test_telemetry_adapters.py"
       - "tests/test_endpoint_intel.py"
       - "tests/test_endpoint_service.py"
+      - "tests/test_windows_endpoint_service.py"
       - "tests/test_linux_auth_log_adapter.py"
       - "tests/test_network_policy.py"
       - "tests/test_firewall_adapter.py"
@@ -45,6 +46,7 @@ on:
       - "tests/test_telemetry_adapters.py"
       - "tests/test_endpoint_intel.py"
       - "tests/test_endpoint_service.py"
+      - "tests/test_windows_endpoint_service.py"
       - "tests/test_linux_auth_log_adapter.py"
       - "tests/test_network_policy.py"
       - "tests/test_firewall_adapter.py"
@@ -90,6 +92,7 @@ jobs:
           python -m unittest discover -s tests -p "test_telemetry_adapters.py" -v
           python -m unittest discover -s tests -p "test_endpoint_intel.py" -v
           python -m unittest discover -s tests -p "test_endpoint_service.py" -v
+          python -m unittest discover -s tests -p "test_windows_endpoint_service.py" -v
           python -m unittest discover -s tests -p "test_linux_auth_log_adapter.py" -v
           python -m unittest discover -s tests -p "test_network_policy.py" -v
           python -m unittest discover -s tests -p "test_firewall_adapter.py" -v

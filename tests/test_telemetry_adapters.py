@@ -220,6 +220,9 @@ class EndpointTelemetryWorkerTests(unittest.TestCase):
                     "findings": [{"finding_id": "f1"}],
                     "linked_incidents": [],
                     "errors": [],
+                    "source_health": {
+                        "endpoint_process": {"state": "healthy", "events_analyzed": 2},
+                    },
                     "authority": "advisory_only",
                 }
 
@@ -234,6 +237,10 @@ class EndpointTelemetryWorkerTests(unittest.TestCase):
         self.assertFalse(stopped["running"])
         self.assertEqual(stopped["cycles"], 1)
         self.assertEqual(stopped["last_summary"]["findings"], 1)
+        self.assertEqual(
+            stopped["last_summary"]["source_health"]["endpoint_process"]["state"],
+            "healthy",
+        )
         self.assertFalse(stopped["response_authority"])
         self.assertFalse(stopped["kernel_sensor"])
         self.assertFalse(stopped["os_service"])

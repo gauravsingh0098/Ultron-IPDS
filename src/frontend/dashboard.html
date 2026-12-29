@@ -405,23 +405,23 @@ body[data-page="ai"] th { background: #170307; }
   <h2 class="section-title" id="network">Network monitoring</h2><p class="section-description">Understand which protocols are active, which hosts are generating traffic, and where available GeoIP evidence places observed endpoints.</p>
   <div class="grid">
     <article class="glass panel span-8">
-      <header><h3>Observed flow activity</h3>
+      <header><h3>Network activity</h3>
         <div class="legend"><span><i style="background:#1c9fc0"></i>Flow events</span><span><i style="background:#d55181"></i>Packet observations</span></div>
       </header>
       <p class="panel-explainer">A time-based view can help spot sudden changes in observed network activity. Open the detailed timeline only when you need it.</p>
       <details class="visual-details"><summary>Open flow activity timeline</summary><div class="chart" id="bandwidth"></div></details>
     </article>
     <article class="glass panel span-4">
-      <header><h3>Protocol share</h3></header>
+      <header><h3>Traffic by protocol</h3></header>
       <div id="protocols" class="bars"></div>
     </article>
     <article class="glass panel span-7">
-      <header><h3>Network map</h3><span class="hint">Schematic only — not a live network topology</span></header>
+      <header><h3>Network topology status</h3><span class="hint">Schematic only — not a live network topology</span></header>
       <p class="panel-explainer">A discovered live network topology is not currently available. Use observed flows, top talkers and endpoint records to understand activity in this environment.</p>
       <div hidden><canvas id="topology" class="topology" role="img" aria-label="Network topology visualization is currently unavailable"></canvas></div>
     </article>
     <article class="glass panel span-5">
-      <header><h3>Top talkers</h3></header>
+      <header><h3>Most active hosts</h3></header>
       <div class="scroll"><table><thead><tr><th>Host</th><th>Address</th><th class="num">Events</th></tr></thead><tbody id="talkers"></tbody></table></div>
     </article>
   </div>
@@ -430,23 +430,23 @@ body[data-page="ai"] th { background: #170307; }
   <h2 class="section-title" id="threats">Threat detection</h2><p class="section-description">Review detections by severity and category. Treat an indicator as a lead to investigate, not proof of compromise on its own.</p>
   <div class="grid">
     <article class="glass panel span-8">
-      <header><h3>Captured detections</h3>
+      <header><h3>Detection activity</h3>
         <div class="legend" id="sevLegend"></div>
       </header>
       <p class="panel-explainer">Use severity and event records to understand the current detection picture. The hourly visual breakdown is optional detail.</p>
       <details class="visual-details"><summary>Open detection timeline</summary><div class="chart" id="hourly"></div></details>
     </article>
     <article class="glass panel span-4">
-      <header><h3>Threat radar</h3></header>
+      <header><h3>Alert review guide</h3></header>
       <p class="panel-explainer">There is no separate radar feed. Review recorded detections, severity and supporting evidence before deciding what happened.</p>
       <div hidden><canvas id="radar" class="radar" role="img" aria-label="Radar visualization is not currently available"></canvas></div>
     </article>
     <article class="glass panel span-7">
-      <header><h3>Detection categories</h3><span class="hint">Counts from observed detection events</span></header>
+      <header><h3>Detection types</h3><span class="hint">Counts from observed detection events</span></header>
       <div id="heat" class="heat"></div>
     </article>
     <article class="glass panel span-5">
-      <header><h3>Threat intelligence</h3></header>
+      <header><h3>Threat indicators</h3></header>
       <div class="scroll"><table><thead><tr><th>Indicator</th><th>Source</th><th class="num">Confidence</th></tr></thead><tbody id="iocs"></tbody></table></div>
     </article>
   </div>
@@ -464,7 +464,7 @@ body[data-page="ai"] th { background: #170307; }
       <div class="scroll tall"><table><thead><tr><th>ID</th><th>Severity</th><th>Detection</th><th>Host / source</th><th>Status</th><th>Category</th></tr></thead><tbody id="incidents"></tbody></table></div>
     </article>
     <article class="glass panel span-3">
-      <header><h3>Triage funnel</h3></header>
+      <header><h3>Triage overview</h3></header>
       <div id="funnel" class="funnel"></div>
     </article>
   </div>
@@ -473,7 +473,7 @@ body[data-page="ai"] th { background: #170307; }
   <h2 class="section-title" id="hostsec">Host system security</h2><p class="section-description">Select an endpoint to review host details and the security state currently reported by the backend.</p>
   <div class="grid">
     <article class="glass panel span-7">
-      <header><h3>Endpoints</h3><span class="hint">Select a host to inspect it</span></header>
+      <header><h3>Monitored endpoints</h3><span class="hint">Select a host to inspect it</span></header>
       <div id="hostMap" class="hostmap"></div>
       <div class="legend host-legend">
         <span><i class="h-healthy"></i>Healthy</span><span><i class="h-warning"></i>Warning</span><span><i class="h-critical"></i>Critical</span><span><i class="h-isolated"></i>Isolated</span>
@@ -503,7 +503,7 @@ body[data-page="ai"] th { background: #170307; }
       <p class="hint">The analyzer does not expose raw packet payloads or transmit packets. The current desktop dashboard bridge does not provide a PCAP analysis action or file-selection workflow, so this capability is not yet operable from this page.</p>
     </article>
     <article class="glass panel span-12">
-      <header><h3>Observed detection log</h3>
+      <header><h3>Detection event log</h3>
         <input id="logSearch" type="search" placeholder="Filter by host, IP or event text" aria-label="Filter observed detection logs">
       </header>
       <p class="hint" id="logSummary" role="status" aria-live="polite">Showing recent detection events received during this session.</p>
@@ -515,15 +515,15 @@ body[data-page="ai"] th { background: #170307; }
   <h2 class="section-title" id="response">Protection and response</h2><p class="section-description">Review defensive controls and prepared playbooks. System-affecting actions remain subject to backend policy and operator approval.</p>
   <div class="grid">
     <article class="glass panel span-5">
-      <header><h3>Playbooks</h3></header>
+      <header><h3>Response playbooks</h3></header>
       <ul id="playbooks" class="playbooks"></ul>
     </article>
     <article class="glass panel span-3">
-      <header><h3>Defences</h3></header>
+      <header><h3>Active defences</h3></header>
       <ul id="defences" class="toggles"></ul>
     </article>
     <article class="glass panel span-4">
-      <header><h3>Blocked addresses</h3></header>
+      <header><h3>Blocked IP addresses</h3></header>
       <form id="blockForm" class="inline-form">
         <input id="blockInput" placeholder="IP address, e.g. 203.0.113.9" aria-label="IP address to block" inputmode="decimal">
         <button class="btn">Block</button>

@@ -19,11 +19,13 @@ class DashboardMarkup(HTMLParser):
         self.script_sources = []
         self.stylesheets = []
         self.ids = set()
+        self.id_counts = {}
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
         if values.get("id"):
             self.ids.add(values["id"])
+            self.id_counts[values["id"]] = self.id_counts.get(values["id"], 0) + 1
         if tag == "script" and values.get("src"):
             self.script_sources.append(values["src"])
         if tag == "link" and values.get("rel") == "stylesheet" and values.get("href"):
@@ -84,6 +86,26 @@ class DashboardContractTests(unittest.TestCase):
     def test_dashboard_does_not_claim_synthetic_live_events(self):
         self.assertIn("NO SYNTHETIC EVENTS", self.command_center)
         self.assertIn("LIVE BACKEND EVENTS", self.command_center)
+
+    def test_dashboard_ids_are_unique(self):
+        duplicates = sorted(
+            element_id
+            for element_id, count in self.markup.id_counts.items()
+            if count > 1
+        )
+        self.assertFalse(duplicates, "Duplicate dashboard IDs: " + ", ".join(duplicates))
+
+    def test_dashboard_labels_match_the_underlying_telemetry(self):
+        self.assertIn("Rotating GeoIP globe. Arcs appear when observed network flows", self.html)
+        self.assertIn("Packets observed", self.html)
+        self.assertIn("Packets by protocol", self.html)
+        self.assertIn("Local sensor health", self.html)
+        self.assertIn("A remote endpoint inventory is not connected to this view.", self.html)
+
+    def test_ultron_core_visual_state_uses_backend_enablement(self):
+        self.assertIn('corePanel.classList.toggle("is-enabled", statusData.enabled === true)', self.command_center)
+        self.assertIn("ultron-core-idle", self.css)
+        self.assertIn(".soc-center.is-enabled .soc-core-canvas{animation-name:ultron-core-active", self.css)
 
 
 if __name__ == "__main__":

@@ -838,6 +838,25 @@
     root.innerHTML = createMarkup();
     page.appendChild(root);
 
+    // Reuse the existing automation-mode and task controls in the visible ULTRON workspace.
+    const modeSlot = byId("soc-brain-controls");
+    if (modeSlot && byId("modes")) {
+      const modeLabel = document.createElement("p");
+      modeLabel.className = "soc-control-label";
+      modeLabel.textContent = "AUTOMATION MODE";
+      modeSlot.appendChild(modeLabel);
+      moveExistingNode("modes", modeSlot);
+    }
+    const commandSlot = byId("soc-side-controls");
+    if (commandSlot && byId("cmdForm")) {
+      const commandLabel = document.createElement("p");
+      commandLabel.className = "soc-control-label";
+      commandLabel.textContent = "TASK CONSOLE";
+      commandSlot.appendChild(commandLabel);
+      moveExistingNode("cmdForm", commandSlot);
+      moveExistingNode("cmdReply", commandSlot);
+    }
+
     // Keep the existing animated particle-sphere implementation and move its
     // already-initialized canvas into the visible command-centre core.
     const coreCanvas = byId("aiCore");

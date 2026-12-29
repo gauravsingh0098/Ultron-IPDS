@@ -424,6 +424,13 @@ body[data-page="ai"] th { background: #170307; }
       <header><h3>Most active IPs</h3></header>
       <div class="scroll"><table><thead><tr><th>IP address</th><th class="num">Packets observed</th></tr></thead><tbody id="talkers"></tbody></table></div>
     </article>
+    <article class="glass panel span-12 packet-flow-panel">
+      <header><h3>Live packet flow</h3><span class="hint" id="packetFlowStatus">WAITING FOR CAPTURE</span></header>
+      <p class="panel-explainer">Each arrow follows the source and destination recorded in an actual captured packet header. Ports, protocol, size and risk are shown only when supplied by the sensor.</p>
+      <ol id="packetFlow" class="packet-flow-list" aria-live="polite">
+        <li class="packet-flow-empty">No packet events received. Start capture in the native application to view real traffic.</li>
+      </ol>
+    </article>
   </div>
 
   <!-- Threat detection -->
@@ -466,6 +473,28 @@ body[data-page="ai"] th { background: #170307; }
     <article class="glass panel span-3">
       <header><h3>Triage overview</h3></header>
       <div id="funnel" class="funnel"></div>
+    </article>
+    <article class="glass panel span-12">
+      <header><h3>Detection and response workflow</h3><span class="hint">How an observed packet becomes an operator decision</span></header>
+      <div class="workflow-flow" role="img" aria-label="Packet capture, header inspection, detection engine, alert correlation, analyst review, approval gate and permitted response. Packets without a match continue monitoring.">
+        <div class="workflow-track">
+          <div class="workflow-node"><b>01 · Capture</b><span>Selected network interface</span></div>
+          <span class="workflow-arrow" aria-hidden="true">→</span>
+          <div class="workflow-node"><b>02 · Inspect</b><span>Packet headers and metadata</span></div>
+          <span class="workflow-arrow" aria-hidden="true">→</span>
+          <div class="workflow-node"><b>03 · Detect</b><span>Configured detection rules</span></div>
+          <span class="workflow-arrow" aria-hidden="true">→</span>
+          <div class="workflow-node"><b>04 · Correlate</b><span>Related signals, when available</span></div>
+          <span class="workflow-arrow" aria-hidden="true">→</span>
+          <div class="workflow-node"><b>05 · Review</b><span>Analyst checks evidence</span></div>
+          <span class="workflow-arrow" aria-hidden="true">→</span>
+          <div class="workflow-node workflow-node-gated"><b>06 · Approval</b><span>Policy and operator gate</span></div>
+        </div>
+        <div class="workflow-outcomes">
+          <div class="workflow-outcome"><strong>NO DETECTION MATCH</strong><span>Continue monitoring and retain observed packet records.</span></div>
+          <div class="workflow-outcome workflow-outcome-response"><strong>APPROVED RESPONSE</strong><span>Only permitted actions proceed through the configured backend controls.</span></div>
+        </div>
+      </div>
     </article>
   </div>
 
@@ -639,7 +668,7 @@ window.SOC = (() => {
     refresh();
   }
   function ingestFlow(f) {
-    const item={...f,src:safe(f.src),dst:safe(f.dst),protocol:safe(f.protocol||'OTHER').toUpperCase(),packets:Number(f.packets)||1,risk:safe(f.risk||'NORMAL'),t:Date.now()};
+    const item={...f,src:safe(f.src),dst:safe(f.dst),src_port:Number(f.src_port)||0,dst_port:Number(f.dst_port)||0,protocol:safe(f.protocol||'OTHER').toUpperCase(),packets:Number(f.packets)||1,bytes:Number(f.bytes)||0,tcp_flags:safe(f.tcp_flags),timestamp:safe(f.timestamp),risk:safe(f.risk||'NORMAL'),t:Date.now()};
     S.flows.unshift(item); S.flows=S.flows.slice(0,500);
     S.protocols[item.protocol]=(S.protocols[item.protocol]||0)+item.packets;
     for (const ip of [item.src,item.dst]) if(ip) S.talkers[ip]=(S.talkers[ip]||0)+item.packets;
@@ -1120,6 +1149,17 @@ window.Dashboard = (() => {
   }
   function protocols(){const rows=Object.entries(S.protocols).sort((a,b)=>b[1]-a[1]).slice(0,8);$('protocols').innerHTML=rows.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${Math.max(2,v/Math.max(1,...rows.map(x=>x[1]))*100)}%"></i><b>${v}</b></div>`).join('')||'<p class="hint">No flow events received.</p>';}
   function talkers(){const rows=Object.entries(S.talkers).sort((a,b)=>b[1]-a[1]).slice(0,12);$('talkers').innerHTML=rows.map(([ip,n])=>`<tr><td><code>${esc(ip)}</code></td><td class="num">${n}</td></tr>`).join('')||'<tr><td colspan="2">No observed talkers.</td></tr>';}
+  function packetFlow(){
+    const rows=S.flows.slice(0,14),list=$('packetFlow'),status=$('packetFlowStatus');
+    if(status)status.textContent=rows.length?`${S.flows.length} observed packet events in this session`:'WAITING FOR CAPTURE';
+    list.innerHTML=rows.map(f=>{
+      const source=`${f.src||'Source unavailable'}${f.src_port?':'+f.src_port:''}`;
+      const destination=`${f.dst||'Destination unavailable'}${f.dst_port?':'+f.dst_port:''}`;
+      const meta=[f.protocol||'Protocol unavailable',f.bytes?`${f.bytes.toLocaleString()} B`:'Size unavailable',f.tcp_flags?`TCP ${f.tcp_flags}`:'' ].filter(Boolean).join(' · ');
+      const risk=String(f.risk||'NORMAL').toLowerCase();
+      return `<li class="packet-flow-row"><div class="packet-endpoint"><small>SOURCE</small><code>${esc(source)}</code></div><div class="packet-flow-link"><span>${esc(meta)}</span><b aria-hidden="true">→</b></div><div class="packet-endpoint"><small>DESTINATION</small><code>${esc(destination)}</code></div><div class="packet-flow-footer"><time>${esc(f.timestamp||'Time unavailable')}</time><span class="packet-risk risk-${esc(risk)}">${esc(f.risk||'NORMAL')}</span></div></li>`;
+    }).join('')||'<li class="packet-flow-empty">No packet events received. Start capture in the native application to view real traffic. No simulated packets are shown.</li>';
+  }
   function hourly(){const box=$('hourly'),w=box.clientWidth,h=box.clientHeight;if(!w)return;const totals=S.hourly.map(x=>Object.values(x).reduce((a,b)=>a+b,0));const max=Math.max(1,...totals);const bars=totals.map((v,i)=>{const bw=(w-32)/24-2, bh=(h-28)*v/max;return `<rect x="${28+i*(w-32)/24}" y="${h-18-bh}" width="${bw}" height="${bh}" fill="#e85b73"/>`;}).join('');box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${bars}<text x="28" y="${h-3}">00:00</text><text x="${w-4}" y="${h-3}" text-anchor="end">Now</text></svg>`;}
   function heat(){const entries=Object.entries(S.heat).filter(x=>x[1]>0);$('heat').innerHTML=entries.map(([k,v])=>`<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')||'<p class="hint">No detection categories received.</p>';}
   function incidents(){
@@ -1174,7 +1214,7 @@ window.Dashboard = (() => {
     }
     $('compliance').innerHTML='<p class="hint">An opt-in, read-only AWS Config regional posture adapter exists in the backend. No compliance evidence feed is connected to this dashboard, so no compliance score is shown.</p>';
   }
-  function renderAll(){kpis();feed();bandwidth();protocols();talkers();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();}
+  function renderAll(){kpis();feed();bandwidth();protocols();talkers();packetFlow();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();}
   function init(){
     Globe.create($('globe'));Engine.add($('topology'),()=>{});Engine.add($('radar'),()=>{});unavailable();
     document.querySelectorAll('.visual-details').forEach(details=>details.addEventListener('toggle',()=>{

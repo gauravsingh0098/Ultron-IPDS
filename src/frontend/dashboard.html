@@ -375,6 +375,11 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 </header>
 
+<section class="workspace-intro" aria-labelledby="soc-welcome-title">
+  <div class="workspace-intro-copy"><span class="eyebrow">AI-IPDS SECURITY OPERATIONS</span><h1 id="soc-welcome-title">Security, made understandable.</h1><p>Start with the security picture, review what the sensors have actually reported, then move from evidence to a controlled response.</p></div>
+  <div class="workspace-intro-note"><span class="intro-dot" aria-hidden="true"></span><div><strong>Operator-first workspace</strong><small>Clear context · Evidence-led decisions · Human-controlled response</small></div></div>
+</section>
+
 <!-- ================= PAGE 1: SOC DASHBOARD ================= -->
 <main id="page-dashboard" class="page">
 
@@ -397,13 +402,14 @@ body[data-page="ai"] th { background: #170307; }
   </section>
 
   <!-- Network monitoring -->
-  <h2 class="section-title" id="network">Network monitoring</h2>
+  <h2 class="section-title" id="network">Network monitoring</h2><p class="section-description">Understand which protocols are active, which hosts are generating traffic, and where available GeoIP evidence places observed endpoints.</p>
   <div class="grid">
     <article class="glass panel span-8">
       <header><h3>Observed flow activity</h3>
         <div class="legend"><span><i style="background:#1c9fc0"></i>Flow events</span><span><i style="background:#d55181"></i>Packet observations</span></div>
       </header>
-      <div class="chart" id="bandwidth"></div>
+      <p class="panel-explainer">A time-based view can help spot sudden changes in observed network activity. Open the detailed timeline only when you need it.</p>
+      <details class="visual-details"><summary>Open flow activity timeline</summary><div class="chart" id="bandwidth"></div></details>
     </article>
     <article class="glass panel span-4">
       <header><h3>Protocol share</h3></header>
@@ -411,7 +417,8 @@ body[data-page="ai"] th { background: #170307; }
     </article>
     <article class="glass panel span-7">
       <header><h3>Network map</h3><span class="hint">Schematic only — not a live network topology</span></header>
-      <canvas id="topology" class="topology" role="img" aria-label="Network map: internet to firewall to core switch to server zones"></canvas>
+      <p class="panel-explainer">This is a reference diagram of a typical network path, not a discovered live topology. Use endpoint and flow records for evidence about this environment.</p>
+      <details class="visual-details"><summary>View reference network diagram</summary><canvas id="topology" class="topology" role="img" aria-label="Reference network map: internet to firewall to core switch to server zones"></canvas></details>
     </article>
     <article class="glass panel span-5">
       <header><h3>Top talkers</h3></header>
@@ -420,17 +427,19 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Threat detection -->
-  <h2 class="section-title" id="threats">Threat detection</h2>
+  <h2 class="section-title" id="threats">Threat detection</h2><p class="section-description">Review detections by severity and category. Treat an indicator as a lead to investigate, not proof of compromise on its own.</p>
   <div class="grid">
     <article class="glass panel span-8">
       <header><h3>Captured detections</h3>
         <div class="legend" id="sevLegend"></div>
       </header>
-      <div class="chart" id="hourly"></div>
+      <p class="panel-explainer">Use severity and event records to understand the current detection picture. The hourly visual breakdown is optional detail.</p>
+      <details class="visual-details"><summary>Open detection timeline</summary><div class="chart" id="hourly"></div></details>
     </article>
     <article class="glass panel span-4">
       <header><h3>Threat radar</h3></header>
-      <canvas id="radar" class="radar" role="img" aria-label="Radar sweep showing current detections"></canvas>
+      <p class="panel-explainer">A decorative radar view is not a substitute for an alert record. Review the detection queue and evidence before deciding what happened.</p>
+      <details class="visual-details"><summary>Open visual radar</summary><canvas id="radar" class="radar" role="img" aria-label="Visual radar representation of current detections"></canvas></details>
     </article>
     <article class="glass panel span-7">
       <header><h3>Detection categories</h3><span class="hint">Counts from observed detection events</span></header>
@@ -443,7 +452,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Security operations -->
-  <h2 class="section-title" id="secops">Security operations</h2>
+  <h2 class="section-title" id="secops">Security operations</h2><p class="section-description">Triage the event queue, inspect available context, and keep ownership and response decisions explicit.</p>
   <div class="grid">
     <article class="glass panel span-9">
       <header><h3>Incident queue</h3>
@@ -461,7 +470,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Host security -->
-  <h2 class="section-title" id="hostsec">Host system security</h2>
+  <h2 class="section-title" id="hostsec">Host system security</h2><p class="section-description">Select an endpoint to review host details and the security state currently reported by the backend.</p>
   <div class="grid">
     <article class="glass panel span-7">
       <header><h3>Endpoints</h3><span class="hint">Select a host to inspect it</span></header>
@@ -477,7 +486,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Investigation and forensics -->
-  <h2 class="section-title" id="forensics">Investigation and forensics</h2>
+  <h2 class="section-title" id="forensics">Investigation and forensics</h2><p class="section-description">Follow the evidence trail, inspect recorded events, and narrow the investigation without changing source evidence.</p>
   <div class="grid">
     <article class="glass panel span-5">
       <header><h3>Investigation timeline</h3></header>
@@ -503,7 +512,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Protection and response -->
-  <h2 class="section-title" id="response">Protection and response</h2>
+  <h2 class="section-title" id="response">Protection and response</h2><p class="section-description">Review defensive controls and prepared playbooks. System-affecting actions remain subject to backend policy and operator approval.</p>
   <div class="grid">
     <article class="glass panel span-5">
       <header><h3>Playbooks</h3></header>
@@ -529,7 +538,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Identity, cloud, email, compliance, vulnerabilities -->
-  <h2 class="section-title" id="posture">Integration status &amp; backend adapter coverage</h2>
+  <h2 class="section-title" id="posture">Integration status &amp; backend adapter coverage</h2><p class="section-description">See which external capabilities are configured or reporting. An unavailable integration is never presented as healthy or connected.</p>
   <div class="grid">
     <article class="glass panel span-3"><header><h3>Identity integration</h3></header><dl class="stats" id="identity"></dl></article>
     <article class="glass panel span-3"><header><h3>Cloud integration</h3></header><dl class="stats" id="cloud"></dl></article>

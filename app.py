@@ -1762,16 +1762,26 @@ class IPDSWindow(QMainWindow):
                 "action":    act,
             })
 
-        # Buffer Flow Graph — sample every 5th normal packet
-        if not hasattr(self, '_flow_pkt_counter'):
-            self._flow_pkt_counter = 0
-        self._flow_pkt_counter += 1
-        if cls != "safe" or self._flow_pkt_counter % 5 == 0:
-            risk = "NORMAL" if cls == "safe" else ("HIGH" if cls == "danger" else "SUSPICIOUS")
-            self._buf_flows.append({
-                "src": p["src"], "dst": p.get("dst","?"),
-                "protocol": p.get("proto","TCP"), "packets": 1, "risk": risk,
-            })
+        # Packet-flow view: one bounded metadata record per observed packet.
+        # The persistent packet/EVE stores remain the complete audit sources.
+        risk = (
+            "HIGH" if sev in ("HIGH", "CRITICAL", "BLOCKED") else
+            "SUSPICIOUS" if sev == "MEDIUM" else "NORMAL"
+        )
+        self._buf_flows.append({
+            "src": p.get("src", ""),
+            "dst": p.get("dst", ""),
+            "src_port": p.get("sport", 0),
+            "dst_port": p.get("dport", 0),
+            "protocol": p.get("proto", "OTHER"),
+            "packets": 1,
+            "bytes": p.get("size", 0),
+            "tcp_flags": p.get("tcp_flags", ""),
+            "timestamp": p.get("time", ""),
+            "risk": risk,
+        })
+        if len(self._buf_flows) > 400:
+            del self._buf_flows[:-400]
 
     # ── Alerts → dashboard + DB + response ───────────────────────────────────
     def _on_alerts(self, p: dict, alerts: list):
@@ -1922,14 +1932,6 @@ class IPDSWindow(QMainWindow):
                 "src":p["src"],"score":a.get("threat_score",0),
                 "action":a["action"],"corr":a.get("correlation","")}))
 
-            # Buffer Flow Graph event
-            risk_map = {"CRITICAL": "CRITICAL", "HIGH": "HIGH",
-                        "MEDIUM": "SUSPICIOUS", "LOW": "NORMAL"}
-            self._buf_flows.append({
-                "src": p["src"], "dst": p.get("dst","?"),
-                "protocol": p.get("proto","TCP"), "packets": 1,
-                "risk": risk_map.get(a["sev"], "NORMAL"),
-            })
 
     # ── Verified GeoIP event → 3D globe ───────────────────────────────────────
     def _queue_globe_threat(self, packet: dict, alert: dict, force_block: bool = False):

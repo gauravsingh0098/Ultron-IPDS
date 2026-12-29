@@ -123,6 +123,8 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('"src_port": p.get("sport", 0)', self.app)
         self.assertIn('"dst_port": p.get("dport", 0)', self.app)
         self.assertIn('"bytes": p.get("size", 0)', self.app)
+        self.assertIn("window.ingestFlows(flows)", self.app)
+        self.assertIn("function ingestFlows(items)", self.html)
         self.assertIn("No simulated packets are shown.", self.html)
 
     def test_dashboard_has_operator_workflow_flowchart(self):

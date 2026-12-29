@@ -672,7 +672,7 @@ window.SOC = (() => {
     S.flows.unshift(item); S.flows=S.flows.slice(0,500);
     S.protocols[item.protocol]=(S.protocols[item.protocol]||0)+item.packets;
     for (const ip of [item.src,item.dst]) if(ip) S.talkers[ip]=(S.talkers[ip]||0)+item.packets;
-    S.traffic.in.push(item.packets); S.traffic.out.push(0); if(S.traffic.in.length>60){S.traffic.in.shift();S.traffic.out.shift();}
+    if(!deferRender){S.traffic.in.push(item.packets);S.traffic.out.push(0);if(S.traffic.in.length>60){S.traffic.in.shift();S.traffic.out.shift();}}
     const a=S.geoByIp[item.src], b=S.geoByIp[item.dst];
     if(a&&b&&!a.is_private&&!b.is_private&&Number.isFinite(a.latitude)&&Number.isFinite(b.latitude)) {
       const from=[a.city||a.country_name||item.src,a.latitude,a.longitude];
@@ -684,6 +684,9 @@ window.SOC = (() => {
   function ingestFlows(items){
     if(!Array.isArray(items)||!items.length)return;
     items.forEach(item=>ingestFlow(item,true));
+    S.traffic.in.push(items.reduce((total,item)=>total+(Number(item.packets)||1),0));
+    S.traffic.out.push(0);
+    if(S.traffic.in.length>60){S.traffic.in.shift();S.traffic.out.shift();}
     SOC.emit('flows');SOC.emit('tick');
   }
   function ingestGeoData(d) {
@@ -1150,13 +1153,13 @@ window.Dashboard = (() => {
     const vals=S.traffic.in,n=vals.length;if(!n){box.innerHTML='<p class="hint">Waiting for observed flow events. This sensor does not expose Gbps throughput.</p>';return;}
     const max=Math.max(1,...vals),x=i=>28+i*(w-36)/Math.max(1,n-1),y=v=>h-18-v/max*(h-34);
     const path=vals.map((v,i)=>`${i?'L':'M'}${x(i)},${y(v)}`).join('');
-    box.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Observed packet counts per flow event"><path d="${path}" fill="none" stroke="#1c9fc0" stroke-width="2"/><text x="28" y="14">Packets per observed flow event</text></svg>`;
+    box.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Observed packet count per UI update batch"><path d="${path}" fill="none" stroke="#1c9fc0" stroke-width="2"/><text x="28" y="14">Packets observed per UI batch (~3 s)</text></svg>`;
   }
   function protocols(){const rows=Object.entries(S.protocols).sort((a,b)=>b[1]-a[1]).slice(0,8);$('protocols').innerHTML=rows.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${Math.max(2,v/Math.max(1,...rows.map(x=>x[1]))*100)}%"></i><b>${v}</b></div>`).join('')||'<p class="hint">No flow events received.</p>';}
   function talkers(){const rows=Object.entries(S.talkers).sort((a,b)=>b[1]-a[1]).slice(0,12);$('talkers').innerHTML=rows.map(([ip,n])=>`<tr><td><code>${esc(ip)}</code></td><td class="num">${n}</td></tr>`).join('')||'<tr><td colspan="2">No observed talkers.</td></tr>';}
   function packetFlow(){
     const rows=S.flows.slice(0,14),list=$('packetFlow'),status=$('packetFlowStatus');
-    if(status)status.textContent=rows.length?`${S.flows.length} observed packet events in this session`:'WAITING FOR CAPTURE';
+    if(status)status.textContent=rows.length?'RECENT CAPTURED PACKETS':'WAITING FOR CAPTURE';
     list.innerHTML=rows.map(f=>{
       const source=`${f.src||'Source unavailable'}${f.src_port?':'+f.src_port:''}`;
       const destination=`${f.dst||'Destination unavailable'}${f.dst_port?':'+f.dst_port:''}`;

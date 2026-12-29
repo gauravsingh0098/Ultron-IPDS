@@ -339,6 +339,8 @@
     const open = incidents.filter(item => !["closed", "resolved"].includes(String(item.status || "").toLowerCase())).length;
     const total = incidents.length;
     const master = statusData.enabled === true ? "ON" : "OFF";
+    const corePanel = byId("soc-command-centre");
+    if (corePanel) corePanel.classList.toggle("is-enabled", statusData.enabled === true);
     const brain = statusData.agent_mode || "UNKNOWN";
     const system = byId("soc-system-status");
     if (system) system.textContent = "SYSTEM · ULTRON " + master + " · " + String(statusData.operational_readiness?.health || "WAITING") + " · " + open + " OPEN / " + total + " OBSERVED";

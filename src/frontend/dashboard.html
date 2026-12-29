@@ -406,13 +406,13 @@ body[data-page="ai"] th { background: #170307; }
   <div class="grid">
     <article class="glass panel span-8">
       <header><h3>Network activity</h3>
-        <div class="legend"><span><i style="background:#1c9fc0"></i>Flow events</span><span><i style="background:#d55181"></i>Packet observations</span></div>
+        <div class="legend"><span><i style="background:#1c9fc0"></i>Observed flows</span><span><i style="background:#d55181"></i>Packets per flow</span></div>
       </header>
       <p class="panel-explainer">A time-based view can help spot sudden changes in observed network activity. Open the detailed timeline only when you need it.</p>
       <details class="visual-details"><summary>Open flow activity timeline</summary><div class="chart" id="bandwidth"></div></details>
     </article>
     <article class="glass panel span-4">
-      <header><h3>Traffic by protocol</h3></header>
+      <header><h3>Packets by protocol</h3></header>
       <div id="protocols" class="bars"></div>
     </article>
     <article class="glass panel span-7">
@@ -421,8 +421,8 @@ body[data-page="ai"] th { background: #170307; }
       <div hidden><canvas id="topology" class="topology" role="img" aria-label="Network topology visualization is currently unavailable"></canvas></div>
     </article>
     <article class="glass panel span-5">
-      <header><h3>Most active sources</h3></header>
-      <div class="scroll"><table><thead><tr><th>Source IP</th><th class="num">Flow events</th></tr></thead><tbody id="talkers"></tbody></table></div>
+      <header><h3>Most active IPs</h3></header>
+      <div class="scroll"><table><thead><tr><th>IP address</th><th class="num">Packets observed</th></tr></thead><tbody id="talkers"></tbody></table></div>
     </article>
   </div>
 

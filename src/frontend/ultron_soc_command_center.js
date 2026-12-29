@@ -186,7 +186,7 @@
       '      <p>Collect read-only endpoint metadata, scan explicitly configured integrity roots, or submit normalized identity/cloud/provider events. Do not include usernames, command lines, raw file paths, packet payloads, credentials or file contents.</p>',
       '      <div class="soc-detection-grid">',
       '        <section><h3>NORMALIZED EVENT INTAKE</h3>',
-      '          <label>Event JSON<textarea id="soc-detection-event" rows="14" spellcheck="false">{ "event_id": "sample-auth-1", "event_type": "authentication", "host_id": "host-a", "source_ip": "203.0.113.10", "identity_ref": "opaque-identity-reference", "outcome": "failure" }</textarea></label>',
+      '          <label>Event JSON<textarea id="soc-detection-event" rows="14" spellcheck="false" placeholder="Paste a normalized event from a trusted telemetry source. No sample event is preloaded."></textarea></label>',
       '          <button type="button" id="soc-detection-submit">Analyze event</button>',
       '        </section>',
       '        <section><h3>SUPPORTED DETECTION FAMILIES</h3>',

@@ -340,7 +340,7 @@
           <canvas id="soc-globe-canvas" aria-label="Animated wireframe globe fallback"></canvas><div id="soc-globe-webgl" aria-label="Interactive 3D Earth threat globe"></div>
           <div class="soc-globe-overlay"><b>THREAT ACTIVITY</b><span id="soc-map-count">0 GEO EVENTS</span><div class="soc-side-sub" id="soc-map-state">Waiting for GeoIP observations</div></div>
           <div class="soc-globe-hint">DRAG TO ROTATE · SCROLL TO ZOOM · HOVER NODES / ARCS</div>
-          <div class="soc-globe-tools"><button class="soc-action" id="soc-demo-toggle" type="button" aria-pressed="false">Demo simulation: OFF</button><span id="soc-threat-mode">LIVE DATA MODE</span></div>
+          <div class="soc-globe-tools"><span id="soc-threat-mode">LIVE BACKEND EVENTS ONLY</span></div>
           <div id="soc-threat-tooltip" class="soc-threat-tooltip" role="status" aria-live="polite"></div>
         </div>
         <div class="soc-ai-bar">
@@ -740,7 +740,7 @@
   const socLiveThreats = [];
   const SOC_THREAT_TTL = 9000;
   const SOC_SEVERITY = {critical:0xff3b5c,high:0xff3b5c,medium:0xf59e0b,suspicious:0xf59e0b,blocked:0x00f0ff,normal:0x00f0ff,low:0x00f0ff};
-  let socDemoTimer = null, socDemoEnabled = false, socThreatSocket = null, socThreatApiTimer = null, socRaycaster = null, socPointerNdc = null, socInteractionUntil = 0;
+  let socThreatSocket = null, socThreatApiTimer = null, socRaycaster = null, socPointerNdc = null, socInteractionUntil = 0;
   const socThreatTooltip = () => $("soc-threat-tooltip");
   function socThreatColor(severity){return SOC_SEVERITY[String(severity||"medium").toLowerCase()] ?? SOC_SEVERITY.medium;}
   function socThreatLabel(severity){return String(severity||"MEDIUM").toUpperCase();}
@@ -829,30 +829,12 @@
     });
     canvas.addEventListener("pointerleave",()=>{socThreatTooltip()?.classList.remove("show");socInteractionUntil=performance.now()+3000;});
   }
-  function socDemoThreat(){
-    const starts=[{lat:37.77,lng:-122.42,ip:"198.51.100.24",country:"United States"},{lat:51.5,lng:-.12,ip:"203.0.113.41",country:"United Kingdom"},{lat:35.68,lng:139.69,ip:"192.0.2.87",country:"Japan"},{lat:55.75,lng:37.62,ip:"198.51.100.62",country:"Demo region"},{lat:-23.55,lng:-46.63,ip:"203.0.113.19",country:"Brazil"}];
-    const targets=[{lat:19.076,lng:72.878,name:"Mumbai, India"},{lat:28.614,lng:77.209,name:"New Delhi, India"},{lat: FrankfurtLat(),lng:8.68,name:"Frankfurt, Germany"},{lat:1.352,lng:103.82,name:"Singapore"}];
-    const a=starts[Math.floor(Math.random()*starts.length)],b=targets[Math.floor(Math.random()*targets.length)];
-    const severity=["critical","medium","suspicious","blocked"][Math.floor(Math.random()*4)];
-    addLiveThreat({startLat:a.lat,startLng:a.lng,endLat:b.lat,endLng:b.lng,type:["DDoS","SQL Injection","Brute Force","Port Scan"][Math.floor(Math.random()*4)],severity,sourceIp:a.ip,sourceCountry:a.country,targetLocation:b.name,timestamp:new Date().toLocaleTimeString(),demo:true});
-  }
-  function FrankfurtLat(){return 50.11;}
-  function setThreatDemoMode(enabled){
-    socDemoEnabled=!!enabled;
-    if(socDemoTimer){clearInterval(socDemoTimer);socDemoTimer=null;}
-    if(socDemoEnabled){socDemoThreat();socDemoTimer=setInterval(socDemoThreat,1500);}
-    const button=$("soc-demo-toggle"),mode=$("soc-threat-mode");
-    if(button){button.textContent="Demo simulation: "+(socDemoEnabled?"ON":"OFF");button.setAttribute("aria-pressed",String(socDemoEnabled));}
-    if(mode)mode.textContent=socDemoEnabled?"DEMO SIMULATION · SYNTHETIC":"LIVE DATA MODE";
-  }
-  window.setThreatDemoMode=setThreatDemoMode;
   window.connectThreatApi=function(endpoint,intervalMs=3000){
     let parsed;
     try{parsed=new URL(endpoint,window.location.href);}catch(_){throw new Error("A valid Flask/API URL is required");}
     if(!["http:","https:"].includes(parsed.protocol))throw new Error("A Flask/API http(s) endpoint is required");
     if(socThreatApiTimer){clearInterval(socThreatApiTimer);socThreatApiTimer=null;}
     if(socThreatSocket){socThreatSocket.close();socThreatSocket=null;}
-    setThreatDemoMode(false);
     const poll=async()=>{
       try{
         const response=await fetch(parsed.href,{headers:{Accept:"application/json"},cache:"no-store"});
@@ -910,7 +892,6 @@
     const stopDrag=event=>{if(event.pointerId===socPointer){socDrag=false;socPointer=null;setTimeout(()=>{if(!socDrag)socVelocityX=0;},3000);}};
     canvas.addEventListener("pointerup",stopDrag);canvas.addEventListener("pointercancel",stopDrag);
     canvas.addEventListener("wheel",event=>{event.preventDefault();socGlobeScale=Math.max(.78,Math.min(1.35,socGlobeScale+(event.deltaY>0?-.06:.06)));socCamera.position.z=8.7/socGlobeScale;},{passive:false});
-    $("soc-demo-toggle")?.addEventListener("click",()=>setThreatDemoMode(!socDemoEnabled));
     socGlobeReady=true;host.classList.add("ready");host.closest(".soc-globe-stage")?.classList.add("webgl-active");
     socCreateLandParticles().catch(error=>{console.error("[Sentinel SOC] LAND INITIALIZATION FAILED:",error);console.error("Land error details:",error?.stack||error?.message||String(error));const hint=document.querySelector(".soc-globe-hint");if(hint)hint.textContent="LAND LAYER ERROR: "+(error?.message||String(error));});
     syncSocGlobeThree();

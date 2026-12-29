@@ -639,3 +639,15 @@ body[data-page="ai"] .workspace-intro{display:none}
  #page-ai #ultron-soc-root .soc-status-pill{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){body[data-page="dashboard"] *,#page-ai #ultron-soc-root *{scroll-behavior:auto!important}}
+
+
+/* ULTRON core: subtle depth and breathing light without replacing the original particle sphere. */
+#page-ai #ultron-soc-root .soc-core-canvas{animation:ultron-core-aura 5.2s ease-in-out infinite alternate;transform:translateZ(0)}
+@keyframes ultron-core-aura{
+  0%{filter:drop-shadow(0 0 15px rgba(246,52,77,.18)) drop-shadow(0 0 34px rgba(246,52,77,.08))}
+  100%{filter:drop-shadow(0 0 25px rgba(255,75,96,.42)) drop-shadow(0 0 58px rgba(205,31,60,.18))}
+}
+#page-ai #ultron-soc-root .soc-center .soc-hud{animation:soc-hud-spin 52s linear infinite}
+#page-ai #ultron-soc-root .soc-center:before{background:linear-gradient(90deg,transparent,rgba(255,112,127,.48),transparent)}
+#page-ai #ultron-soc-root .soc-center:after{background:linear-gradient(90deg,transparent,rgba(255,112,127,.26),transparent)}
+@media(prefers-reduced-motion:reduce){#page-ai #ultron-soc-root .soc-core-canvas{animation:none}}

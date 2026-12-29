@@ -43,6 +43,7 @@ class DashboardContractTests(unittest.TestCase):
         cls.css = (FRONTEND / "ultron_soc_command_center.css").read_text(
             encoding="utf-8"
         )
+        cls.legacy_soc = (FRONTEND / "sentinel_soc.js").read_text(encoding="utf-8")
         cls.markup = DashboardMarkup()
         cls.markup.feed(cls.html)
 
@@ -115,6 +116,25 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('corePanel.classList.toggle("is-enabled", statusData.enabled === true)', self.command_center)
         self.assertIn("ultron-core-idle", self.css)
         self.assertIn(".soc-center.is-enabled .soc-core-canvas{animation-name:ultron-core-active", self.css)
+
+    def test_packet_flow_uses_real_capture_metadata(self):
+        self.assertIn('id="packetFlow"', self.html)
+        self.assertIn("function packetFlow()", self.html)
+        self.assertIn('"src_port": p.get("sport", 0)', self.app)
+        self.assertIn('"dst_port": p.get("dport", 0)', self.app)
+        self.assertIn('"bytes": p.get("size", 0)', self.app)
+        self.assertIn("No simulated packets are shown.", self.html)
+
+    def test_dashboard_has_operator_workflow_flowchart(self):
+        self.assertIn('class="workflow-flow"', self.html)
+        self.assertIn("APPROVED RESPONSE", self.html)
+        self.assertIn("Policy and operator gate", self.html)
+
+    def test_synthetic_demo_and_prefilled_sample_events_are_removed(self):
+        self.assertNotIn("socDemoThreat", self.legacy_soc)
+        self.assertNotIn("setThreatDemoMode", self.legacy_soc)
+        self.assertNotIn("soc-demo-toggle", self.legacy_soc)
+        self.assertNotIn("sample-auth-1", self.command_center)
 
 
 if __name__ == "__main__":

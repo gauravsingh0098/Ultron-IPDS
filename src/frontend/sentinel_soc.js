@@ -851,7 +851,7 @@
     if(socThreatApiTimer){clearInterval(socThreatApiTimer);socThreatApiTimer=null;}
     if(socThreatSocket){socThreatSocket.close();socThreatSocket=null;}
     if(typeof url!=="string"||!/^wss?:\/\//i.test(url))throw new Error("A ws:// or wss:// URL is required");
-    setThreatDemoMode(false);socThreatSocket=new WebSocket(url);
+    socThreatSocket=new WebSocket(url);
     socThreatSocket.addEventListener("message",event=>{try{addLiveThreat(JSON.parse(event.data));}catch(error){console.warn("[Sentinel SOC] Invalid threat WebSocket message",error);}});
     return socThreatSocket;
   };

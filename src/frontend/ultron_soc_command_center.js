@@ -38,7 +38,7 @@
       '<div class="soc-command-body">',
       '  <section class="soc-main" aria-label="ULTRON security operations centre">',
       '    <aside class="soc-panel soc-left" id="soc-threats">',
-      '      <div class="soc-panel-head"><div><h2>Threats to review</h2><p>Backend-reported incidents and triage status.</p></div><small>EVENT QUEUE</small></div>',
+      '      <div class="soc-panel-head"><div><h2>Threats to review</h2><p>Backend-reported incidents and triage status.</p></div><small>LIVE BACKEND EVENTS</small></div>',
       '      <div class="soc-filter-row" aria-label="Filter incidents">',
       '        <button type="button" data-filter="all" aria-pressed="true">All Threats</button>',
       '        <button type="button" data-filter="critical" aria-pressed="false">Critical</button>',

@@ -2116,9 +2116,8 @@ class IPDSWindow(QMainWindow):
             parts.append(f"""
 (function(){{
     var flows = {flows_json};
-    flows.forEach(function(f){{
-        if(window.ingestFlow) window.ingestFlow(f);
-    }});
+    if(window.ingestFlows) window.ingestFlows(flows);
+    else if(window.ingestFlow) flows.forEach(function(f){{ window.ingestFlow(f); }});
 }})();""")
 
         # 5. Push verified GeoIP-backed threat events to the 3D Earth.

@@ -667,3 +667,67 @@ body[data-page="dashboard"] .globe-wrap:before{content:"";position:absolute;z-in
 body[data-page="dashboard"] .globe-wrap:after{content:"";position:absolute;z-index:0;left:50%;top:46%;width:min(88%,520px);height:min(45%,250px);transform:translate(-50%,-50%) rotate(-18deg);border:1px dashed rgba(91,213,232,.13);border-radius:50%;pointer-events:none}
 body[data-page="dashboard"] #globe{z-index:1;filter:drop-shadow(0 0 18px rgba(53,214,242,.12))}
 body[data-page="dashboard"] .globe-legend{z-index:2}
+
+
+/* Keep the existing automation selector and task form visible in the new Copilot panel. */
+#page-ai #ultron-soc-root .soc-brain-controls,
+#page-ai #ultron-soc-root .soc-side-controls{
+  margin-top:12px;
+  padding-top:11px;
+  border-top:1px solid rgba(255,112,127,.15);
+}
+#page-ai #ultron-soc-root .soc-control-label{
+  margin:0 0 8px;
+  color:#ff929e;
+  font:600 9px 'IBM Plex Mono',monospace;
+  letter-spacing:1px;
+}
+#page-ai #ultron-soc-root #modes{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+#page-ai #ultron-soc-root #modes button{
+  min-width:0;
+  padding:9px 5px;
+  border:1px solid rgba(255,112,127,.2);
+  border-radius:8px;
+  background:rgba(255,255,255,.035);
+  color:#e3d9df;
+  font-size:10px;
+  line-height:1.3;
+}
+#page-ai #ultron-soc-root #modes button[aria-checked=true]{
+  border-color:rgba(255,112,127,.58);
+  background:linear-gradient(180deg,rgba(191,43,65,.42),rgba(91,19,32,.38));
+  color:#fff;
+  box-shadow:0 0 14px rgba(229,56,77,.13);
+}
+#page-ai #ultron-soc-root .soc-side-controls form{
+  display:flex;
+  width:100%;
+  max-width:none;
+  gap:7px;
+  align-items:stretch;
+}
+#page-ai #ultron-soc-root .soc-side-controls form input{
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  font-size:11px;
+}
+#page-ai #ultron-soc-root .soc-side-controls form button{
+  flex:0 0 auto;
+  min-height:38px;
+  padding:7px 12px;
+  font-size:10px;
+}
+#page-ai #ultron-soc-root .soc-side-controls .msg{
+  min-height:0;
+  margin:8px 0 0;
+  color:#c6aeb5;
+  line-height:1.5;
+}
+@media(max-width:760px){
+  #page-ai #ultron-soc-root #modes button{padding:10px 4px;font-size:9px}
+}

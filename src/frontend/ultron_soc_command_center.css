@@ -731,3 +731,50 @@ body[data-page="dashboard"] .globe-legend{z-index:2}
 @media(max-width:760px){
   #page-ai #ultron-soc-root #modes button{padding:10px 4px;font-size:9px}
 }
+
+
+/* Evidence-led packet path and SOC workflow visuals. */
+body[data-page="dashboard"] .packet-flow-list{display:grid;gap:8px;list-style:none}
+body[data-page="dashboard"] .packet-flow-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.7fr) minmax(0,1fr) auto;
+  align-items:center;gap:12px;padding:11px 12px;border:1px solid rgba(119,170,202,.15);
+  border-radius:10px;background:linear-gradient(100deg,rgba(7,22,31,.7),rgba(8,13,24,.52));
+}
+body[data-page="dashboard"] .packet-endpoint{min-width:0;display:grid;gap:4px}
+body[data-page="dashboard"] .packet-endpoint small{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#7898ad}
+body[data-page="dashboard"] .packet-endpoint code{font-size:11px;overflow-wrap:anywhere;color:#d8edf7}
+body[data-page="dashboard"] .packet-flow-link{display:flex;align-items:center;justify-content:center;gap:8px;color:#72cfe0}
+body[data-page="dashboard"] .packet-flow-link span{font-size:10px;color:#9db5c5;text-align:center}
+body[data-page="dashboard"] .packet-flow-link b{font-size:19px;color:#58d4dc;text-shadow:0 0 12px rgba(88,212,220,.35)}
+body[data-page="dashboard"] .packet-flow-footer{display:grid;justify-items:end;gap:5px;white-space:nowrap}
+body[data-page="dashboard"] .packet-flow-footer time{font:9px 'IBM Plex Mono',monospace;color:#8098a9}
+body[data-page="dashboard"] .packet-risk{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.5px;color:#a8c7d3}
+body[data-page="dashboard"] .packet-risk.risk-high,body[data-page="dashboard"] .packet-risk.risk-critical{color:#ff7889}
+body[data-page="dashboard"] .packet-risk.risk-suspicious{color:#f4c16d}
+body[data-page="dashboard"] .packet-flow-empty{padding:22px 12px;text-align:center;color:#92aabd;font-size:12px;border:1px dashed rgba(119,170,202,.2);border-radius:10px}
+body[data-page="dashboard"] .workflow-flow{display:grid;gap:13px}
+body[data-page="dashboard"] .workflow-track{display:flex;align-items:stretch;gap:7px;flex-wrap:wrap}
+body[data-page="dashboard"] .workflow-node{
+  flex:1 1 115px;min-width:0;display:grid;align-content:center;gap:6px;padding:12px 11px;
+  border:1px solid rgba(83,195,213,.24);border-radius:10px;
+  background:linear-gradient(145deg,rgba(20,66,81,.42),rgba(7,20,30,.62));
+}
+body[data-page="dashboard"] .workflow-node b{font:600 10px 'IBM Plex Mono',monospace;color:#b8f0f0;letter-spacing:.3px}
+body[data-page="dashboard"] .workflow-node span{font-size:10px;line-height:1.45;color:#9db4c4}
+body[data-page="dashboard"] .workflow-node-gated{border-color:rgba(244,181,91,.36);background:linear-gradient(145deg,rgba(91,62,27,.28),rgba(22,18,18,.6))}
+body[data-page="dashboard"] .workflow-node-gated b{color:#f5ca83}
+body[data-page="dashboard"] .workflow-arrow{align-self:center;color:#5ecbd6;font-size:16px}
+body[data-page="dashboard"] .workflow-outcomes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+body[data-page="dashboard"] .workflow-outcome{display:grid;gap:5px;padding:10px 12px;border-radius:9px;border:1px solid rgba(119,170,202,.15);background:rgba(5,13,22,.45)}
+body[data-page="dashboard"] .workflow-outcome strong{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:#a8c4d1}
+body[data-page="dashboard"] .workflow-outcome span{font-size:10px;line-height:1.5;color:#8fa7b7}
+body[data-page="dashboard"] .workflow-outcome-response{border-color:rgba(244,181,91,.28)}
+body[data-page="dashboard"] .workflow-outcome-response strong{color:#f5ca83}
+@media(max-width:760px){
+  body[data-page="dashboard"] .packet-flow-row{grid-template-columns:1fr;gap:7px}
+  body[data-page="dashboard"] .packet-flow-link{justify-content:flex-start}
+  body[data-page="dashboard"] .packet-flow-footer{display:flex;justify-content:space-between;justify-items:initial}
+  body[data-page="dashboard"] .workflow-arrow{display:none}
+  body[data-page="dashboard"] .workflow-node{flex-basis:calc(50% - 8px)}
+  body[data-page="dashboard"] .workflow-outcomes{grid-template-columns:1fr}
+}

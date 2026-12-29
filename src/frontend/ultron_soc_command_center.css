@@ -641,21 +641,25 @@ body[data-page="ai"] .workspace-intro{display:none}
 @media(prefers-reduced-motion:reduce){body[data-page="dashboard"] *,#page-ai #ultron-soc-root *{scroll-behavior:auto!important}}
 
 
-/* ULTRON core: subtle depth and breathing light without replacing the original particle sphere. */
-#page-ai #ultron-soc-root .soc-core-canvas{animation:ultron-core-aura 5.2s ease-in-out infinite alternate;transform:translateZ(0)}
-@keyframes ultron-core-aura{
-  0%{filter:drop-shadow(0 0 15px rgba(246,52,77,.18)) drop-shadow(0 0 34px rgba(246,52,77,.08))}
-  100%{filter:drop-shadow(0 0 25px rgba(255,75,96,.42)) drop-shadow(0 0 58px rgba(205,31,60,.18))}
+/* ULTRON core: calm idle animation, stronger activity only after backend enablement. */
+#page-ai #ultron-soc-root .soc-core-canvas{animation:ultron-core-idle 6.5s ease-in-out infinite alternate;transform:translateZ(0)}
+@keyframes ultron-core-idle{
+  0%{filter:drop-shadow(0 0 5px rgba(190,50,72,.10))}
+  100%{filter:drop-shadow(0 0 11px rgba(210,55,75,.22))}
 }
-#page-ai #ultron-soc-root .soc-center .soc-hud{animation:soc-hud-spin 52s linear infinite}
+@keyframes ultron-core-active{
+  0%{filter:drop-shadow(0 0 16px rgba(246,52,77,.20)) drop-shadow(0 0 30px rgba(246,52,77,.08))}
+  100%{filter:drop-shadow(0 0 28px rgba(255,75,96,.48)) drop-shadow(0 0 58px rgba(205,31,60,.20))}
+}
+#page-ai #ultron-soc-root .soc-center .soc-hud{animation:soc-hud-spin 90s linear infinite}
 #page-ai #ultron-soc-root .soc-center:before{background:linear-gradient(90deg,transparent,rgba(255,112,127,.48),transparent)}
 #page-ai #ultron-soc-root .soc-center:after{background:linear-gradient(90deg,transparent,rgba(255,112,127,.26),transparent)}
 @media(prefers-reduced-motion:reduce){#page-ai #ultron-soc-root .soc-core-canvas{animation:none}}
 
 
 #page-ai #ultron-soc-root .soc-center.is-enabled{border-color:rgba(255,91,111,.48);box-shadow:inset 0 0 78px rgba(222,38,61,.12),0 0 34px rgba(226,47,72,.12),0 16px 40px rgba(0,0,0,.3)}
-#page-ai #ultron-soc-root .soc-center.is-enabled .soc-hud{border-color:rgba(255,123,136,.62);box-shadow:0 0 42px rgba(235,50,75,.28),inset 0 0 42px rgba(235,50,75,.13)}
-#page-ai #ultron-soc-root .soc-center:not(.is-enabled) .soc-core-canvas{filter:drop-shadow(0 0 13px rgba(190,50,72,.16));}
+#page-ai #ultron-soc-root .soc-center.is-enabled .soc-hud{animation-duration:36s;border-color:rgba(255,123,136,.62);box-shadow:0 0 42px rgba(235,50,75,.28),inset 0 0 42px rgba(235,50,75,.13)}
+#page-ai #ultron-soc-root .soc-center.is-enabled .soc-core-canvas{animation-name:ultron-core-active;animation-duration:3.8s}
 
 
 /* Existing GeoIP globe: add a restrained orbital frame around the real canvas renderer. */

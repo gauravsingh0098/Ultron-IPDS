@@ -88,10 +88,12 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("LIVE BACKEND EVENTS", self.command_center)
 
     def test_dashboard_ids_are_unique(self):
+        counts = dict(self.markup.id_counts)
+        generated_ids = re.findall(r'\\bid=["\']([^"\']+)["\']', self.command_center)
+        for element_id in generated_ids:
+            counts[element_id] = counts.get(element_id, 0) + 1
         duplicates = sorted(
-            element_id
-            for element_id, count in self.markup.id_counts.items()
-            if count > 1
+            element_id for element_id, count in counts.items() if count > 1
         )
         self.assertFalse(duplicates, "Duplicate dashboard IDs: " + ", ".join(duplicates))
 

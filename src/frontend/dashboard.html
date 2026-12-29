@@ -387,7 +387,7 @@ body[data-page="ai"] th { background: #170307; }
     <div class="kpis" id="kpis"></div>
 
     <div class="globe-wrap">
-      <canvas id="globe" role="img" aria-label="Rotating globe showing live network traffic between cities and data centres"></canvas>
+      <canvas id="globe" role="img" aria-label="Rotating GeoIP globe. Arcs appear when observed network flows include usable location data."></canvas>
       <div class="globe-legend">
         <span><i style="background:#5eead4"></i>Verified GeoIP flow</span>
         <span><i style="background:#ff5470"></i>Elevated-risk flow</span>
@@ -421,8 +421,8 @@ body[data-page="ai"] th { background: #170307; }
       <div hidden><canvas id="topology" class="topology" role="img" aria-label="Network topology visualization is currently unavailable"></canvas></div>
     </article>
     <article class="glass panel span-5">
-      <header><h3>Most active hosts</h3></header>
-      <div class="scroll"><table><thead><tr><th>Host</th><th>Address</th><th class="num">Events</th></tr></thead><tbody id="talkers"></tbody></table></div>
+      <header><h3>Most active sources</h3></header>
+      <div class="scroll"><table><thead><tr><th>Source IP</th><th class="num">Flow events</th></tr></thead><tbody id="talkers"></tbody></table></div>
     </article>
   </div>
 
@@ -470,10 +470,10 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Host security -->
-  <h2 class="section-title" id="hostsec">Host system security</h2><p class="section-description">Select an endpoint to review host details and the security state currently reported by the backend.</p>
+  <h2 class="section-title" id="hostsec">Local sensor health</h2><p class="section-description">Review local sensor health and host metrics reported by the backend. A remote endpoint inventory is not connected to this view.</p>
   <div class="grid">
     <article class="glass panel span-7">
-      <header><h3>Monitored endpoints</h3><span class="hint">Select a host to inspect it</span></header>
+      <header><h3>Local sensor metrics</h3><span class="hint">Reported by this device</span></header>
       <div id="hostMap" class="hostmap"></div>
       <div class="legend host-legend">
         <span><i class="h-healthy"></i>Healthy</span><span><i class="h-warning"></i>Warning</span><span><i class="h-critical"></i>Critical</span><span><i class="h-isolated"></i>Isolated</span>
@@ -1119,7 +1119,7 @@ window.Dashboard = (() => {
     box.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Observed packet counts per flow event"><path d="${path}" fill="none" stroke="#1c9fc0" stroke-width="2"/><text x="28" y="14">Packets per observed flow event</text></svg>`;
   }
   function protocols(){const rows=Object.entries(S.protocols).sort((a,b)=>b[1]-a[1]).slice(0,8);$('protocols').innerHTML=rows.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${Math.max(2,v/Math.max(1,...rows.map(x=>x[1]))*100)}%"></i><b>${v}</b></div>`).join('')||'<p class="hint">No flow events received.</p>';}
-  function talkers(){const rows=Object.entries(S.talkers).sort((a,b)=>b[1]-a[1]).slice(0,12);$('talkers').innerHTML=rows.map(([ip,n])=>`<tr><td>${esc(ip)}</td><td>${esc(ip)}</td><td class="num">${n}</td></tr>`).join('')||'<tr><td colspan="3">No observed talkers.</td></tr>';}
+  function talkers(){const rows=Object.entries(S.talkers).sort((a,b)=>b[1]-a[1]).slice(0,12);$('talkers').innerHTML=rows.map(([ip,n])=>`<tr><td><code>${esc(ip)}</code></td><td class="num">${n}</td></tr>`).join('')||'<tr><td colspan="2">No observed talkers.</td></tr>';}
   function hourly(){const box=$('hourly'),w=box.clientWidth,h=box.clientHeight;if(!w)return;const totals=S.hourly.map(x=>Object.values(x).reduce((a,b)=>a+b,0));const max=Math.max(1,...totals);const bars=totals.map((v,i)=>{const bw=(w-32)/24-2, bh=(h-28)*v/max;return `<rect x="${28+i*(w-32)/24}" y="${h-18-bh}" width="${bw}" height="${bh}" fill="#e85b73"/>`;}).join('');box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${bars}<text x="28" y="${h-3}">00:00</text><text x="${w-4}" y="${h-3}" text-anchor="end">Now</text></svg>`;}
   function heat(){const entries=Object.entries(S.heat).filter(x=>x[1]>0);$('heat').innerHTML=entries.map(([k,v])=>`<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')||'<p class="hint">No detection categories received.</p>';}
   function incidents(){

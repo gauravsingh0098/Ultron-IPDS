@@ -89,7 +89,7 @@ class DashboardContractTests(unittest.TestCase):
 
     def test_dashboard_ids_are_unique(self):
         counts = dict(self.markup.id_counts)
-        generated_ids = re.findall(r'\\bid=["\']([^"\']+)["\']', self.command_center)
+        generated_ids = re.findall(r'\bid=["']([^"']+)["']', self.command_center)
         for element_id in generated_ids:
             counts[element_id] = counts.get(element_id, 0) + 1
         duplicates = sorted(

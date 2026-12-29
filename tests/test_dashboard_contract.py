@@ -125,6 +125,7 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('"bytes": p.get("size", 0)', self.app)
         self.assertIn("window.ingestFlows(flows)", self.app)
         self.assertIn("function ingestFlows(items)", self.html)
+        self.assertIn("Packets observed per UI batch (~3 s)", self.html)
         self.assertIn("No simulated packets are shown.", self.html)
 
     def test_dashboard_has_operator_workflow_flowchart(self):

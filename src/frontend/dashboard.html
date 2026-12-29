@@ -667,7 +667,7 @@ window.SOC = (() => {
     S.logs.unshift({t:SOC.time(item.timestamp),host:item.source_ip||'—',line:`${item.severity.toUpperCase()} ${item.title} ${item.source_ip}`}); S.logs=S.logs.slice(0,200);
     refresh();
   }
-  function ingestFlow(f) {
+  function ingestFlow(f, deferRender=false) {
     const item={...f,src:safe(f.src),dst:safe(f.dst),src_port:Number(f.src_port)||0,dst_port:Number(f.dst_port)||0,protocol:safe(f.protocol||'OTHER').toUpperCase(),packets:Number(f.packets)||1,bytes:Number(f.bytes)||0,tcp_flags:safe(f.tcp_flags),timestamp:safe(f.timestamp),risk:safe(f.risk||'NORMAL'),t:Date.now()};
     S.flows.unshift(item); S.flows=S.flows.slice(0,500);
     S.protocols[item.protocol]=(S.protocols[item.protocol]||0)+item.packets;
@@ -679,7 +679,12 @@ window.SOC = (() => {
       const to=[b.city||b.country_name||item.dst,b.latitude,b.longitude];
       SOC.emit('flow',{from,to,bad:/HIGH|CRITICAL|BLOCK/i.test(item.risk),ip:item.src,type:item.protocol,severity:item.risk,t:SOC.time()});
     }
-    SOC.emit('flows'); SOC.emit('tick');
+    if(!deferRender){SOC.emit('flows');SOC.emit('tick');}
+  }
+  function ingestFlows(items){
+    if(!Array.isArray(items)||!items.length)return;
+    items.forEach(item=>ingestFlow(item,true));
+    SOC.emit('flows');SOC.emit('tick');
   }
   function ingestGeoData(d) {
     // app.py publishes `ip_table`; accept `ips` as a compatibility alias.
@@ -719,7 +724,7 @@ window.SOC = (() => {
   function ingestSentinelProgress(x){S.tasks.unshift({...x,kind:'sentinel-progress'});S.tasks=S.tasks.slice(0,100);SOC.emit('tasks');}
   function ingestSentinelInvestigation(x){S.taskResults.unshift({...x,kind:'sentinel-investigation'});S.taskResults=S.taskResults.slice(0,100);SOC.emit('tasks');}
   function toast(message,kind){const el=document.getElementById('cmdReply')||document.getElementById('blockMsg');if(el)el.textContent=String(message);}
-  Object.assign(window,{ingestAlert,ingestFlow,ingestGeoData,ingestThreatProfile,ingestCorrelation,addLiveThreat,ingestSysmon,syncBlockedIPs,ingestBlockedIP,removeBlockedIP,ingestAltronStatus,ingestAltronIncident,ingestAltronInvestigation,ingestAltronTaskResult,ingestUltronApproval,ingestUltronApprovals,sentinelApplySettings,ingestSentinelProgress,ingestSentinelInvestigation,toast,
+  Object.assign(window,{ingestAlert,ingestFlow,ingestFlows,ingestGeoData,ingestThreatProfile,ingestCorrelation,addLiveThreat,ingestSysmon,syncBlockedIPs,ingestBlockedIP,removeBlockedIP,ingestAltronStatus,ingestAltronIncident,ingestAltronInvestigation,ingestAltronTaskResult,ingestUltronApproval,ingestUltronApprovals,sentinelApplySettings,ingestSentinelProgress,ingestSentinelInvestigation,toast,
     renderAlertsTable:()=>{},renderAttacksGrid:()=>{},renderDonut:()=>{},updateTypeFilter:()=>{},batchUpdateChart:()=>{},updateHeroCounters:()=>{},updateSummaryMetrics:()=>{},renderThreatScores:()=>{},renderCorrelations:()=>{},
     _geoInitMap:()=>{}});
 })();

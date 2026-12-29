@@ -1177,6 +1177,9 @@ window.Dashboard = (() => {
   function renderAll(){kpis();feed();bandwidth();protocols();talkers();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();}
   function init(){
     Globe.create($('globe'));Engine.add($('topology'),()=>{});Engine.add($('radar'),()=>{});unavailable();
+    document.querySelectorAll('.visual-details').forEach(details=>details.addEventListener('toggle',()=>{
+      if(details.open) requestAnimationFrame(()=>renderAll());
+    }));
     const refresh=()=>active()&&renderAll();
     ['tick','incidents','flows','geo','sysmon','blocked','audit','profiles','correlations'].forEach(n=>SOC.on(n,refresh));
     $('logSearch').addEventListener('input',logs);

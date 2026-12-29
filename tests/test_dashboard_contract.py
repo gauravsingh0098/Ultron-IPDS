@@ -104,6 +104,13 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("Local sensor health", self.html)
         self.assertIn("A remote endpoint inventory is not connected to this view.", self.html)
 
+    def test_ultron_workspace_keeps_existing_mode_and_task_controls_visible(self):
+        self.assertIn('moveExistingNode("modes", modeSlot)', self.command_center)
+        self.assertIn('moveExistingNode("cmdForm", commandSlot)', self.command_center)
+        self.assertIn('moveExistingNode("cmdReply", commandSlot)', self.command_center)
+        self.assertIn('id="soc-brain-controls"', self.command_center)
+        self.assertIn('id="soc-side-controls"', self.command_center)
+
     def test_ultron_core_visual_state_uses_backend_enablement(self):
         self.assertIn('corePanel.classList.toggle("is-enabled", statusData.enabled === true)', self.command_center)
         self.assertIn("ultron-core-idle", self.css)

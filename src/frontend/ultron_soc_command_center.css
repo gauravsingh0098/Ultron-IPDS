@@ -928,3 +928,28 @@ body[data-page="ai"] #ultron-soc-root .soc-core-caption p{font-size:9px}
   #page-ai #ultron-soc-root .soc-block-request button{grid-column:1}
 }
 #page-ai #ultron-soc-root .soc-approval-policy-note{color:#e4b9bc;font-size:.68rem;line-height:1.45}
+
+/* Advanced workflows stay discoverable without overwhelming the command centre. */
+#page-ai #ultron-soc-root .soc-advanced-content{display:grid;gap:10px;margin-top:12px}
+#page-ai #ultron-soc-root .soc-workflow-detail{
+  min-width:0;border:1px solid rgba(229,56,59,.28);border-radius:11px;
+  background:linear-gradient(145deg,rgba(36,15,19,.78),rgba(15,9,12,.86));overflow:hidden;
+}
+#page-ai #ultron-soc-root .soc-workflow-detail>summary{
+  display:flex;align-items:center;gap:10px;padding:13px 15px;
+  color:#f3dfe1;font-size:.82rem;font-weight:700;cursor:pointer;list-style:none;
+}
+#page-ai #ultron-soc-root .soc-workflow-detail>summary::-webkit-details-marker{display:none}
+#page-ai #ultron-soc-root .soc-workflow-detail>summary::before{
+  content:"+";display:grid;place-items:center;width:22px;height:22px;
+  border:1px solid rgba(255,119,114,.4);border-radius:7px;color:#ff8b8d;
+  font-size:1rem;line-height:1;
+}
+#page-ai #ultron-soc-root .soc-workflow-detail[open]>summary{
+  border-bottom:1px solid rgba(229,56,59,.22);background:rgba(229,56,59,.07);
+}
+#page-ai #ultron-soc-root .soc-workflow-detail[open]>summary::before{content:"−"}
+#page-ai #ultron-soc-root .soc-workflow-detail>section{margin:0;padding:14px;border:0;border-radius:0;background:transparent}
+#page-ai #ultron-soc-root .soc-workflow-detail>section>.soc-panel{margin:0}
+#page-ai #ultron-soc-root .soc-advanced>summary{user-select:none}
+#page-ai #ultron-soc-root .soc-advanced-content{padding-bottom:4px}

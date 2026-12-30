@@ -112,6 +112,24 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('id="soc-brain-controls"', self.command_center)
         self.assertIn('id="soc-side-controls"', self.command_center)
 
+    def test_ultron_particle_logo_has_no_caption_or_brand_name_beneath_it(self):
+        self.assertNotIn("soc-core-caption", self.command_center)
+        self.assertIn('core.insertBefore(coreCanvas, core.firstChild)', self.command_center)
+        self.assertIn('aria-label", "Animated ULTRON particle-sphere core"', self.command_center)
+
+    def test_ultron_core_has_layered_animation_and_reduced_motion_support(self):
+        self.assertIn("ultron-orbit-rotate", self.css)
+        self.assertIn("ultron-core-float", self.css)
+        self.assertIn("ultron-core-breathe-active", self.css)
+        self.assertIn("@media(prefers-reduced-motion:reduce)", self.css)
+
+    def test_soc_overview_uses_responsive_visual_refresh_without_changing_data_sources(self):
+        self.assertIn("#page-dashboard .hero", self.css)
+        self.assertIn("#page-dashboard .globe-wrap", self.css)
+        self.assertIn("@media(max-width:700px)", self.css)
+        self.assertIn('id="globe"', self.html)
+        self.assertIn('id="geoMap"', self.html)
+
     def test_ultron_core_visual_state_uses_backend_enablement(self):
         self.assertIn('corePanel.classList.toggle("is-enabled", statusData.enabled === true)', self.command_center)
         self.assertIn("ultron-core-idle", self.css)

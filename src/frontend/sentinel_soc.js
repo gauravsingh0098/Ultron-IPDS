@@ -424,13 +424,13 @@
   }
   let globeAngle = 0;
   function refreshMetrics() {
-    mirror("s-total-alerts","soc-total-alerts","0");
-    mirror("m-high","soc-high-alerts","0");
-    mirror("m-medium","soc-risk-medium","0");
-    mirror("m-low","soc-risk-low","0");
-    mirror("m-blocked","soc-risk-blocked","0");
-    mirror("s-blocked-count","soc-blocked-ips","0");
-    mirror("s-uptime","soc-uptime","00:00:00");
+    mirror("s-total-alerts","soc-total-alerts","—");
+    mirror("m-high","soc-high-alerts","—");
+    mirror("m-medium","soc-risk-medium","—");
+    mirror("m-low","soc-risk-low","—");
+    mirror("m-blocked","soc-risk-blocked","—");
+    mirror("s-blocked-count","soc-blocked-ips","—");
+    mirror("s-uptime","soc-uptime","—");
     mirror("geo-countries","soc-geo-countries","—");
     mirror("geo-tor-count","soc-geo-tor","—");
     const geoValue = $("geo-countries") ? Number($("geo-countries").textContent) : 0;
@@ -939,5 +939,5 @@
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) animateGlobe(); else drawGlobe();
   window.addEventListener("resize",drawGlobe);
   window.sentinelSoc = {addLog,onProgress,refreshMetrics,drawGlobe,renderActivityChart};
-  addLog("Sentinel UI online","Waiting for live Python telemetry; no sample events are generated.","info");
+  // Keep startup state out of the security event log until real telemetry arrives.
 })();

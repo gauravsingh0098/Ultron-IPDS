@@ -2313,7 +2313,7 @@ class IPDSWindow(QMainWindow):
         self.web.page().runJavaScript(
             "window._sentinel_pending_settings||''", self._handle_sentinel_settings)
         self.web.page().runJavaScript(
-            "window.__ultronTakePendingCommand ? (window.__ultronTakePendingCommand()||'') : (window._altron_pending_command||'')", self._handle_altron_command)
+            "window.__ultronTakePendingCommand ? (window.__ultronTakePendingCommand()||'') : (function(){var command=window._altron_pending_command||'';window._altron_pending_command=null;return command;})()", self._handle_altron_command)
         with self._altron_incident_lock:
             pending = self._altron_pending_incidents[:]
             self._altron_pending_incidents.clear()

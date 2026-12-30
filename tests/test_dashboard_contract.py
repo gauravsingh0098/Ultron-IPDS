@@ -133,6 +133,13 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("APPROVED RESPONSE", self.html)
         self.assertIn("Policy and operator gate", self.html)
 
+    def test_compact_dashboard_has_visible_live_charts_and_geoip_status(self):
+        self.assertIn('id="bandwidth"', self.html)
+        self.assertIn('id="hourly"', self.html)
+        self.assertIn('id="geo-map-status"', self.html)
+        self.assertIn('id="severityMix"', self.html)
+        self.assertNotIn('<details class="visual-details"><summary>Open flow activity timeline', self.html)
+
     def test_synthetic_demo_and_prefilled_sample_events_are_removed(self):
         self.assertNotIn("socDemoThreat", self.legacy_soc)
         self.assertNotIn("setThreatDemoMode", self.legacy_soc)

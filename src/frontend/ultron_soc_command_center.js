@@ -373,23 +373,26 @@
     const state = window.SOC?.state || {};
     const statusData = state.ultronStatus || window.__ultronStatusData || {};
     window.__ultronStatusData = statusData;
+    const statusReceived = Object.keys(statusData).length > 0;
     const incidents = (state.tasks || []).filter(item => item && item.kind === "incident");
     const open = incidents.filter(item => !["closed", "resolved"].includes(String(item.status || "").toLowerCase())).length;
     const total = incidents.length;
-    const master = statusData.enabled === true ? "ON" : "OFF";
+    const master = statusData.enabled === true ? "ON" : statusData.enabled === false ? "OFF" : "UNKNOWN";
     const corePanel = byId("soc-command-centre");
     if (corePanel) corePanel.classList.toggle("is-enabled", statusData.enabled === true);
     const brain = statusData.agent_mode || "UNKNOWN";
     const system = byId("soc-system-status");
-    if (system) system.textContent = "SYSTEM · ULTRON " + master + " · " + String(statusData.operational_readiness?.health || "WAITING") + " · " + open + " OPEN / " + total + " OBSERVED";
+    if (system) system.textContent = statusReceived
+      ? "SYSTEM · ULTRON " + master + " · " + String(statusData.operational_readiness?.health || "WAITING") + " · " + open + " OPEN / " + total + " OBSERVED"
+      : "SYSTEM · WAITING FOR BACKEND";
     if (byId("soc-brain-readout")) byId("soc-brain-readout").textContent = String(brain).toUpperCase();
-    if (byId("soc-open-readout")) byId("soc-open-readout").textContent = String(open);
+    if (byId("soc-open-readout")) byId("soc-open-readout").textContent = statusReceived ? String(open) : "—";
     const graph = statusData.knowledge_graph || {};
     const values = {
-      "soc-graph-nodes": graph.node_count ?? 0,
-      "soc-graph-edges": graph.edge_count ?? 0,
-      "soc-reviewed-cases": statusData.case_memory?.records ?? 0,
-      "soc-learning-mode": statusData.intelligence_foundation?.adaptive_learning === "review_only_offline_proposals" ? "REVIEW ONLY" : "LIMITED"
+      "soc-graph-nodes": statusReceived ? graph.node_count ?? 0 : "—",
+      "soc-graph-edges": statusReceived ? graph.edge_count ?? 0 : "—",
+      "soc-reviewed-cases": statusReceived ? statusData.case_memory?.records ?? 0 : "—",
+      "soc-learning-mode": !statusReceived ? "WAITING" : statusData.intelligence_foundation?.adaptive_learning === "review_only_offline_proposals" ? "REVIEW ONLY" : "LIMITED"
     };
     Object.entries(values).forEach(([id, value]) => { const node = byId(id); if (node) node.textContent = String(value); });
     const deployment = statusData.rule_deployment || {};
@@ -465,8 +468,16 @@
   function renderApprovals() {
     const host = byId("soc-approval-list");
     if (!host) return;
-    const approvals = Array.isArray(window.SOC?.state?.approvals) ? window.SOC.state.approvals : [];
+    const state = window.SOC?.state || {};
+    const approvals = Array.isArray(state.approvals) ? state.approvals : [];
     host.replaceChildren();
+    if (state.approvalsLoaded !== true) {
+      const loading = document.createElement("p");
+      loading.className = "altron-empty";
+      loading.textContent = "Waiting for the approval queue from the backend…";
+      host.appendChild(loading);
+      return;
+    }
     if (!approvals.length) {
       const empty = document.createElement("p");
       empty.className = "altron-empty";

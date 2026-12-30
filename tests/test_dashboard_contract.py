@@ -205,5 +205,13 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('Paste labelled scenarios from your offline evaluation dataset.', self.command_center)
 
 
+    def test_advanced_workflows_are_individually_collapsible_and_navigable(self):
+        self.assertIn('className = "soc-workflow-detail"', self.command_center)
+        self.assertIn('group.append(heading, section)', self.command_center)
+        self.assertIn('while (collapsedGroup)', self.command_center)
+        self.assertIn('collapsedGroup.open = true', self.command_center)
+        self.assertIn('.soc-workflow-detail>summary', self.css)
+
+
 if __name__ == "__main__":
     unittest.main()

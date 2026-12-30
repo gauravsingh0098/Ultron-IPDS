@@ -189,6 +189,9 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('[300,600,900,1800,3600].includes(duration)', self.command_center)
         self.assertIn('duration_seconds:duration', self.command_center)
         self.assertIn('This creates an approval request only.', self.command_center)
+        self.assertIn('!value("soc-learning-precision")', self.command_center)
+        self.assertIn('!value("soc-learning-recall")', self.command_center)
+        self.assertIn('!value("soc-learning-f1")', self.command_center)
 
     def test_approval_execution_is_disabled_when_ultron_is_off(self):
         self.assertIn('approve.disabled = !enabled', self.command_center)

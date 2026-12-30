@@ -376,8 +376,8 @@ body[data-page="ai"] th { background: #170307; }
 </header>
 
 <section class="workspace-intro" aria-labelledby="soc-welcome-title">
-  <div class="workspace-intro-copy"><span class="eyebrow">AI-IPDS SECURITY OPERATIONS</span><h1 id="soc-welcome-title">Security, made understandable.</h1><p>Start with the security picture, review what the sensors have actually reported, then move from evidence to a controlled response.</p></div>
-  <div class="workspace-intro-note"><span class="intro-dot" aria-hidden="true"></span><div><strong>Operator-first workspace</strong><small>Clear context · Evidence-led decisions · Human-controlled response</small></div></div>
+  <div class="workspace-intro-copy"><span class="eyebrow">IPDS · LIVE SECURITY</span><h1 id="soc-welcome-title">Your network. Your signal.</h1></div>
+  <div class="workspace-intro-note"><span class="intro-dot" aria-hidden="true"></span><div><strong id="capture-state-label">Sensor ready</strong><small>Live data · Human-controlled response</small></div></div>
 </section>
 
 <!-- ================= PAGE 1: SOC DASHBOARD ================= -->
@@ -402,22 +402,21 @@ body[data-page="ai"] th { background: #170307; }
   </section>
 
   <!-- Network monitoring -->
-  <h2 class="section-title" id="network">Network monitoring</h2><p class="section-description">Understand which protocols are active, which hosts are generating traffic, and where available GeoIP evidence places observed endpoints.</p>
+  <h2 class="section-title" id="network">Network</h2>
   <div class="grid">
     <article class="glass panel span-8">
       <header><h3>Network activity</h3>
         <div class="legend"><span><i style="background:#1c9fc0"></i>Observed flows</span><span><i style="background:#d55181"></i>Packets per flow</span></div>
       </header>
-      <p class="panel-explainer">A time-based view can help spot sudden changes in observed network activity. Open the detailed timeline only when you need it.</p>
-      <details class="visual-details"><summary>Open flow activity timeline</summary><div class="chart" id="bandwidth"></div></details>
+      <div class="chart" id="bandwidth"></div>
     </article>
     <article class="glass panel span-4">
       <header><h3>Packets by protocol</h3></header>
       <div id="protocols" class="bars"></div>
     </article>
-    <article class="glass panel span-7">
-      <header><h3>Network topology status</h3><span class="hint">Schematic only — not a live network topology</span></header>
-      <p class="panel-explainer">A discovered live network topology is not currently available. Use observed flows, top talkers and endpoint records to understand activity in this environment.</p>
+    <article class="glass panel span-7 geo-map-card">
+      <header><h3>Global activity</h3><span class="hint">Verified GeoIP only</span></header>
+      <div class="map-live-caption"><span class="map-pulse"></span><span id="geo-map-status">Waiting for GeoIP data</span></div>
       <div hidden><canvas id="topology" class="topology" role="img" aria-label="Network topology visualization is currently unavailable"></canvas></div>
     </article>
     <article class="glass panel span-5">
@@ -434,18 +433,17 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Threat detection -->
-  <h2 class="section-title" id="threats">Threat detection</h2><p class="section-description">Review detections by severity and category. Treat an indicator as a lead to investigate, not proof of compromise on its own.</p>
+  <h2 class="section-title" id="threats">Threats</h2>
   <div class="grid">
     <article class="glass panel span-8">
       <header><h3>Detection activity</h3>
         <div class="legend" id="sevLegend"></div>
       </header>
-      <p class="panel-explainer">Use severity and event records to understand the current detection picture. The hourly visual breakdown is optional detail.</p>
-      <details class="visual-details"><summary>Open detection timeline</summary><div class="chart" id="hourly"></div></details>
+      <div class="chart" id="hourly"></div>
     </article>
-    <article class="glass panel span-4">
-      <header><h3>Alert review guide</h3></header>
-      <p class="panel-explainer">There is no separate radar feed. Review recorded detections, severity and supporting evidence before deciding what happened.</p>
+    <article class="glass panel span-4 threat-summary-card">
+      <header><h3>Severity mix</h3></header>
+      <div id="severityMix" class="severity-mix"><span>Waiting for alerts</span></div>
       <div hidden><canvas id="radar" class="radar" role="img" aria-label="Radar visualization is not currently available"></canvas></div>
     </article>
     <article class="glass panel span-7">
@@ -459,7 +457,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Security operations -->
-  <h2 class="section-title" id="secops">Security operations</h2><p class="section-description">Triage the event queue, inspect available context, and keep ownership and response decisions explicit.</p>
+  <h2 class="section-title" id="secops">Operations</h2>
   <div class="grid">
     <article class="glass panel span-9">
       <header><h3>Incident queue</h3>
@@ -499,7 +497,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Host security -->
-  <h2 class="section-title" id="hostsec">Local sensor health</h2><p class="section-description">Review local sensor health and host metrics reported by the backend. A remote endpoint inventory is not connected to this view.</p>
+  <h2 class="section-title" id="hostsec">Host</h2>
   <div class="grid">
     <article class="glass panel span-7">
       <header><h3>Local sensor metrics</h3><span class="hint">Reported by this device</span></header>
@@ -515,7 +513,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Investigation and forensics -->
-  <h2 class="section-title" id="forensics">Investigation and forensics</h2><p class="section-description">Follow the evidence trail, inspect recorded events, and narrow the investigation without changing source evidence.</p>
+  <h2 class="section-title" id="forensics">Forensics</h2>
   <div class="grid">
     <article class="glass panel span-5">
       <header><h3>Investigation timeline</h3></header>
@@ -541,7 +539,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Protection and response -->
-  <h2 class="section-title" id="response">Protection and response</h2><p class="section-description">Review defensive controls and prepared playbooks. System-affecting actions remain subject to backend policy and operator approval.</p>
+  <h2 class="section-title" id="response">Response</h2>
   <div class="grid">
     <article class="glass panel span-5">
       <header><h3>Response playbooks</h3></header>
@@ -567,7 +565,7 @@ body[data-page="ai"] th { background: #170307; }
   </div>
 
   <!-- Identity, cloud, email, compliance, vulnerabilities -->
-  <h2 class="section-title" id="posture">Integration availability</h2><p class="section-description">See which external capabilities are configured or reporting. An unavailable integration is never presented as healthy or connected.</p>
+  <h2 class="section-title" id="posture">Integrations</h2>
   <div class="grid">
     <article class="glass panel span-3"><header><h3>Identity provider</h3></header><dl class="stats" id="identity"></dl></article>
     <article class="glass panel span-3"><header><h3>Cloud security</h3></header><dl class="stats" id="cloud"></dl></article>
@@ -1144,7 +1142,7 @@ window.Dashboard = (() => {
   let severityFilter='all';
   function kpis(){
     const open=S.incidents.filter(x=>x.status!=='resolved').length;
-    const rows=[['Captured detections',S.alerts.length,'Observed by this sensor'],['Open detection records',open,'Not an incident SLA count'],['Blocked IPs',S.blocked.length,'Confirmed firewall state'],['Tracked IPs',(S.geo.ip_table||S.geo.ips||[]).length,'IP tracker records'],['CPU',S.sysmon.cpu_pct==null?'Unavailable':`${Math.round(S.sysmon.cpu_pct)}%`,'Local host only'],['RAM',S.sysmon.ram_pct==null?'Unavailable':`${Math.round(S.sysmon.ram_pct)}%`,'Local host only']];
+    const rows=[['Alerts',S.alerts.length,'Captured'],['Open',open,'Records'],['Blocked',S.blocked.length,'Firewall'],['Geo IPs',(S.geo.ip_table||S.geo.ips||[]).length,'Tracked'],['CPU',S.sysmon.cpu_pct==null?'—':`${Math.round(S.sysmon.cpu_pct)}%`,'Local'],['RAM',S.sysmon.ram_pct==null?'—':`${Math.round(S.sysmon.ram_pct)}%`,'Local']];
     $('kpis').innerHTML=rows.map(([a,b,c])=>`<div class="glass kpi"><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`).join('');
   }
   function feed(){ $('feed').innerHTML=S.feed.map(a=>`<li class="${severity(a)}"><b>${esc(a.title||a.msg||a.type)}</b><span>${esc(a.source_ip||a.src_ip||'Source unavailable')} · ${esc(a.timestamp||'')}</span></li>`).join('')||'<li>No detections received yet. Start packet capture in the native application.</li>'; }
@@ -1169,7 +1167,7 @@ window.Dashboard = (() => {
     }).join('')||'<li class="packet-flow-empty">No packet events received. Start capture in the native application to view real traffic. No simulated packets are shown.</li>';
   }
   function hourly(){const box=$('hourly'),w=box.clientWidth,h=box.clientHeight;if(!w)return;const totals=S.hourly.map(x=>Object.values(x).reduce((a,b)=>a+b,0));const max=Math.max(1,...totals);const bars=totals.map((v,i)=>{const bw=(w-32)/24-2, bh=(h-28)*v/max;return `<rect x="${28+i*(w-32)/24}" y="${h-18-bh}" width="${bw}" height="${bh}" fill="#e85b73"/>`;}).join('');box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${bars}<text x="28" y="${h-3}">00:00</text><text x="${w-4}" y="${h-3}" text-anchor="end">Now</text></svg>`;}
-  function heat(){const entries=Object.entries(S.heat).filter(x=>x[1]>0);$('heat').innerHTML=entries.map(([k,v])=>`<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')||'<p class="hint">No detection categories received.</p>';}
+  function heat(){const entries=Object.entries(S.heat).filter(x=>x[1]>0);$('heat').innerHTML=entries.map(([k,v])=>`<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')||'<p class="hint">No detection categories received.</p>';const total=S.alerts.length||1;const mix=['critical','high','medium','low'].map(k=>[k,S.alerts.filter(a=>severity(a)===k).length]);$('severityMix').innerHTML=mix.map(([k,v])=>`<div class="severity-mix-row"><span>${k}</span><i><b class="mix-${k}" style="width:${v/total*100}%"></b></i><strong>${v}</strong></div>`).join('');}
   function incidents(){
     const all=S.incidents.slice(0,100);
     const rows=severityFilter==='all'?all:all.filter(item=>severity(item)===severityFilter);
@@ -1222,7 +1220,7 @@ window.Dashboard = (() => {
     }
     $('compliance').innerHTML='<p class="hint">An opt-in, read-only AWS Config regional posture adapter exists in the backend. No compliance evidence feed is connected to this dashboard, so no compliance score is shown.</p>';
   }
-  function renderAll(){kpis();feed();bandwidth();protocols();talkers();packetFlow();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();}
+  function renderAll(){kpis();feed();bandwidth();protocols();talkers();packetFlow();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();const mapStatus=$('geo-map-status');if(mapStatus)mapStatus.textContent=(S.geo.ip_table||S.geo.ips||[]).length?`${(S.geo.ip_table||S.geo.ips).length} GeoIP records`:'Waiting for GeoIP data';const capture=$('capture-state-label');if(capture)capture.textContent=S.flows.length?'Traffic detected':'Sensor ready';}
   function init(){
     Globe.create($('globe'));Engine.add($('topology'),()=>{});Engine.add($('radar'),()=>{});unavailable();
     document.querySelectorAll('.visual-details').forEach(details=>details.addEventListener('toggle',()=>{
@@ -1327,3 +1325,111 @@ window.AIPage = (() => {
 <script src="ultron_soc_command_center.js"></script>
 </body>
 </html>
+/* Modern compact SOC visual system. */
+body[data-page="dashboard"]{font-size:13px;background:#070b13}
+body[data-page="dashboard"] .page{max-width:1680px;padding:10px 18px 30px}
+body[data-page="dashboard"] .topbar{top:6px;width:calc(100% - 24px);max-width:1680px;min-height:54px;padding:7px 12px;border-radius:16px;gap:12px;background:rgba(8,14,25,.9);border:1px solid #6a97c233;box-shadow:0 8px 28px #0006;backdrop-filter:blur(20px)}
+body[data-page="dashboard"] .brand{font-size:15px;letter-spacing:.08em}
+body[data-page="dashboard"] #sectionNav{gap:3px}
+body[data-page="dashboard"] #sectionNav button{font-size:11px;padding:7px 9px;border-radius:9px}
+body[data-page="dashboard"] .top-right{gap:8px}
+body[data-page="dashboard"] .demo{font-size:10px;border:1px solid #48ccdc38;background:#10212a;padding:4px 8px}
+body[data-page="dashboard"] .switch{font-size:11px;padding:8px 12px}
+body[data-page="dashboard"] .workspace-intro{max-width:1680px;margin:12px auto 10px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+body[data-page="dashboard"] .workspace-intro h1{font-size:clamp(20px,2vw,27px);letter-spacing:-.04em}
+body[data-page="dashboard"] .workspace-intro .eyebrow{font:600 9px var(--mono);letter-spacing:.16em;color:#5ddbe9}
+body[data-page="dashboard"] .workspace-intro-note{padding:8px 12px;border-radius:12px;background:#0d1f2bb3;border:1px solid #4dc7db2e}
+body[data-page="dashboard"] .workspace-intro-note strong{font-size:11px}
+body[data-page="dashboard"] .workspace-intro-note small{font-size:9px}
+body[data-page="dashboard"] .hero{grid-template-columns:190px minmax(320px,1.7fr) minmax(220px,.9fr);gap:10px}
+body[data-page="dashboard"] .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body[data-page="dashboard"] .kpi{padding:10px 11px;min-height:76px;border-radius:14px;background:linear-gradient(145deg,#101e30,#0a1220);border:1px solid #6397c42b;box-shadow:0 8px 22px #0003}
+body[data-page="dashboard"] .kpi span{font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+body[data-page="dashboard"] .kpi strong{font-size:clamp(19px,2vw,25px);letter-spacing:-.04em}
+body[data-page="dashboard"] .kpi small{font-size:9px}
+body[data-page="dashboard"] .globe-wrap{min-height:365px;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#13759629,transparent 65%),linear-gradient(145deg,#0c1b2b,#080e19);border:1px solid #45bedc3b;box-shadow:inset 0 0 50px #1a91b31a,0 12px 28px #0004}
+body[data-page="dashboard"] .globe-legend{font-size:9px;padding:0 8px 12px;gap:10px}
+body[data-page="dashboard"] .feed-panel{padding:14px;border-radius:16px;background:linear-gradient(145deg,#101b2b,#0a111d);border:1px solid #6397c42e}
+body[data-page="dashboard"] .feed-panel h2{font-size:12px;margin-bottom:7px}
+body[data-page="dashboard"] .feed{max-height:330px}
+body[data-page="dashboard"] .feed li{padding:7px 0 7px 8px;margin-bottom:5px}
+body[data-page="dashboard"] .feed b{font-size:10px;line-height:1.35}
+body[data-page="dashboard"] .feed span{font-size:9px}
+body[data-page="dashboard"] .section-title{font-size:17px;margin:22px 2px 9px;letter-spacing:-.03em;scroll-margin-top:78px}
+body[data-page="dashboard"] .section-title:after{opacity:.5}
+body[data-page="dashboard"] .section-description,body[data-page="dashboard"] .panel-explainer{display:none!important}
+body[data-page="dashboard"] .grid{gap:10px}
+body[data-page="dashboard"] .panel{padding:13px 14px;border-radius:15px;background:linear-gradient(145deg,#111d2e,#09101c);border:1px solid #6897c42b;box-shadow:0 8px 24px #0003;backdrop-filter:blur(14px)}
+body[data-page="dashboard"] .panel>header{margin-bottom:9px}
+body[data-page="dashboard"] .panel h2,body[data-page="dashboard"] .panel h3{font-size:12px}
+body[data-page="dashboard"] .hint,body[data-page="dashboard"] .legend{font-size:9px}
+body[data-page="dashboard"] .chart{height:190px}
+body[data-page="dashboard"] .bars{gap:9px}
+body[data-page="dashboard"] .bar{font-size:10px}
+body[data-page="dashboard"] .bar i{height:7px;border-radius:99px}
+body[data-page="dashboard"] table{font-size:10px}
+body[data-page="dashboard"] th,body[data-page="dashboard"] td{padding:7px 6px}
+body[data-page="dashboard"] .packet-flow-row{grid-template-columns:minmax(0,1fr) minmax(110px,.65fr) minmax(0,1fr) auto;padding:9px 10px;border-radius:10px;background:#060e18bf}
+body[data-page="dashboard"] .packet-endpoint code{font-size:10px}
+body[data-page="dashboard"] .packet-flow-link span{font-size:9px}
+body[data-page="dashboard"] .packet-flow-footer time{font-size:8px}
+body[data-page="dashboard"] .workflow-node{flex-basis:105px;padding:9px;border-radius:9px}
+body[data-page="dashboard"] .workflow-node b,body[data-page="dashboard"] .workflow-node span{font-size:9px}
+body[data-page="dashboard"] .geo-map-card{min-height:190px;background:radial-gradient(ellipse at 50% 50%,#1db1ca21,transparent 62%),linear-gradient(140deg,#0c1b2c,#09111d)}
+body[data-page="dashboard"] .map-live-caption{display:flex;align-items:center;gap:8px;color:#8fb6c7;font-size:10px}
+body[data-page="dashboard"] .map-pulse{width:7px;height:7px;border-radius:50%;background:#42d8c8;box-shadow:0 0 12px #42d8c8;animation:map-pulse 1.8s infinite}
+@keyframes map-pulse{50%{opacity:.4;box-shadow:0 0 3px #42d8c8}}
+body[data-page="dashboard"] .severity-mix{display:grid;gap:12px;padding:5px 0}
+body[data-page="dashboard"] .severity-mix-row{display:grid;grid-template-columns:58px 1fr 22px;align-items:center;gap:8px;font-size:10px;text-transform:capitalize}
+body[data-page="dashboard"] .severity-mix-row>i{height:7px;background:#1c2a3c;border-radius:20px;overflow:hidden}
+body[data-page="dashboard"] .severity-mix-row>i b{display:block;height:100%;border-radius:inherit}
+body[data-page="dashboard"] .mix-critical{background:#ff5478}.mix-high{background:#ff9c55}.mix-medium{background:#f4c45c}.mix-low{background:#54c9ee}
+body[data-page="dashboard"] .severity-mix-row strong{text-align:right;font-family:var(--mono)}
+body[data-page="dashboard"] .incidents-summary{font-size:9px}
+body[data-page="ai"] #ultron-soc-root{max-width:1680px;padding:10px 16px 22px}
+body[data-page="ai"] #ultron-soc-root .soc-topbar{min-height:48px;padding:6px 11px;margin-bottom:10px;border-radius:14px;background:linear-gradient(120deg,#160d11,#0d0b11);box-shadow:0 8px 24px #0005}
+body[data-page="ai"] #ultron-soc-root .soc-brand{font-size:14px;letter-spacing:.08em}
+body[data-page="ai"] #ultron-soc-root .soc-nav button{font-size:10px;padding:8px 9px;border-radius:8px}
+body[data-page="ai"] #ultron-soc-root .soc-main{grid-template-columns:minmax(220px,.9fr) minmax(300px,1.5fr) minmax(240px,.9fr);gap:10px}
+body[data-page="ai"] #ultron-soc-root .soc-left,body[data-page="ai"] #ultron-soc-root .soc-right{min-height:450px}
+body[data-page="ai"] #ultron-soc-root .soc-center{min-height:450px;border-radius:18px;background:radial-gradient(ellipse at 50% 48%,#a51a2738,transparent 60%),linear-gradient(145deg,#0b0b12,#140b10)}
+body[data-page="ai"] #ultron-soc-root .soc-panel{border-radius:14px;background:linear-gradient(145deg,#21141a,#100e16);border-color:#e85c6940}
+body[data-page="ai"] #ultron-soc-root .soc-panel-head{padding:10px 12px}
+body[data-page="ai"] #ultron-soc-root .soc-panel-head h2{font-size:11px}
+body[data-page="ai"] #ultron-soc-root .soc-right .soc-panel-body{padding:10px}
+body[data-page="ai"] #ultron-soc-root .soc-right p{font-size:10px;line-height:1.4}
+body[data-page="ai"] #ultron-soc-root .soc-right .altron-controls label,body[data-page="ai"] #ultron-soc-root .soc-right .altron-task-console label{font-size:10px}
+body[data-page="ai"] #ultron-soc-root .soc-right select,body[data-page="ai"] #ultron-soc-root .soc-right textarea{font-size:11px;padding:8px}
+body[data-page="ai"] #ultron-soc-root .soc-bottom{gap:10px;margin-top:10px}
+body[data-page="ai"] #ultron-soc-root .soc-bottom .soc-panel{min-height:120px}
+body[data-page="ai"] #ultron-soc-root .soc-telemetry .altron-metrics strong{font-size:15px}
+body[data-page="ai"] #ultron-soc-root .soc-core-caption h2{font-size:20px}
+body[data-page="ai"] #ultron-soc-root .soc-core-caption p{font-size:9px}
+@media(max-width:1100px){
+ body[data-page="dashboard"] .hero{grid-template-columns:160px minmax(0,1fr)}
+ body[data-page="dashboard"] .feed-panel{grid-column:1/-1}
+ body[data-page="dashboard"] .feed{max-height:130px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+ body[data-page="dashboard"] .span-3,body[data-page="dashboard"] .span-4,body[data-page="dashboard"] .span-5,body[data-page="dashboard"] .span-7,body[data-page="dashboard"] .span-8,body[data-page="dashboard"] .span-9{grid-column:span 6}
+ body[data-page="dashboard"] .span-12{grid-column:span 12}
+ body[data-page="ai"] #ultron-soc-root .soc-main{grid-template-columns:minmax(200px,1fr) minmax(280px,1.25fr)}
+ body[data-page="ai"] #ultron-soc-root .soc-center{grid-column:2;grid-row:1}
+ body[data-page="ai"] #ultron-soc-root .soc-right{grid-column:1/-1}
+}
+@media(max-width:700px){
+ body[data-page="dashboard"] .page{padding:8px 10px 24px}
+ body[data-page="dashboard"] .workspace-intro{padding:0 10px}
+ body[data-page="dashboard"] .workspace-intro-note{display:none}
+ body[data-page="dashboard"] .hero{grid-template-columns:1fr}
+ body[data-page="dashboard"] .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body[data-page="dashboard"] .globe-wrap{min-height:290px}
+ body[data-page="dashboard"] .feed-panel{grid-column:auto}
+ body[data-page="dashboard"] .feed{display:block;max-height:160px}
+ body[data-page="dashboard"] .span-3,body[data-page="dashboard"] .span-4,body[data-page="dashboard"] .span-5,body[data-page="dashboard"] .span-7,body[data-page="dashboard"] .span-8,body[data-page="dashboard"] .span-9,body[data-page="dashboard"] .span-12{grid-column:span 12}
+ body[data-page="dashboard"] .packet-flow-row{grid-template-columns:1fr}
+ body[data-page="dashboard"] .workflow-arrow{display:none}
+ body[data-page="ai"] #ultron-soc-root .soc-main{display:flex;flex-direction:column}
+ body[data-page="ai"] #ultron-soc-root .soc-center{order:0;min-height:350px}
+ body[data-page="ai"] #ultron-soc-root .soc-left{order:1;min-height:0}
+ body[data-page="ai"] #ultron-soc-root .soc-right{order:2;min-height:0}
+}
+@media(prefers-reduced-motion:reduce){body[data-page="dashboard"] .map-pulse{animation:none}}

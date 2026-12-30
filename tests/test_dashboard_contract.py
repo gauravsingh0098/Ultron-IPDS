@@ -213,5 +213,17 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('.soc-workflow-detail>summary', self.css)
 
 
+    def test_approval_queue_distinguishes_loading_from_empty(self):
+        self.assertIn("approvalsLoaded:false", self.html)
+        self.assertIn("S.approvalsLoaded=true", self.html)
+        self.assertIn('state.approvalsLoaded !== true', self.command_center)
+        self.assertIn("Waiting for the approval queue from the backend", self.command_center)
+
+    def test_ultron_status_does_not_show_zero_counts_before_backend_snapshot(self):
+        self.assertIn("const statusReceived = Object.keys(statusData).length > 0", self.command_center)
+        self.assertIn('"SYSTEM · WAITING FOR BACKEND"', self.command_center)
+        self.assertIn('statusReceived ? String(open) : "—"', self.command_center)
+
+
 if __name__ == "__main__":
     unittest.main()

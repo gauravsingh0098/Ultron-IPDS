@@ -486,6 +486,12 @@
       const expiry = document.createElement("small");
       const expiryTime = Number(item.expires_at);
       expiry.textContent = Number.isFinite(expiryTime) ? "Expires: " + new Date(expiryTime * 1000).toLocaleString() : "Expiry not supplied";
+      const enabled = window.SOC?.state?.ultronStatus?.enabled === true || window.SOC?.state?.enabled === true;
+      const policyNote = document.createElement("small");
+      policyNote.className = "soc-approval-policy-note";
+      policyNote.textContent = enabled
+        ? "This approval will execute the displayed action only after your confirmation."
+        : "ULTRON is off. Enable it before approving a response action.";
       const actions = document.createElement("div");
       actions.className = "soc-inline-actions";
       const approve = document.createElement("button");
@@ -502,7 +508,7 @@
       reject.dataset.approvalAction = "reject";
       reject.dataset.approvalId = String(item.approval_id || "");
       actions.append(approve, reject);
-      card.append(title, detail, reason, expiry, actions);
+      card.append(title, detail, reason, expiry, policyNote, actions);
       host.appendChild(card);
     }
   }

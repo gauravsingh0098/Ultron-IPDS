@@ -103,7 +103,7 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("Packets observed", self.html)
         self.assertIn("Packets by protocol", self.html)
         self.assertIn("Local sensor metrics", self.html)
-        self.assertIn("A remote endpoint inventory is not connected to this view.", self.html)
+        self.assertIn("No endpoint inventory is configured.", self.html)
 
     def test_ultron_workspace_keeps_existing_mode_and_task_controls_visible(self):
         self.assertIn('moveExistingNode("modes", modeSlot)', self.command_center)

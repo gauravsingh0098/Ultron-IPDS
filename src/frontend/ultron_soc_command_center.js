@@ -624,6 +624,8 @@
       const recall = Number(value("soc-learning-recall"));
       const f1 = Number(value("soc-learning-f1"));
       if (!value("soc-learning-id") || !value("soc-learning-dataset") ||
+          !value("soc-learning-samples") || !value("soc-learning-precision") ||
+          !value("soc-learning-recall") || !value("soc-learning-f1") ||
           !Number.isInteger(samples) || samples < 1 || samples > 1000000 ||
           ![precision,recall,f1].every(metric => Number.isFinite(metric) && metric >= 0 && metric <= 1)) {
         const output = byId("soc-learning-result");

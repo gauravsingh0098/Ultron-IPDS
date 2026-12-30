@@ -175,5 +175,32 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('mirror("s-uptime","soc-uptime","—")', self.legacy_soc)
 
 
+    def test_qt_bridge_delivers_ultron_commands_once_in_fifo_order(self):
+        self.assertIn("window.__ultronTakePendingCommand", self.html)
+        self.assertIn("queue.push(JSON.stringify(command))", self.html)
+        self.assertIn("window.__ultronEnqueueCommand", self.html)
+        self.assertIn("window.__ultronTakePendingCommand", self.app)
+        self.assertNotIn('self._js("window._altron_pending_command=null;")', self.app)
+
+    def test_response_approval_request_requires_reason_and_supported_duration(self):
+        self.assertIn('form.dataset.socBlockForm', self.command_center)
+        self.assertIn('reason.required = true', self.command_center)
+        self.assertIn('reason.length < 5', self.command_center)
+        self.assertIn('[300,600,900,1800,3600].includes(duration)', self.command_center)
+        self.assertIn('duration_seconds:duration', self.command_center)
+        self.assertIn('This creates an approval request only.', self.command_center)
+
+    def test_approval_execution_is_disabled_when_ultron_is_off(self):
+        self.assertIn('approve.disabled = !enabled', self.command_center)
+        self.assertIn('Enable ULTRON before approving a response action.', self.command_center)
+
+    def test_offline_evaluation_forms_do_not_preload_demo_values(self):
+        self.assertNotIn('value="operator-fixture-set"', self.command_center)
+        self.assertNotIn('value="100"', self.command_center)
+        self.assertNotIn('value="0"', self.command_center)
+        self.assertNotIn('[{"events":[],"expected_rules":[]}]', self.command_center)
+        self.assertIn('Paste labelled scenarios from your offline evaluation dataset.', self.command_center)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2373,7 +2373,8 @@ class IPDSWindow(QMainWindow):
     def _handle_altron_command(self, value):
         if not value:
             return
-        # The JavaScript FIFO removes a command atomically when the bridge polls it.\n        try:
+        # The JavaScript FIFO removes a command atomically when the bridge polls it.
+        try:
             command = json.loads(value)
             action = command.get("action")
             if action == "set_enabled" and isinstance(command.get("enabled"), bool):

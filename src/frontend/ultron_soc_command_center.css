@@ -887,3 +887,43 @@ body[data-page="ai"] #ultron-soc-root .soc-core-caption p{font-size:9px}
  body[data-page="ai"] #ultron-soc-root .soc-right{order:2;min-height:0}
 }
 @media(prefers-reduced-motion:reduce){body[data-page="dashboard"] .map-pulse{animation:none}}
+
+/* Compact, guided response-request composer */
+#page-ai #ultron-soc-root .soc-block-request{
+  width:100%;min-width:0;margin-top:8px;padding:8px 10px;
+  border:1px solid rgba(229,56,59,.28);border-radius:8px;
+  background:rgba(12,7,9,.48);
+}
+#page-ai #ultron-soc-root .soc-block-request summary{
+  color:#ffc1c4;font-size:.72rem;font-weight:700;cursor:pointer;
+  list-style:none;display:flex;align-items:center;gap:7px;
+}
+#page-ai #ultron-soc-root .soc-block-request summary::-webkit-details-marker{display:none}
+#page-ai #ultron-soc-root .soc-block-request summary::before{content:"+";font-size:1rem;color:#ff7772}
+#page-ai #ultron-soc-root .soc-block-request[open] summary::before{content:"−"}
+#page-ai #ultron-soc-root .soc-block-request form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;margin-top:10px}
+#page-ai #ultron-soc-root .soc-block-request label{display:grid;gap:4px;color:#d8bfc1;font-size:.66rem;min-width:0}
+#page-ai #ultron-soc-root .soc-block-request input,
+#page-ai #ultron-soc-root .soc-block-request select{
+  width:100%;min-width:0;padding:7px 8px;border:1px solid rgba(229,56,59,.35);
+  border-radius:6px;background:#10090b;color:#fff;font:inherit;font-size:.7rem;
+}
+#page-ai #ultron-soc-root .soc-block-request button{
+  grid-column:1/-1;justify-self:start;border:1px solid rgba(255,119,114,.55);
+  border-radius:7px;padding:7px 10px;background:rgba(115,27,34,.55);color:#fff;
+  font-size:.7rem;cursor:pointer;
+}
+#page-ai #ultron-soc-root .soc-block-request button:disabled{
+  opacity:.42;cursor:not-allowed;
+}
+#page-ai #ultron-soc-root .soc-block-request-note{
+  grid-column:1/-1;color:#c9aeb0;font-size:.64rem;line-height:1.4;
+}
+#page-ai #ultron-soc-root .soc-approval-card button:disabled{
+  opacity:.4;cursor:not-allowed;filter:saturate(.4);
+}
+#page-ai #ultron-soc-root .soc-approval-card button:disabled:hover{border-color:rgba(229,56,59,.55)}
+@media(max-width:560px){
+  #page-ai #ultron-soc-root .soc-block-request form{grid-template-columns:1fr}
+  #page-ai #ultron-soc-root .soc-block-request button{grid-column:1}
+}

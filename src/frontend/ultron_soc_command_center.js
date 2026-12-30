@@ -499,7 +499,6 @@
       approve.textContent = "Approve & execute";
       approve.dataset.approvalAction = "approve";
       approve.dataset.approvalId = String(item.approval_id || "");
-      const enabled = window.SOC?.state?.ultronStatus?.enabled === true || window.SOC?.state?.enabled === true;
       approve.disabled = !enabled;
       approve.title = enabled ? "Execute this backend-validated action after confirmation." : "Enable ULTRON before approving a response action.";
       const reject = document.createElement("button");

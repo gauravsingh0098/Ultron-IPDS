@@ -1,6 +1,13 @@
 import json, os, socket, tempfile, unittest
 from unittest.mock import patch
 from pathlib import Path
+import sys
+
+# Keep direct unittest discovery (python -m unittest discover -s tests)
+# working from a clean checkout without requiring an editable package install.
+PROJECT_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if PROJECT_SRC not in sys.path:
+    sys.path.insert(0, PROJECT_SRC)
 from altron.brain import AltronBrain, AltronPolicy
 from altron.forensics import EvidenceVault
 from altron.honeypot import HoneyPortManager

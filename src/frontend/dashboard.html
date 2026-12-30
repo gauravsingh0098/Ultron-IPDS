@@ -664,7 +664,7 @@ window.SOC = (() => {
     traffic:{in:[],out:[]}, hourly:Array.from({length:24},()=>({critical:0,high:0,medium:0,low:0})),
     heat:Object.fromEntries(tactics.map(x=>[x,0])), counters:{eps:0,resolved:0,blockedTotal:0,autoTasks:0,mttd:null,mttr:null},
     flows:[], alerts:[], profiles:[], correlations:[], geo:{ips:[],stats:{}}, geoByIp:{}, protocols:{}, talkers:{}, sysmon:{},
-    approvals:[], tasks:[], taskResults:[], ultronStatus:{},
+    approvals:[], approvalsLoaded:false, tasks:[], taskResults:[], ultronStatus:{},
   };
   const cities = [], sites = [];
   function audit(who, what) { state.audit.unshift({t:time(),who,what}); state.audit.length=Math.min(100,state.audit.length); emit('audit'); }
@@ -758,8 +758,8 @@ window.SOC = (() => {
   function ingestAltronIncident(x){S.tasks.unshift({...x,kind:'incident'});S.tasks=S.tasks.slice(0,100);SOC.emit('tasks');}
   function ingestAltronInvestigation(x){S.taskResults.unshift({...x,kind:'investigation'});S.taskResults=S.taskResults.slice(0,100);SOC.emit('tasks');}
   function ingestAltronTaskResult(x){S.taskResults.unshift({...x,kind:'task'});S.taskResults=S.taskResults.slice(0,100);S.counters.autoTasks=S.taskResults.length;SOC.emit('tasks');}
-  function ingestUltronApproval(x){const id=x.approval_id||x.id;if(x.status==='pending'||x.state==='pending'){const old=S.approvals.findIndex(a=>(a.approval_id||a.id)===id);if(old>=0)S.approvals[old]=x;else S.approvals.unshift(x);}else S.approvals=S.approvals.filter(a=>(a.approval_id||a.id)!==id);SOC.emit('approvals');}
-  function ingestUltronApprovals(x){S.approvals=Array.isArray(x)?x:[];SOC.emit('approvals');}
+  function ingestUltronApproval(x){S.approvalsLoaded=true;const id=x.approval_id||x.id;if(x.status==='pending'||x.state==='pending'){const old=S.approvals.findIndex(a=>(a.approval_id||a.id)===id);if(old>=0)S.approvals[old]=x;else S.approvals.unshift(x);}else S.approvals=S.approvals.filter(a=>(a.approval_id||a.id)!==id);SOC.emit('approvals');}
+  function ingestUltronApprovals(x){S.approvals=Array.isArray(x)?x:[];S.approvalsLoaded=true;SOC.emit('approvals');}
   function sentinelApplySettings(x){S.sentinelSettings=x||{};SOC.emit('settings');}
   function ingestSentinelProgress(x){S.tasks.unshift({...x,kind:'sentinel-progress'});S.tasks=S.tasks.slice(0,100);SOC.emit('tasks');}
   function ingestSentinelInvestigation(x){S.taskResults.unshift({...x,kind:'sentinel-investigation'});S.taskResults=S.taskResults.slice(0,100);SOC.emit('tasks');}

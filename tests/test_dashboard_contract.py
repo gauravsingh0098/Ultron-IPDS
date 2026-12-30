@@ -102,7 +102,7 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn("Rotating GeoIP globe. Arcs appear when observed network flows", self.html)
         self.assertIn("Packets observed", self.html)
         self.assertIn("Packets by protocol", self.html)
-        self.assertIn("Local sensor health", self.html)
+        self.assertIn("Local sensor metrics", self.html)
         self.assertIn("A remote endpoint inventory is not connected to this view.", self.html)
 
     def test_ultron_workspace_keeps_existing_mode_and_task_controls_visible(self):
@@ -166,7 +166,7 @@ class DashboardContractTests(unittest.TestCase):
     def test_network_chart_label_matches_the_actual_metric(self):
         self.assertIn("<h3>Packets per update</h3>", self.html)
         self.assertIn("Captured packets · ~3 sec batches", self.html)
-        self.assertNotIn("Gbps", self.html)
+        self.assertIn("does not expose Gbps throughput", self.html)
 
 
     def test_soc_does_not_create_synthetic_startup_activity_or_zero_metrics(self):

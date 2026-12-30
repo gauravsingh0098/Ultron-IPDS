@@ -51,7 +51,6 @@
       '      <div class="soc-hud" aria-hidden="true"><span class="soc-hud-tick"></span></div>',
       '      <img class="soc-core-image" alt="ULTRON metallic robotic face" loading="eager">',
       '      <div class="soc-core-fallback" aria-hidden="true">ULTRON</div>',
-      '      <div class="soc-core-caption"><h2>ULTRON AI · CORE</h2><p>AI DEFENCE INTELLIGENCE · POLICY-GOVERNED RESPONSE</p></div>',
       '      <div class="soc-core-readout">',
       '        <span>NEURAL CORE: <b id="soc-brain-readout">UNKNOWN</b></span>',
       '        <span>OPEN INCIDENTS: <b id="soc-open-readout">0</b></span>',
@@ -938,8 +937,7 @@
       coreCanvas.id = "soc-ultron-particle-core";
       coreCanvas.classList.add("soc-core-canvas");
       coreCanvas.setAttribute("aria-label", "Animated ULTRON particle-sphere core");
-      const caption = core.querySelector(".soc-core-caption");
-      core.insertBefore(coreCanvas, caption || core.firstChild);
+      core.insertBefore(coreCanvas, core.firstChild);
     }
     const image = root.querySelector(".soc-core-image");
     const fallback = root.querySelector(".soc-core-fallback");

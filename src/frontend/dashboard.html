@@ -1195,7 +1195,27 @@ window.GeoMap = (() => {
     const routes=(S.flows||[]).filter(flow=>ips.has(flow.src)&&ips.has(flow.dst)).length;
     return points.length ? points.length+' verified public IP locations · '+routes+' mapped flows' : 'Waiting for verified GeoIP locations';
   }
-  function create(canvas){if(canvas)Engine.add(canvas,draw);}
+  function create(canvas){
+    if(!canvas)return;
+    const ctx=canvas.getContext('2d');
+    let queued=false;
+    const render=()=>{
+      if(queued)return;queued=true;
+      requestAnimationFrame(()=>{
+        queued=false;
+        const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+        const dpr=Math.min(window.devicePixelRatio||1,2);
+        const width=Math.round(w*dpr),height=Math.round(h*dpr);
+        if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+        draw(ctx,w,h);
+      });
+    };
+    SOC.on('geo',render);SOC.on('flows',render);
+    window.addEventListener('resize',render,{passive:true});
+    if(typeof ResizeObserver!=='undefined')new ResizeObserver(render).observe(canvas);
+    render();
+  }
   return {create,statusText};
 })();
 

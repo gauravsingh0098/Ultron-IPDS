@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SOC Command Center</title>
-<meta name="claude:search" content="A security operations center dashboard demo with a rotating 3D globe of network traffic, threat, host, forensics and response panels, and a second red-themed autonomous AI page called ULTRON. Cyber theme with liquid glass panels. Live telemetry is supplied by the AI-IPDS backend; unavailable integrations are explicitly marked.">
+<meta name="description" content="ULTRON security operations dashboard with verified network telemetry, GeoIP mapping, detection activity and operator-controlled response.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="ultron_soc_command_center.css">
@@ -87,7 +87,7 @@ body[data-page="ai"] .backdrop i:nth-child(3) { background: radial-gradient(clos
 #sectionNav button { background: none; border: 0; padding: 7px 10px; border-radius: 99px; color: var(--muted); white-space: nowrap; }
 #sectionNav button:hover, #sectionNav button.on { color: var(--ink); background: rgba(var(--accent-rgb), .16); }
 .top-right { display: flex; align-items: center; gap: 12px; margin-left: auto; white-space: nowrap; }
-.demo { font-size: 12px; color: var(--muted); border: 1px dashed rgba(255,255,255,.25); border-radius: 99px; padding: 2px 9px; }
+.sensor-status { font-size: 12px; color: var(--muted); border: 1px solid rgba(255,255,255,.16); border-radius: 99px; padding: 3px 9px; }
 #clock { font-family: var(--mono); color: var(--muted); }
 .switch { display: flex; align-items: center; gap: 9px; border: 1px solid rgba(255, 90, 105, .8); border-radius: 99px; padding: 9px 18px 9px 12px;
   font-family: var(--display); font-weight: 700; color: #fff;
@@ -173,7 +173,7 @@ ul, ol { list-style: none; }
   .span-3, .span-4, .span-5, .span-7, .span-8, .span-9, .span-12 { grid-column: span 12; }
   .topbar { gap: 8px; padding: 9px 10px 9px 12px; }
   .brand { font-size: 15px; }
-  .demo, #clock { display: none; }
+  .sensor-status, #clock { display: none; }
   .switch { padding: 7px 12px 7px 9px; font-size: 13px; }
   .glass { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .backdrop i { animation: none; }
@@ -348,6 +348,13 @@ body[data-page="ai"] th { background: #170307; }
   #aiCore { max-width: 340px; }
 }
 </style>
+<style>
+/* Live GeoIP map: static geography, telemetry overlays only from observed public IPs. */
+.geo-map-card{min-height:330px}
+.geo-map-canvas{display:block;width:100%;height:250px;min-height:220px;border-radius:14px;background:linear-gradient(180deg,rgba(5,19,35,.94),rgba(4,12,25,.98));border:1px solid rgba(53,214,242,.13)}
+.geo-map-card .map-live-caption{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11px;color:var(--muted)}
+@media(max-width:700px){.geo-map-canvas{height:220px;min-height:200px}}
+</style>
 </head>
 <body data-page="dashboard">
 
@@ -369,7 +376,7 @@ body[data-page="ai"] th { background: #170307; }
     <button data-go="posture">Cloud &amp; identity</button>
   </nav>
   <div class="top-right">
-    <span class="demo" title="Capture and telemetry state is reported by the local backend">Sensor status</span>
+    <span class="sensor-status" title="Capture and telemetry state is reported by the local backend">SENSOR</span>
     <time id="clock"></time>
     <button id="pageSwitch" class="switch" type="button"><span class="orb" aria-hidden="true"></span><span id="pageSwitchLabel">ULTRON Command Centre</span></button>
   </div>
@@ -377,7 +384,7 @@ body[data-page="ai"] th { background: #170307; }
 
 <section class="workspace-intro" aria-labelledby="soc-welcome-title">
   <div class="workspace-intro-copy"><span class="eyebrow">IPDS · LIVE SECURITY</span><h1 id="soc-welcome-title">Your network. Your signal.</h1></div>
-  <div class="workspace-intro-note"><span class="intro-dot" aria-hidden="true"></span><div><strong id="capture-state-label">Sensor ready</strong><small>Live data · Human-controlled response</small></div></div>
+  <div class="workspace-intro-note"><span class="intro-dot" aria-hidden="true"></span><div><strong id="capture-state-label">Waiting for capture</strong><small>Live telemetry appears after capture starts</small></div></div>
 </section>
 
 <!-- ================= PAGE 1: SOC DASHBOARD ================= -->
@@ -405,9 +412,7 @@ body[data-page="ai"] th { background: #170307; }
   <h2 class="section-title" id="network">Network</h2>
   <div class="grid">
     <article class="glass panel span-8">
-      <header><h3>Network activity</h3>
-        <div class="legend"><span><i style="background:#1c9fc0"></i>Observed flows</span><span><i style="background:#d55181"></i>Packets per flow</span></div>
-      </header>
+      <header><h3>Packets per update</h3><span class="hint">Captured packets · ~3 sec batches</span></header>
       <div class="chart" id="bandwidth"></div>
     </article>
     <article class="glass panel span-4">
@@ -416,8 +421,8 @@ body[data-page="ai"] th { background: #170307; }
     </article>
     <article class="glass panel span-7 geo-map-card">
       <header><h3>GeoIP coverage</h3><span class="hint">Verified locations</span></header>
-      <div class="map-live-caption"><span class="map-pulse"></span><span id="geo-map-status">Waiting for GeoIP data</span></div>
-      <div hidden><canvas id="topology" class="topology" role="img" aria-label="Network topology visualization is currently unavailable"></canvas></div>
+      <div class="map-live-caption"><span class="map-pulse"></span><span id="geo-map-status">Waiting for verified GeoIP locations</span></div>
+      <canvas id="geoMap" class="geo-map-canvas" role="img" aria-label="Map of verified public IP locations and observed network flows"></canvas>
     </article>
     <article class="glass panel span-5">
       <header><h3>Most active IPs</h3></header>
@@ -1134,6 +1139,66 @@ window.AILogo = (() => {
 })();
 </script>
 <script>
+
+/* GeoIP map: geography is static; every marker and route is derived from verified backend data. */
+window.GeoMap = (() => {
+  'use strict';
+  const S = SOC.state;
+  const valid = row => {
+    const lat=Number(row.latitude), lon=Number(row.longitude);
+    return !!row.ip && !!(row.country_name||row.country) &&
+      row.is_private!==true && row.is_loopback!==true && row.is_multicast!==true &&
+      Number.isFinite(lat) && Number.isFinite(lon) &&
+      lat>=-90 && lat<=90 && lon>=-180 && lon<=180 && !(lat===0&&lon===0);
+  };
+  const project=(lat,lon,w,h)=>[(lon+180)*w/360,(90-lat)*h/180];
+  function draw(ctx,w,h) {
+    ctx.fillStyle='#061321';ctx.fillRect(0,0,w,h);
+    const px=(lon,lat)=>project(lat,lon,w,h);
+    ctx.lineWidth=1;ctx.strokeStyle='rgba(104,164,190,.13)';
+    for(let lon=-150;lon<=180;lon+=30){const a=px(lon,90),b=px(lon,-90);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+    for(let lat=-60;lat<=60;lat+=30){const a=px(-180,lat),b=px(180,lat);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+    const land=[
+      [[-168,68],[-140,60],[-128,50],[-124,40],[-110,30],[-96,18],[-82,8],[-78,25],[-82,48],[-100,70]],
+      [[-80,10],[-65,8],[-50,-2],[-42,-18],[-52,-35],[-68,-55],[-76,-28]],
+      [[-12,36],[2,44],[20,48],[38,58],[52,68],[30,72],[10,60],[-8,55]],
+      [[-18,34],[5,37],[30,30],[48,10],[38,-20],[22,-35],[8,-28],[-5,5]],
+      [[35,68],[70,72],[110,68],[150,58],[178,52],[160,35],[135,28],[120,8],[100,5],[80,20],[60,25],[45,40]],
+      [[112,-12],[132,-10],[153,-22],[145,-40],[120,-35]],
+      [[-8,58],[-5,50],[2,50],[0,58]],[[130,32],[142,36],[145,44],[138,42]]
+    ];
+    ctx.fillStyle='rgba(39,91,111,.42)';ctx.strokeStyle='rgba(85,158,181,.28)';ctx.lineWidth=1;
+    for(const poly of land){ctx.beginPath();poly.forEach(([lon,lat],i)=>{const p=px(lon,lat);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);});ctx.closePath();ctx.fill();ctx.stroke();}
+    const sourceRows=Array.isArray(S.geo.ip_table)?S.geo.ip_table:Array.isArray(S.geo.ips)?S.geo.ips:[];
+    const points=[...new Map(sourceRows.filter(valid).map(row=>[row.ip,row])).values()];
+    const byIp=new Map(points.map(row=>[row.ip,row]));
+    const mapped=(S.flows||[]).slice(0,100).map(flow=>({flow,a:byIp.get(flow.src),b:byIp.get(flow.dst)})).filter(x=>x.a&&x.b);
+    for(const {flow,a,b} of mapped){
+      const p1=px(Number(a.longitude),Number(a.latitude)),p2=px(Number(b.longitude),Number(b.latitude));
+      const midX=(p1[0]+p2[0])/2,midY=Math.min(p1[1],p2[1])-Math.min(38,h*.16);
+      ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.quadraticCurveTo(midX,midY,p2[0],p2[1]);
+      ctx.strokeStyle=/HIGH|CRITICAL|BLOCK/i.test(String(flow.risk||''))?'rgba(255,83,111,.82)':'rgba(53,214,242,.62)';
+      ctx.lineWidth=1.4;ctx.stroke();
+    }
+    for(const row of points){
+      const p=px(Number(row.longitude),Number(row.latitude));
+      ctx.beginPath();ctx.arc(p[0],p[1],3.2,0,Math.PI*2);
+      ctx.fillStyle=row.is_blocked?'#ff536f':'#6de7ed';ctx.fill();
+      ctx.beginPath();ctx.arc(p[0],p[1],6.5,0,Math.PI*2);
+      ctx.strokeStyle=row.is_blocked?'rgba(255,83,111,.32)':'rgba(109,231,237,.28)';ctx.lineWidth=1;ctx.stroke();
+    }
+  }
+  function statusText(){
+    const rows=Array.isArray(S.geo.ip_table)?S.geo.ip_table:Array.isArray(S.geo.ips)?S.geo.ips:[];
+    const points=[...new Map(rows.filter(valid).map(row=>[row.ip,row])).values()];
+    const ips=new Set(points.map(row=>row.ip));
+    const routes=(S.flows||[]).filter(flow=>ips.has(flow.src)&&ips.has(flow.dst)).length;
+    return points.length ? points.length+' verified public IP locations · '+routes+' mapped flows' : 'Waiting for verified GeoIP locations';
+  }
+  function create(canvas){if(canvas)Engine.add(canvas,draw);}
+  return {create,statusText};
+})();
+
 /* SOC Command Center renderer — real backend data only; unsupported sources remain unavailable. */
 window.Dashboard = (() => {
   const S=SOC.state, $=id=>document.getElementById(id), esc=SOC.esc;
@@ -1220,9 +1285,9 @@ window.Dashboard = (() => {
     }
     $('compliance').innerHTML='<p class="hint">An opt-in, read-only AWS Config regional posture adapter exists in the backend. No compliance evidence feed is connected to this dashboard, so no compliance score is shown.</p>';
   }
-  function renderAll(){kpis();feed();bandwidth();protocols();talkers();packetFlow();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();const mapStatus=$('geo-map-status');if(mapStatus)mapStatus.textContent=(S.geo.ip_table||S.geo.ips||[]).length?`${(S.geo.ip_table||S.geo.ips).length} GeoIP records`:'Waiting for GeoIP data';const capture=$('capture-state-label');if(capture)capture.textContent=S.flows.length?'Traffic detected':'Sensor ready';}
+  function renderAll(){kpis();feed();bandwidth();protocols();talkers();packetFlow();hourly();heat();incidents();funnel();hostMap();hostDetail();logs();iocs();blocked();auditList();const mapStatus=$('geo-map-status');if(mapStatus)mapStatus.textContent=GeoMap.statusText();const capture=$('capture-state-label');if(capture)capture.textContent=S.flows.length?'Packets observed':'Waiting for capture';}
   function init(){
-    Globe.create($('globe'));Engine.add($('topology'),()=>{});Engine.add($('radar'),()=>{});unavailable();
+    Globe.create($('globe'));GeoMap.create($('geoMap'));Engine.add($('radar'),()=>{});unavailable();
     document.querySelectorAll('.visual-details').forEach(details=>details.addEventListener('toggle',()=>{
       if(details.open) requestAnimationFrame(()=>renderAll());
     }));

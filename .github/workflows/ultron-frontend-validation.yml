@@ -28,6 +28,8 @@ jobs:
           node --check src/frontend/sentinel_controls.js
           node --check src/frontend/sentinel_soc.js
           node --check src/frontend/ultron_soc_command_center.js
+      - name: Test ULTRON command queue ordering and limits
+        run: node tests/test_ultron_command_queue.js
       - name: Validate inline dashboard scripts
         run: |
           python - <<'PY'

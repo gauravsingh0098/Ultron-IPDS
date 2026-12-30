@@ -34,7 +34,7 @@ jobs:
           from pathlib import Path
           import re
           source = Path("src/frontend/dashboard.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", source, re.S)
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", source, re.S)
           for index, script in enumerate(scripts):
               Path(f"/tmp/dashboard-inline-{index}.js").write_text(script, encoding="utf-8")
           PY

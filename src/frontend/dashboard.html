@@ -616,6 +616,40 @@ body[data-page="ai"] th { background: #170307; }
 </main>
 
 <script>
+/* FIFO command transport for the Qt bridge. Every accepted command is delivered once, in order. */
+window.__ultronCommandQueue = (() => {
+  const queue = [];
+  const limit = 128;
+  const enqueue = value => {
+    let command;
+    try {
+      command = typeof value === "string" ? JSON.parse(value) : value;
+    } catch (_) {
+      console.warn("[ULTRON] Ignored malformed bridge command.");
+      return false;
+    }
+    if (!command || typeof command !== "object" || Array.isArray(command) ||
+        typeof command.action !== "string" || !command.action.trim()) return false;
+    if (queue.length >= limit) {
+      console.error("[ULTRON] Command queue is full; request was not accepted.");
+      if (typeof window.toast === "function") window.toast("ULTRON command queue is busy. Wait and retry.", "warn");
+      return false;
+    }
+    queue.push(JSON.stringify(command));
+    return true;
+  };
+  Object.defineProperty(window, "_altron_pending_command", {
+    configurable: false,
+    enumerable: false,
+    get: () => queue[0] || null,
+    set: value => { if (value !== null && value !== undefined) enqueue(value); }
+  });
+  window.__ultronEnqueueCommand = enqueue;
+  window.__ultronTakePendingCommand = () => queue.shift() || null;
+  window.__ultronCommandQueueSize = () => queue.length;
+  return { enqueue, take: () => queue.shift() || null, size: () => queue.length };
+})();
+
 /* ULTRON live-data store. All security telemetry comes from the Python backend. */
 window.SOC = (() => {
   'use strict';

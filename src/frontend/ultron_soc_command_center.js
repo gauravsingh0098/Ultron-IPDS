@@ -562,8 +562,11 @@
         button.setAttribute("aria-current", "page");
 
         const target = byId(button.dataset.target);
-        const collapsedGroup = target?.closest("details");
-        if (collapsedGroup) collapsedGroup.open = true;
+        let collapsedGroup = target?.closest("details");
+        while (collapsedGroup) {
+          collapsedGroup.open = true;
+          collapsedGroup = collapsedGroup.parentElement?.closest("details") || null;
+        }
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 
         if (button.dataset.target === "soc-triage") byId("soc-investigation-id")?.focus();
@@ -943,10 +946,25 @@
       const content = document.createElement("div");
       content.className = "soc-advanced-content";
       advanced.append(summary, content);
-      ["soc-approvals", "soc-investigations", "soc-intelligence", "soc-detection",
-       "soc-engineering", "soc-honeypot", "soc-redteam", "soc-docs-slot"].forEach(id => {
+      const workflowSections = [
+        ["soc-approvals", "Approvals & response safety"],
+        ["soc-investigations", "Investigations & case evidence"],
+        ["soc-intelligence", "Evidence & learning review"],
+        ["soc-detection", "Telemetry & behavioural detection"],
+        ["soc-engineering", "Detection engineering"],
+        ["soc-honeypot", "Honeypot / deception sensor"],
+        ["soc-redteam", "Red-team planning"],
+        ["soc-docs-slot", "SOC operations documentation"]
+      ];
+      workflowSections.forEach(([id, label]) => {
         const section = byId(id);
-        if (section) content.appendChild(section);
+        if (!section) return;
+        const group = document.createElement("details");
+        group.className = "soc-workflow-detail";
+        const heading = document.createElement("summary");
+        heading.textContent = label;
+        group.append(heading, section);
+        content.appendChild(group);
       });
       commandBody.appendChild(advanced);
     }

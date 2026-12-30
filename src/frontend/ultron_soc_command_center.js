@@ -149,8 +149,8 @@
       '          <div class="soc-inline-actions"><button type="button" id="soc-learning-approve">Approve proposal</button><button type="button" id="soc-learning-reject">Reject proposal</button><button type="button" id="soc-learning-rollback">Rollback approval</button></div>',
       '          <h4>Offline evaluation record</h4>',
       '          <label>Dataset ID<input id="soc-learning-dataset" maxlength="120"></label>',
-      '          <label>Sample count<input id="soc-learning-samples" type="number" min="1" max="1000000" value="100"></label>',
-      '          <div class="soc-inline-actions"><label>Precision<input id="soc-learning-precision" type="number" min="0" max="1" step="0.001" value="0"></label><label>Recall<input id="soc-learning-recall" type="number" min="0" max="1" step="0.001" value="0"></label><label>F1<input id="soc-learning-f1" type="number" min="0" max="1" step="0.001" value="0"></label></div>',
+      '          <label>Sample count<input id="soc-learning-samples" type="number" min="1" max="1000000" placeholder="Required sample count"></label>',
+      '          <div class="soc-inline-actions"><label>Precision<input id="soc-learning-precision" type="number" min="0" max="1" step="0.001" placeholder="0–1"></label><label>Recall<input id="soc-learning-recall" type="number" min="0" max="1" step="0.001" placeholder="0–1"></label><label>F1<input id="soc-learning-f1" type="number" min="0" max="1" step="0.001" placeholder="0–1"></label></div>',
       '          <label>Evaluator<input id="soc-learning-evaluator" value="operator" maxlength="80"></label>',
       '          <label>Evaluation summary<input id="soc-learning-summary" maxlength="500"></label>',
       '          <button type="button" id="soc-learning-evaluate">Record offline evaluation</button>',
@@ -241,8 +241,8 @@
       '          <p>Deployment is off by default. Optional AI auto-deploy skips per-rule reviewer approval only for the current AI-generated version after native validation; parser success does not prove detection accuracy. Use only in a controlled rules environment. Sigma/YARA are published to the managed directory; Suricata reload is separately opt-in.</p>',
       '        </section>',
       '        <section><h3>OFFLINE REGRESSION FIXTURES</h3>',
-      '          <label>Dataset label<input id="soc-validation-label" maxlength="120" value="operator-fixture-set"></label>',
-      '          <label>Labelled scenarios JSON<textarea id="soc-validation-scenarios" rows="12" spellcheck="false">[{"events":[],"expected_rules":[]}]</textarea></label>',
+      '          <label>Dataset label<input id="soc-validation-label" maxlength="120" placeholder="Name of your labelled dataset"></label>',
+      '          <label>Labelled scenarios JSON<textarea id="soc-validation-scenarios" rows="8" spellcheck="false" placeholder="Paste labelled scenarios from your offline evaluation dataset."></textarea></label>',
       '          <button type="button" id="soc-validation-run">Run offline fixture evaluation</button>',
       '          <p>Fixture metrics apply to existing built-in behavioural detectors, not pasted Sigma/YARA/Suricata candidate rules. No hosts are contacted, no scans run and no response actions occur.</p>',
       '          <pre id="soc-engineering-status">Waiting for backend status…</pre>',
@@ -285,13 +285,51 @@
       investigate.type = "button";
       investigate.textContent = "Investigate";
       investigate.dataset.socInvestigate = String(incident.id || "");
-      const approval = document.createElement("button");
-      approval.type = "button";
-      approval.textContent = "Request block approval";
-      approval.dataset.socRequestBlock = String(incident.id || "");
-      approval.disabled = state.enabled !== true;
-      approval.title = approval.disabled ? "Enable ULTRON before requesting a response action." : "Requests approval; no block occurs until an operator approves.";
-      actions.append(investigate, approval);
+      actions.appendChild(investigate);
+
+      const request = document.createElement("details");
+      request.className = "soc-block-request";
+      const summary = document.createElement("summary");
+      summary.textContent = "Request temporary block approval";
+      request.appendChild(summary);
+      const form = document.createElement("form");
+      form.dataset.socBlockForm = String(incident.id || "");
+      const durationLabel = document.createElement("label");
+      durationLabel.textContent = "Block duration";
+      const duration = document.createElement("select");
+      duration.name = "duration_seconds";
+      [[300,"5 minutes"],[600,"10 minutes"],[900,"15 minutes"],[1800,"30 minutes"],[3600,"60 minutes"]].forEach(([seconds,label]) => {
+        const option = document.createElement("option");
+        option.value = String(seconds);
+        option.textContent = label;
+        duration.appendChild(option);
+      });
+      durationLabel.appendChild(duration);
+      const reasonLabel = document.createElement("label");
+      reasonLabel.textContent = "Reason for request";
+      const reason = document.createElement("input");
+      reason.name = "reason";
+      reason.type = "text";
+      reason.maxLength = 500;
+      reason.minLength = 5;
+      reason.required = true;
+      reason.placeholder = "Explain the evidence supporting this request";
+      reasonLabel.appendChild(reason);
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.textContent = "Send for approval";
+      const enabled = state.ultronStatus?.enabled === true || state.enabled === true;
+      duration.disabled = !enabled;
+      reason.disabled = !enabled;
+      submit.disabled = !enabled || !incident.id;
+      const note = document.createElement("small");
+      note.className = "soc-block-request-note";
+      note.textContent = enabled
+        ? "This creates an approval request only. No firewall change occurs until an operator approves it."
+        : "Enable ULTRON to request a response approval.";
+      form.append(durationLabel, reasonLabel, submit, note);
+      request.appendChild(form);
+      actions.appendChild(request);
       card.append(heading, meta, detail, actions);
       host.appendChild(card);
     }
@@ -455,6 +493,9 @@
       approve.textContent = "Approve & execute";
       approve.dataset.approvalAction = "approve";
       approve.dataset.approvalId = String(item.approval_id || "");
+      const enabled = window.SOC?.state?.ultronStatus?.enabled === true || window.SOC?.state?.enabled === true;
+      approve.disabled = !enabled;
+      approve.title = enabled ? "Execute this backend-validated action after confirmation." : "Enable ULTRON before approving a response action.";
       const reject = document.createElement("button");
       reject.type = "button";
       reject.textContent = "Reject";
@@ -571,12 +612,22 @@
     byId("soc-learning-rollback")?.addEventListener("click", () => send({
       action:"rollback_learning_proposal",proposal_id:value("soc-learning-id"),
       reviewer:value("soc-learning-reviewer"),rationale:value("soc-learning-rationale")}));
-    byId("soc-learning-evaluate")?.addEventListener("click", () => send({
-      action:"evaluate_learning_proposal",proposal_id:value("soc-learning-id"),
-      dataset_id:value("soc-learning-dataset"),sample_count:Number(value("soc-learning-samples")),
-      precision:Number(value("soc-learning-precision")),recall:Number(value("soc-learning-recall")),
-      f1:Number(value("soc-learning-f1")),evaluator:value("soc-learning-evaluator"),
-      summary:value("soc-learning-summary")}));
+    byId("soc-learning-evaluate")?.addEventListener("click", () => {
+      const samples = Number(value("soc-learning-samples"));
+      const precision = Number(value("soc-learning-precision"));
+      const recall = Number(value("soc-learning-recall"));
+      const f1 = Number(value("soc-learning-f1"));
+      if (!value("soc-learning-id") || !value("soc-learning-dataset") ||
+          !Number.isInteger(samples) || samples < 1 || samples > 1000000 ||
+          ![precision,recall,f1].every(metric => Number.isFinite(metric) && metric >= 0 && metric <= 1)) {
+        const output = byId("soc-learning-result");
+        if (output) output.textContent = "Provide a proposal ID, dataset ID, valid sample count and measured precision, recall and F1 values between 0 and 1.";
+        return;
+      }
+      send({action:"evaluate_learning_proposal",proposal_id:value("soc-learning-id"),
+        dataset_id:value("soc-learning-dataset"),sample_count:samples,precision,recall,f1,
+        evaluator:value("soc-learning-evaluator"),summary:value("soc-learning-summary")});
+    });
   }
 
   function bindInvestigationWorkspace() {
@@ -826,8 +877,9 @@
     }
     window.altronSendCommand = command => {
       if (!command || typeof command !== "object" || typeof command.action !== "string") return false;
-      window._altron_pending_command = JSON.stringify(command);
-      return true;
+      return typeof window.__ultronEnqueueCommand === "function"
+        ? window.__ultronEnqueueCommand(command)
+        : (window._altron_pending_command = JSON.stringify(command), true);
     };
     window.altronOpenDocs = () => {
       const slot = byId("soc-docs-slot");
@@ -896,16 +948,39 @@
     const incidentHost = byId("soc-incident-slot");
     incidentHost?.addEventListener("click", event => {
       const investigate = event.target.closest("[data-soc-investigate]");
-      const requestBlock = event.target.closest("[data-soc-request-block]");
-      if (investigate && investigate.dataset.socInvestigate) {
-        window.altronSendCommand({action:"run_investigation",incident_id:investigate.dataset.socInvestigate});
-        const output = byId("soc-investigation-result");
-        if (output) output.textContent = "Submitting a read-only investigation for the selected incident…";
-      } else if (requestBlock && requestBlock.dataset.socRequestBlock) {
-        window.altronSendCommand({action:"request_temp_block",incident_id:requestBlock.dataset.socRequestBlock,actor:"operator",duration_seconds:300});
-        const output = byId("cmdReply");
-        if (output) output.textContent = "Submitting approval request to the backend; no firewall action occurs unless an operator approves.";
+      if (!investigate || !investigate.dataset.socInvestigate) return;
+      window.altronSendCommand({action:"run_investigation",incident_id:investigate.dataset.socInvestigate});
+      const output = byId("soc-investigation-result");
+      if (output) output.textContent = "Submitting a read-only investigation for the selected incident…";
+    });
+    incidentHost?.addEventListener("submit", event => {
+      const form = event.target.closest("[data-soc-block-form]");
+      if (!form) return;
+      event.preventDefault();
+      const incidentId = form.dataset.socBlockForm;
+      const reason = form.elements.reason?.value?.trim() || "";
+      const duration = Number(form.elements.duration_seconds?.value);
+      if (!incidentId || reason.length < 5 || reason.length > 500 ||
+          ![300,600,900,1800,3600].includes(duration)) {
+        const note = form.querySelector(".soc-block-request-note");
+        if (note) note.textContent = "Enter a clear reason and choose a supported duration.";
+        return;
       }
+      if (window.SOC?.state?.ultronStatus?.enabled !== true && window.SOC?.state?.enabled !== true) {
+        const note = form.querySelector(".soc-block-request-note");
+        if (note) note.textContent = "ULTRON is disabled. Enable it before requesting approval.";
+        return;
+      }
+      if (!window.confirm("Submit a " + (duration / 60) + "-minute temporary block request for incident " + incidentId + "? This will not block the address unless an operator separately approves it.")) return;
+      if (!window.altronSendCommand({action:"request_temp_block",incident_id:incidentId,actor:"operator",duration_seconds:duration,reason})) {
+        const note = form.querySelector(".soc-block-request-note");
+        if (note) note.textContent = "The command could not be queued. Wait and retry.";
+        return;
+      }
+      const note = form.querySelector(".soc-block-request-note");
+      if (note) note.textContent = "Approval request submitted. Waiting for the backend response.";
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
     });
     bindCopilotActions(root);
     bindIntelligenceWorkflow();

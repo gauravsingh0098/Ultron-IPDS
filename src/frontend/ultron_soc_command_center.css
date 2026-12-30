@@ -927,3 +927,4 @@ body[data-page="ai"] #ultron-soc-root .soc-core-caption p{font-size:9px}
   #page-ai #ultron-soc-root .soc-block-request form{grid-template-columns:1fr}
   #page-ai #ultron-soc-root .soc-block-request button{grid-column:1}
 }
+#page-ai #ultron-soc-root .soc-approval-policy-note{color:#e4b9bc;font-size:.68rem;line-height:1.45}

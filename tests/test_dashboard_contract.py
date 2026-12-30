@@ -169,5 +169,11 @@ class DashboardContractTests(unittest.TestCase):
         self.assertNotIn("Gbps", self.html)
 
 
+    def test_soc_does_not_create_synthetic_startup_activity_or_zero_metrics(self):
+        self.assertNotIn('addLog("Sentinel UI online"', self.legacy_soc)
+        self.assertIn('mirror("s-total-alerts","soc-total-alerts","—")', self.legacy_soc)
+        self.assertIn('mirror("s-uptime","soc-uptime","—")', self.legacy_soc)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -147,5 +147,27 @@ class DashboardContractTests(unittest.TestCase):
         self.assertNotIn("sample-auth-1", self.command_center)
 
 
+    def test_live_geoip_map_uses_verified_backend_locations(self):
+        self.assertIn('id="geoMap"', self.html)
+        self.assertIn("window.GeoMap", self.html)
+        self.assertIn("S.geo.ip_table", self.html)
+        self.assertIn("S.flows", self.html)
+        self.assertIn("row.is_private!==true", self.html)
+        self.assertIn("row.is_loopback!==true", self.html)
+        self.assertIn("row.is_multicast!==true", self.html)
+        self.assertIn("GeoMap.create($('geoMap'))", self.html)
+        self.assertIn("GeoMap.statusText()", self.html)
+
+    def test_capture_state_does_not_claim_live_before_capture(self):
+        self.assertIn('id="capture-state-label">Waiting for capture', self.html)
+        self.assertIn("Live telemetry appears after capture starts", self.html)
+        self.assertNotIn('id="capture-state-label">Sensor ready', self.html)
+
+    def test_network_chart_label_matches_the_actual_metric(self):
+        self.assertIn("<h3>Packets per update</h3>", self.html)
+        self.assertIn("Captured packets · ~3 sec batches", self.html)
+        self.assertNotIn("Gbps", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -469,6 +469,7 @@ body[data-page="ai"] th { background: #170307; }
         <div class="chips" id="sevFilter" role="group" aria-label="Filter detection records by severity">
           <button class="on" type="button" data-sev="all" aria-pressed="true">All</button><button type="button" data-sev="critical" aria-pressed="false">Critical</button><button type="button" data-sev="high" aria-pressed="false">High</button><button type="button" data-sev="medium" aria-pressed="false">Medium</button><button type="button" data-sev="low" aria-pressed="false">Low</button>
         </div>
+        <button class="btn small" id="incident-sort" type="button" aria-label="Incident order: newest first">Newest first</button>
       </header>
       <p class="hint" id="incidents-summary" role="status" aria-live="polite">Detection records received from the local sensor. Incident ownership and SLA tracking are not configured.</p>
       <div class="scroll tall"><table><thead><tr><th>ID</th><th>Severity</th><th>Detection</th><th>Host / source</th><th>Status</th><th>Category</th></tr></thead><tbody id="incidents"></tbody></table></div>
@@ -1259,6 +1260,7 @@ window.Dashboard = (() => {
   const active=()=>document.body.dataset.page==='dashboard';
   const severity=a=>String(a.severity||a.sev||'medium').toLowerCase();
   let severityFilter='all';
+  let incidentSort='newest';
   function kpis(){
     const open=S.incidents.filter(x=>x.status!=='resolved').length;
     const rows=[['Alerts',S.alerts.length,'Captured'],['Open',open,'Records'],['Blocked',S.blocked.length,'Firewall'],['Geo IPs',(S.geo.ip_table||S.geo.ips||[]).length,'Tracked'],['CPU',S.sysmon.cpu_pct==null?'—':`${Math.round(S.sysmon.cpu_pct)}%`,'Local'],['RAM',S.sysmon.ram_pct==null?'—':`${Math.round(S.sysmon.ram_pct)}%`,'Local']];
@@ -1288,7 +1290,16 @@ window.Dashboard = (() => {
   function hourly(){const box=$('hourly'),w=box.clientWidth,h=box.clientHeight;if(!w)return;const totals=S.hourly.map(x=>Object.values(x).reduce((a,b)=>a+b,0));const max=Math.max(1,...totals);const bars=totals.map((v,i)=>{const bw=(w-32)/24-2, bh=(h-28)*v/max;return `<rect x="${28+i*(w-32)/24}" y="${h-18-bh}" width="${bw}" height="${bh}" fill="#e85b73"/>`;}).join('');box.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${bars}<text x="28" y="${h-3}">00:00</text><text x="${w-4}" y="${h-3}" text-anchor="end">Now</text></svg>`;}
   function heat(){const entries=Object.entries(S.heat).filter(x=>x[1]>0);$('heat').innerHTML=entries.map(([k,v])=>`<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')||'<p class="hint">No detection categories received.</p>';const total=S.alerts.length||1;const mix=['critical','high','medium','low'].map(k=>[k,S.alerts.filter(a=>severity(a)===k).length]);$('severityMix').innerHTML=mix.map(([k,v])=>`<div class="severity-mix-row"><span>${k}</span><i><b class="mix-${k}" style="width:${v/total*100}%"></b></i><strong>${v}</strong></div>`).join('');}
   function incidents(){
-    const all=S.incidents.slice(0,100);
+    const timestampOf=item=>{
+      const value=item.opened??item.timestamp??item.time??item.created_at;
+      const parsed=typeof value==='number'?value:Date.parse(value||'');
+      return Number.isFinite(parsed)?parsed:0;
+    };
+    const sorted=[...S.incidents].sort((a,b)=>{
+      const at=timestampOf(a),bt=timestampOf(b);
+      return incidentSort==='newest'?bt-at:at-bt;
+    });
+    const all=sorted.slice(0,100);
     const rows=severityFilter==='all'?all:all.filter(item=>severity(item)===severityFilter);
     $('incidents').innerHTML=rows.map(i=>`<tr><td><code>${esc(i.id??'ID unavailable')}</code></td><td><span class="sev ${esc(severity(i))}">${esc(severity(i))}</span></td><td>${esc(i.title||i.signature||i.category||'Detection record')}</td><td>${esc(i.host||i.source_ip||i.src_ip||'Not supplied')}</td><td>${esc(i.status||'Not supplied')}</td><td>${esc(i.category||i.type||i.signature||'Not supplied')}</td></tr>`).join('')||`<tr><td colspan="6">${all.length?'No records match this severity filter.':'No detection records received from the backend.'}</td></tr>`;
     const summary=$('incidents-summary');
@@ -1348,6 +1359,13 @@ window.Dashboard = (() => {
     const refresh=()=>active()&&renderAll();
     ['tick','incidents','flows','geo','sysmon','blocked','audit','profiles','correlations'].forEach(n=>SOC.on(n,refresh));
     $('logSearch').addEventListener('input',logs);
+    $('incident-sort').addEventListener('click',()=>{
+      incidentSort=incidentSort==='newest'?'oldest':'newest';
+      const button=$('incident-sort');
+      button.textContent=incidentSort==='newest'?'Newest first':'Oldest first';
+      button.setAttribute('aria-label','Incident order: '+incidentSort+' first');
+      incidents();
+    });
     $('sevFilter').addEventListener('click',e=>{
       const b=e.target.closest('[data-sev]');
       if(!b)return;

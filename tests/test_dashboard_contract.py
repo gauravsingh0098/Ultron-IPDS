@@ -244,7 +244,7 @@ class DashboardContractTests(unittest.TestCase):
 
 
     def test_normal_soc_dashboard_loads_its_scoped_light_theme(self):
-        self.assertIn('href="soc_dashboard_light.css"', self.markup.stylesheets)
+        self.assertIn("soc_dashboard_light.css", self.markup.stylesheets)
         self.assertIn("--space-unit:8px", (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))
         self.assertIn("radial-gradient(ellipse at 88% 4%", (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))
         self.assertIn("backdrop-filter:blur(18px)", (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))

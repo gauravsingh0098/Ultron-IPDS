@@ -243,5 +243,34 @@ class DashboardContractTests(unittest.TestCase):
         self.assertIn('statusReceived ? String(open) : "—"', self.command_center)
 
 
+    def test_normal_soc_dashboard_loads_its_scoped_light_theme(self):
+        self.assertIn('href="soc_dashboard_light.css"', self.markup.stylesheets)
+        self.assertIn("--space-unit:8px", (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))
+        self.assertIn("radial-gradient(ellipse at 88% 4%", (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))
+        self.assertIn("backdrop-filter:blur(18px)", (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))
+        self.assertIn('body[data-page="dashboard"]', (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8"))
+
+    def test_normal_soc_dashboard_keeps_existing_live_panels_and_geoip_globe(self):
+        self.assertIn('id="globe"', self.html)
+        self.assertIn('id="kpis"', self.html)
+        self.assertIn('id="feed"', self.html)
+        self.assertIn('id="heat"', self.html)
+        self.assertIn('id="incidents"', self.html)
+        self.assertIn('id="bandwidth"', self.html)
+
+    def test_incident_queue_supports_severity_filter_and_time_sort(self):
+        self.assertIn('id="sevFilter"', self.html)
+        self.assertIn('id="incident-sort"', self.html)
+        self.assertIn("let incidentSort='newest'", self.html)
+        self.assertIn("incidentSort==='newest'?bt-at:at-bt", self.html)
+        self.assertIn("incidentSort=incidentSort==='newest'?'oldest':'newest'", self.html)
+
+    def test_light_soc_theme_does_not_restyle_ultron_workspace(self):
+        css = (FRONTEND / "soc_dashboard_light.css").read_text(encoding="utf-8")
+        self.assertNotIn('body[data-page="ai"]', css)
+        self.assertIn('body[data-page="dashboard"] .hero', css)
+        self.assertIn("@media(prefers-reduced-motion:reduce)", css)
+
+
 if __name__ == "__main__":
     unittest.main()

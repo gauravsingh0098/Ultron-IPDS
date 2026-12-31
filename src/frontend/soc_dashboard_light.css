@@ -164,3 +164,9 @@ body[data-page="dashboard"] .audit b{color:#159d95}
     animation:none!important;transition:none!important;scroll-behavior:auto!important
   }
 }
+body[data-page="dashboard"] .incident-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+body[data-page="dashboard"] .incident-tools .chips{gap:3px}
+body[data-page="dashboard"] .incident-tools .chips button{color:#64777d;border-color:#e0e9ea;background:#f8fbfb;font-size:10px;padding:4px 9px}
+body[data-page="dashboard"] .incident-tools .chips button.on{color:#176b66;border-color:#bde9e3;background:#dff7f3}
+body[data-page="dashboard"] #incident-sort{font-size:10px;padding:5px 9px}
+@media(max-width:700px){body[data-page="dashboard"] .incident-tools{justify-content:flex-start;width:100%}}
